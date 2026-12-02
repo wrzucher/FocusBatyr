@@ -115,7 +115,8 @@ public sealed class Scope
                 return null;
             }
 
-            var entry = _store.Append(floor, duty.Kind, result.Value, duty.Author, duty.Source, result.Inputs);
+            var entry = _store.Append(floor, duty.Kind, result.Value, duty.Author, duty.Source, result.Inputs,
+                episodeId: result.Episode);
             Track(entry);
             return (T)entry.Value;
         }
@@ -241,7 +242,8 @@ public sealed class Scope
                 return null;
             }
 
-            var entry = _store.Append(floor, kind, result.Value, duty.Author, duty.Source, result.Inputs);
+            var entry = _store.Append(floor, kind, result.Value, duty.Author, duty.Source, result.Inputs,
+                episodeId: result.Episode);
             _leaf.Outcomes[kind] = TurnOutcome.Fresh;
             return entry;
         }
@@ -278,7 +280,7 @@ public sealed class Scope
             (duty.Triggers.Length > 0 && _store.HasNewerTrigger(floor, duty.Triggers, baseline.Sequence));
     }
 
-    private async Task<(bool Ran, object? Value, IEnumerable<EntryId> Inputs)> CallAsync(
+    private async Task<(bool Ran, object? Value, IEnumerable<EntryId> Inputs, EpisodeId? Episode)> CallAsync(
         Duty duty, Handler handler, EntryRecord? previous, Resolution resolution, CancellationToken ct)
     {
         var invocation = new Invocation(resolution);
@@ -296,14 +298,14 @@ public sealed class Scope
             {
                 arguments[i] = ct;
             }
-            else
+            else if (input.IsFact)
             {
                 var entry = input.Type == duty.Kind
                     ? previous
                     : await ResolveFactAsync(input.Type, resolution, ct);
                 if (entry is null && !input.Optional)
                 {
-                    return (false, null, []);
+                    return (false, null, [], null);
                 }
 
                 if (entry is not null)
@@ -316,8 +318,28 @@ public sealed class Scope
 
         try
         {
+            EpisodeId? episode = null;
+            if (handler.NeedsProjection)
+            {
+                var role = duty.Role ?? throw new InvalidOperationException($"Staff member {duty.Author} has no role.");
+                // Resolve the delegate's fact inputs before taking the view of the turn.
+                var projection = ProjectionBuilder.Build(role, duty.Answer, frame.FindVisible,
+                    stream => _store.Lines(_leaf, stream));
+                for (var i = 0; i < arguments.Length; i++)
+                {
+                    if (handler.Inputs[i].Type == typeof(Projection))
+                    {
+                        arguments[i] = projection;
+                    }
+                }
+
+                episode = _store.RecordEpisode(projection);
+                invocation.Inputs.AddRange(projection.InstructionCards.Concat(projection.Cards).Select(card => card.Entry));
+                invocation.Inputs.AddRange(projection.Streams.SelectMany(stream => stream.Lines).Select(line => line.Entry));
+            }
+
             var value = await handler.RunAsync(arguments);
-            return (true, value, invocation.Inputs);
+            return (true, value, invocation.Inputs, episode);
         }
         catch (Exception exception)
         {

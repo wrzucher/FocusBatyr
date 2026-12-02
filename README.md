@@ -81,6 +81,10 @@ Why a fact is what it is — its inputs, what each role was shown, who confirmed
 Console.WriteLine(store.FormatDecisionTree(turn.Entry<DealStage>()!.Id));
 ```
 
+`Projection` contains the role's instruction, instruction cards, context cards, positioned stream lines,
+answer fields, and lists of absent kinds and streams. If the entry has an `EpisodeId`, pass that ID to
+`store.Episode(id)` to read the recorded projection.
+
 ## Status
 
 Preview. The API changes without notice until 1.0. Requirements the library keeps are in

@@ -5,6 +5,10 @@ namespace FocusBatyr;
 public abstract class Staff
 {
     public abstract void Declare(Duties duties);
+
+    public virtual void DescribeRole(RoleBuilder role)
+    {
+    }
 }
 
 public sealed class Duties
@@ -86,7 +90,7 @@ public sealed class FactDuty
         return this;
     }
 
-    internal Duty Build(string author)
+    internal Duty Build(string author, RoleDefinition? role)
     {
         var compute = new Handler(_compute);
         var kind = compute.ResultType;
@@ -107,7 +111,14 @@ public sealed class FactDuty
             throw new InvalidOperationException($"{context}: confirmation must return a Boolean.");
         }
 
-        return new(kind, _floor, author, compute, _asked, _source, _period, [.. _triggers], check);
+        if (check is { NeedsProjection: true })
+        {
+            throw new InvalidOperationException($"{context}: confirmation cannot take a Projection.");
+        }
+
+        var dutyRole = compute.NeedsProjection ? role : null;
+        var answer = dutyRole?.AnswerFor(kind) ?? [];
+        return new(kind, _floor, author, compute, _asked, _source, _period, [.. _triggers], check, dutyRole, answer);
     }
 }
 
@@ -120,7 +131,9 @@ internal sealed record Duty(
     string? Source,
     TimeSpan? Period,
     StaleTrigger[] Triggers,
-    Handler? Check)
+    Handler? Check,
+    RoleDefinition? Role,
+    IReadOnlyList<AnswerField> Answer)
 {
     internal IEnumerable<Handler> Handlers => Check is null ? [Compute] : [Compute, Check];
 }
@@ -129,7 +142,7 @@ internal sealed record StaleTrigger(Type Kind, string? Speaker);
 
 internal sealed record Input(Type Type, bool Optional)
 {
-    internal bool IsFact => Type != typeof(Scope) && Type != typeof(CancellationToken);
+    internal bool IsFact => Type != typeof(Scope) && Type != typeof(CancellationToken) && Type != typeof(Projection);
 }
 
 internal sealed class Handler
@@ -162,6 +175,7 @@ internal sealed class Handler
 
     internal Type ResultType { get; }
     internal Input[] Inputs { get; }
+    internal bool NeedsProjection => Inputs.Any(input => input.Type == typeof(Projection));
 
     internal async Task<object?> RunAsync(object?[] arguments)
     {

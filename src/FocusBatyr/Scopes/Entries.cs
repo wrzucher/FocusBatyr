@@ -25,7 +25,10 @@ public sealed record EntryRecord(
     DateTimeOffset CreatedAt,
     EntryRole Role,
     string? Speaker,
-    EntryId? Confirms);
+    EntryId? Confirms)
+{
+    public EpisodeId? EpisodeId { get; init; }
+}
 
 public sealed class FactException : Exception
 {
