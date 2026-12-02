@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackageId>FocusBatyr</PackageId>
+    <Description>Facts for AI agents: kept on nested scopes, computed once per lifetime, re-checked when stale, and shown to each role through its own lenses.</Description>
+  </PropertyGroup>
+</Project>
