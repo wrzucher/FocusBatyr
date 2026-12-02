@@ -119,8 +119,8 @@ Words used below:
   never a hidden one.
 - **L6.** A lens that renders empty text shows nothing for that fact.
 - **L7.** `LensInInstruction` puts the card into the instruction part of the projection instead of the context.
-- **L8.** A stream lens shows each line with its speaker's position: counterpart, self or hidden; speakers not
-  named take the `Others` position.
+- **L8.** A stream lens shows each line with its speaker's position: counterpart, self or nearby; lines of a
+  hidden speaker are left out; speakers not named take the `Others` position, hidden by default.
 - **L9.** Kinds with a lens but no fact, and streams with no lines, are listed in the projection as absent.
 - **L10.** The projection lists the answer fields: the public properties of the kind being computed, each with
   the description given by `Field`.
