@@ -18,6 +18,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - run: dotnet build -c Release
+      - run: dotnet test -c Release --no-build
       - name: Pack with the tag version
         run: dotnet pack src/FocusBatyr/FocusBatyr.csproj -c Release -p:Version="${GITHUB_REF_NAME#v}" -o release
       - name: Sign in to nuget.org

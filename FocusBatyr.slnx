@@ -2,4 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/FocusBatyr/FocusBatyr.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FocusBatyr.Tests/FocusBatyr.Tests.csproj" />
+  </Folder>
 </Solution>
