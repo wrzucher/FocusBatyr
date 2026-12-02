@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace FocusBatyr;
 
-public sealed class ScopeStore
+public sealed partial class ScopeStore
 {
     private readonly TimeProvider _time;
     private readonly Dictionary<Type, Duty> _duties = [];
@@ -10,7 +10,7 @@ public sealed class ScopeStore
     private readonly Dictionary<(FloorNode? Parent, Type Floor, string Key), FloorNode> _floors = [];
     private readonly Dictionary<(FloorNode? Parent, Type Floor), int> _nextNumber = [];
     private readonly Dictionary<EntryId, EntryRecord> _entries = [];
-    private readonly Dictionary<EntryId, EntryRecord> _confirmations = [];
+    private readonly Dictionary<EntryId, List<EntryRecord>> _confirmations = [];
 
     public ScopeStore(IEnumerable<Staff> staff, TimeProvider? time = null)
     {
@@ -19,9 +19,13 @@ public sealed class ScopeStore
         {
             var declarations = new Duties();
             member.Declare(declarations);
+            var author = member.GetType().Name;
+            var roleBuilder = new RoleBuilder();
+            member.DescribeRole(roleBuilder);
+            var role = roleBuilder.Build(author);
             foreach (var declaration in declarations.Declarations)
             {
-                var duty = declaration.Build(member.GetType().Name);
+                var duty = declaration.Build(author, role);
                 if (_duties.TryGetValue(duty.Kind, out var other))
                 {
                     throw new InvalidOperationException(
@@ -49,7 +53,7 @@ public sealed class ScopeStore
 
     public EntryRecord GetEntry(EntryId id) => _entries[id];
 
-    public EntryRecord? GetConfirmation(EntryId factId) => _confirmations.GetValueOrDefault(factId);
+    public EntryRecord? GetConfirmation(EntryId factId) => _confirmations.GetValueOrDefault(factId)?[^1];
 
     public IReadOnlyList<string> Check(params Type[] given)
     {
@@ -57,6 +61,11 @@ public sealed class ScopeStore
         var problems = new List<string>();
         foreach (var duty in _duties.Values)
         {
+            if (duty.Compute.NeedsProjection && duty.Role is null)
+            {
+                problems.Add($"{duty.Author}'s duty for {duty.Kind.Name} on {duty.Floor.Name} takes a Projection but has no role.");
+            }
+
             foreach (var handler in duty.Handlers)
             {
                 foreach (var input in handler.Inputs)
@@ -138,15 +147,25 @@ public sealed class ScopeStore
     }
 
     internal EntryRecord Append(FloorNode node, Type kind, object value, string author, string? source,
-        IEnumerable<EntryId> inputs, EntryRole role = EntryRole.Fact, string? speaker = null, EntryId? confirms = null)
+        IEnumerable<EntryId> inputs, EntryRole role = EntryRole.Fact, string? speaker = null, EntryId? confirms = null,
+        EpisodeId? episodeId = null)
     {
         var entry = new EntryRecord(new(Guid.NewGuid()), _entries.Count + 1L, node.Floor, kind, value, author,
-            source, Array.AsReadOnly(inputs.Distinct().ToArray()), Now, role, speaker, confirms);
+            source, Array.AsReadOnly(inputs.Distinct().ToArray()), Now, role, speaker, confirms)
+        {
+            EpisodeId = episodeId,
+        };
         _entries.Add(entry.Id, entry);
         node.Entries.Add(entry);
         if (confirms is { } factId)
         {
-            _confirmations[factId] = entry;
+            if (!_confirmations.TryGetValue(factId, out var history))
+            {
+                history = [];
+                _confirmations.Add(factId, history);
+            }
+
+            history.Add(entry);
         }
 
         return entry;
