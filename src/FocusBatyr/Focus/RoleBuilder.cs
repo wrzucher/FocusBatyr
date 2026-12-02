@@ -2,6 +2,7 @@ using System.Reflection;
 
 namespace FocusBatyr;
 
+/// <summary>Describes what a staff member's role sees when its duty receives a projection.</summary>
 public sealed class RoleBuilder
 {
     private string? _source;
@@ -14,21 +15,25 @@ public sealed class RoleBuilder
     {
     }
 
+    /// <summary>Sets the role's recorded source URI, which defaults to a URI derived from the staff member's type name.</summary>
     public RoleBuilder Source(string uri)
     {
         _source = uri;
         return this;
     }
 
+    /// <summary>Sets the instruction text supplied to the role, which defaults to empty text.</summary>
     public RoleBuilder Instruction(string text)
     {
         _instruction = text;
         return this;
     }
 
+    /// <summary>Shows the newest visible fact of the kind as a context card, without computing or refreshing it. Empty or whitespace-only renderings produce no card.</summary>
     public RoleBuilder Lens<T>(string title, Func<T, string?> render) =>
         AddLens(title, render, inInstruction: false);
 
+    /// <summary>Shows the newest visible fact of the kind as an instruction card, without computing or refreshing it. Empty or whitespace-only renderings produce no card.</summary>
     public RoleBuilder LensInInstruction<T>(string title, Func<T, string?> render) =>
         AddLens(title, render, inInstruction: true);
 
@@ -38,6 +43,7 @@ public sealed class RoleBuilder
         return this;
     }
 
+    /// <summary>Adds a lens that shows recorded stream lines in order and positions each speaker according to its configuration.</summary>
     public RoleBuilder Stream<TStream>(Action<StreamLensBuilder> configure)
     {
         var builder = new StreamLensBuilder();
@@ -46,6 +52,9 @@ public sealed class RoleBuilder
         return this;
     }
 
+    /// <summary>Describes a result property in the projection's answer fields. Store creation requires a nonblank description for each public readable instance property excluding indexers, and rejects unmatched descriptions.</summary>
+    /// <param name="name">The case-sensitive property name.</param>
+    /// <param name="description">The text supplied to the role for that answer property.</param>
     public RoleBuilder Field(string name, string description)
     {
         _fields[name] = description;
@@ -63,6 +72,7 @@ public sealed class RoleBuilder
     }
 }
 
+/// <summary>Sets how a stream lens positions speakers in the role's projection. Speakers without a position are hidden by default.</summary>
 public sealed class StreamLensBuilder
 {
     private readonly Dictionary<string, ActorPosition> _actors = new(StringComparer.Ordinal);
@@ -72,12 +82,14 @@ public sealed class StreamLensBuilder
     {
     }
 
+    /// <summary>Assigns a position to an exact, case-sensitive speaker name. A hidden position omits that speaker's lines.</summary>
     public StreamLensBuilder Actor(string speaker, ActorPosition position)
     {
         _actors[speaker] = position;
         return this;
     }
 
+    /// <summary>Sets the position for speakers without an explicit assignment, overriding the default hidden position.</summary>
     public StreamLensBuilder Others(ActorPosition position)
     {
         _others = position;
