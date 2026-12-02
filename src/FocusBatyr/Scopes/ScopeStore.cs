@@ -2,6 +2,7 @@ using System.Globalization;
 
 namespace FocusBatyr;
 
+/// <summary>Owns the floors, entry history and recorded episodes for a set of registered staff members. Opening a scope reuses the store's registered duties.</summary>
 public sealed partial class ScopeStore
 {
     private readonly TimeProvider _time;
@@ -12,6 +13,10 @@ public sealed partial class ScopeStore
     private readonly Dictionary<EntryId, EntryRecord> _entries = [];
     private readonly Dictionary<EntryId, List<EntryRecord>> _confirmations = [];
 
+    /// <summary>Registers each supplied staff member's duties and role during store creation.</summary>
+    /// <param name="staff">The staff members that author the store's computed facts.</param>
+    /// <param name="time">The clock for entry timestamps and staleness checks, defaulting to the system clock.</param>
+    /// <exception cref="InvalidOperationException">Declarations contain duplicate kinds, colliding kind names, invalid handler signatures or invalid answer fields.</exception>
     public ScopeStore(IEnumerable<Staff> staff, TimeProvider? time = null)
     {
         _time = time ?? TimeProvider.System;
@@ -47,14 +52,21 @@ public sealed partial class ScopeStore
         DeclaredKindNames = Array.AsReadOnly(_duties.Values.Where(duty => !duty.Asked).Select(duty => duty.Kind.Name).ToArray());
     }
 
+    /// <summary>Lists the simple type names of automatic kinds, excluding asked facts.</summary>
     public IReadOnlyCollection<string> DeclaredKindNames { get; }
 
+    /// <summary>Opens a root floor, reusing the existing floor when its type and key match.</summary>
     public Scope Open<TFloor>(string key = "root") where TFloor : IFloor => new(this, OpenFloor(null, typeof(TFloor), key));
 
+    /// <summary>Looks up any entry by ID, including a fact version that is hidden or has been replaced.</summary>
+    /// <exception cref="KeyNotFoundException">The ID does not identify an entry in this store.</exception>
     public EntryRecord GetEntry(EntryId id) => _entries[id];
 
+    /// <summary>Returns the latest confirmation of the specified fact version, or <see langword="null"/> if it has none.</summary>
     public EntryRecord? GetConfirmation(EntryId factId) => _confirmations.GetValueOrDefault(factId)?[^1];
 
+    /// <summary>Reports required inputs unavailable from automatic duties or givens, duties that need a projection but have no role, and dependency cycles. The check invokes no duties or confirmation handlers.</summary>
+    /// <param name="given">The fact kinds the caller plans to supply.</param>
     public IReadOnlyList<string> Check(params Type[] given)
     {
         var supplied = given.ToHashSet();

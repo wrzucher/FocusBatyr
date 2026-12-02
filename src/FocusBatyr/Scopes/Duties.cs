@@ -2,15 +2,19 @@ using System.Reflection;
 
 namespace FocusBatyr;
 
+/// <summary>A staff member that declares the facts it authors and can describe the role its projection-taking duties see. Computed entries use the staff member's type name as author.</summary>
 public abstract class Staff
 {
+    /// <summary>Declares the duties this staff member authors. The store calls this during registration.</summary>
     public abstract void Declare(Duties duties);
 
+    /// <summary>Describes the instruction, lenses and answer fields for this staff member's role during registration. The default leaves the member without a role.</summary>
     public virtual void DescribeRole(RoleBuilder role)
     {
     }
 }
 
+/// <summary>Collects the duties declared by one staff member during store registration.</summary>
 public sealed class Duties
 {
     internal List<FactDuty> Declarations { get; } = [];
@@ -19,9 +23,11 @@ public sealed class Duties
     {
     }
 
+    /// <summary>Selects the floor type on which subsequent duties write their computed facts and reuse fresh versions.</summary>
     public FloorDuties Per<TFloor>() where TFloor : IFloor => new(this, typeof(TFloor));
 }
 
+/// <summary>Declares automatic and asked duties on a selected floor type.</summary>
 public sealed class FloorDuties
 {
     private readonly Duties _duties;
@@ -33,8 +39,12 @@ public sealed class FloorDuties
         _floor = floor;
     }
 
+    /// <summary>Declares an automatic duty whose return type or awaited result type determines its fact kind. The store resolves fact inputs before invoking the delegate and supplies scope, cancellation token and projection parameters when requested.</summary>
+    /// <param name="compute">The delegate that produces the fact. A missing required input delays the duty until a later lookup, a missing optional input arrives as null, and an optional input of the result kind receives its previous version if available.</param>
     public FactDuty Fact(Delegate compute) => Add(compute, asked: false);
 
+    /// <summary>Declares a duty that computes only when explicitly asked through <see cref="Scope.AskAsync{T}"/>. Ordinary fact reads can still use an existing version.</summary>
+    /// <param name="compute">The delegate that produces the fact, with the same input and result rules as an automatic duty.</param>
     public FactDuty Asked(Delegate compute) => Add(compute, asked: true);
 
     private FactDuty Add(Delegate compute, bool asked)
@@ -45,6 +55,7 @@ public sealed class FloorDuties
     }
 }
 
+/// <summary>Configures the source, staleness and confirmation of a declared duty. Automatic resolution checks freshness at most once per turn and hides the previous version on the duty's floor when the duty returns null or a required input is missing.</summary>
 public sealed class FactDuty
 {
     private readonly Type _floor;
@@ -62,20 +73,24 @@ public sealed class FactDuty
         _asked = asked;
     }
 
+    /// <summary>Sets the source recorded on fact versions computed by this duty.</summary>
     public FactDuty From(string source)
     {
         _source = source;
         return this;
     }
 
+    /// <summary>Makes a version stale once more than the specified period has elapsed since computation or confirmation, measured by the store's clock.</summary>
     public FactDuty StaleAfter(TimeSpan period)
     {
         _period = period;
         return this;
     }
 
+    /// <summary>Makes a version stale when a newer fact of the specified kind or line of the specified stream is recorded on the duty's floor or an ancestor. A known trigger floor outside that chain causes an error at the freshness check.</summary>
     public FactDuty StaleWhen<T>() => AddTrigger(typeof(T), null);
 
+    /// <summary>Makes a version stale after a newer line by the exact speaker on the duty's floor or an ancestor. A known trigger floor outside that chain causes an error at the freshness check.</summary>
     public FactDuty StaleWhen<TStream>(string speaker) => AddTrigger(typeof(TStream), speaker);
 
     private FactDuty AddTrigger(Type kind, string? speaker)
@@ -84,6 +99,8 @@ public sealed class FactDuty
         return this;
     }
 
+    /// <summary>Checks a stale version before recomputing it. A true result records a confirmation and keeps the version fresh.</summary>
+    /// <param name="check">A delegate returning a Boolean directly or asynchronously. A non-Boolean result or a projection parameter is an error at store creation.</param>
     public FactDuty ConfirmWith(Delegate check)
     {
         _check = check;

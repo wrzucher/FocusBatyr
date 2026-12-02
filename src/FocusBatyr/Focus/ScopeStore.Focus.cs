@@ -7,6 +7,8 @@ public sealed partial class ScopeStore
 {
     private readonly Dictionary<EpisodeId, EpisodeRecord> _episodes = [];
 
+    /// <summary>Retrieves the projection recorded for a duty invocation by its episode ID.</summary>
+    /// <exception cref="KeyNotFoundException">The ID does not identify an episode in this store.</exception>
     public EpisodeRecord Episode(EpisodeId id) => _episodes[id];
 
     internal EpisodeId RecordEpisode(Projection projection)
@@ -16,6 +18,8 @@ public sealed partial class ScopeStore
         return id;
     }
 
+    /// <summary>Formats the entry and its recorded inputs down to the givens, including what each role saw and who confirmed each fact and when.</summary>
+    /// <exception cref="KeyNotFoundException">The ID does not identify an entry in this store.</exception>
     public string FormatDecisionTree(EntryId entry)
     {
         var text = new StringBuilder();

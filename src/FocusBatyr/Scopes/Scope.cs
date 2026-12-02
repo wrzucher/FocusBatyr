@@ -3,6 +3,7 @@ using System.Runtime.ExceptionServices;
 
 namespace FocusBatyr;
 
+/// <summary>A handle to a chain of floors from the root to the current leaf. Use it to give facts, read visible entries or resolve duties for that chain.</summary>
 public sealed class Scope
 {
     private readonly ScopeStore _store;
@@ -20,18 +21,27 @@ public sealed class Scope
         _invocation = invocation;
     }
 
+    /// <summary>Opens a child floor of the current leaf. A supplied key reopens the same child of that type, and an omitted key opens the next numbered child of that type.</summary>
     public Scope Then<TFloor>(string? key = null) where TFloor : IFloor =>
         new(_store, _store.OpenFloor(_leaf, typeof(TFloor), key), _invocation);
 
+    /// <summary>Returns the chain cut at the nearest floor of the specified type.</summary>
+    /// <exception cref="InvalidOperationException">The floor type is absent from the chain.</exception>
     public Scope At<TFloor>() where TFloor : IFloor =>
         new(_store, RequireFloor(typeof(TFloor), _leaf), _invocation);
 
+    /// <summary>Appends a given fact of kind <typeparamref name="T"/> to the current floor and returns its entry ID. Older versions remain available by ID.</summary>
+    /// <param name="value">The value to record.</param>
+    /// <param name="source">The origin recorded as both author and source.</param>
     public EntryId Set<T>(T value, string source) where T : notnull =>
         _store.Append(_leaf, typeof(T), value, source, source, []).Id;
 
+    /// <summary>Appends a line to the nearest floor declared by the stream type and returns its entry ID.</summary>
+    /// <exception cref="InvalidOperationException">The stream type fails to identify exactly one floor in the chain.</exception>
     public EntryId Say<TStream>(string speaker, object payload, string? source = null) =>
         _store.Append(StreamNode<TStream>(), typeof(TStream), payload, speaker, source, [], EntryRole.Said, speaker).Id;
 
+    /// <summary>Reads the stream's lines visible on the chain in the order they were said, each with its original speaker and payload.</summary>
     public IReadOnlyList<(string Speaker, object Payload)> Said<TStream>()
     {
         var lines = _store.Lines(_leaf, typeof(TStream));
@@ -43,6 +53,7 @@ public sealed class Scope
         return lines.Select(line => (line.Speaker!, line.Value)).ToArray();
     }
 
+    /// <summary>Returns the newest visible entry of the kind on the nearest floor that holds one, or <see langword="null"/> if it is absent. This lookup performs no computation or freshness check.</summary>
     public EntryRecord? Entry<T>()
     {
         var entry = FindVisible(typeof(T));
@@ -50,6 +61,10 @@ public sealed class Scope
         return entry;
     }
 
+    /// <summary>Resolves a fact and its required or optional inputs on demand, reusing a fresh version on the duty's floor. For an asked kind or a duty whose floor is absent, it only reads the newest visible version.</summary>
+    /// <returns>The resolved fact, or <see langword="null"/> when no fact is available. An automatic duty that returns null is skipped for the rest of the turn, while one blocked by a missing input can run on a later lookup.</returns>
+    /// <exception cref="FactException">A duty, confirmation check or projection fails.</exception>
+    /// <exception cref="InvalidOperationException">Resolution detects a dependency cycle or a staleness trigger declared on a floor outside the duty's chain.</exception>
     public async Task<T?> GetAsync<T>(CancellationToken ct = default) where T : class
     {
         var entry = await ResolveFactAsync(typeof(T), _invocation?.Resolution ?? new Resolution(), ct);
@@ -57,6 +72,9 @@ public sealed class Scope
         return (T?)entry?.Value;
     }
 
+    /// <summary>Resolves the named automatic kinds and their inputs using case-insensitive type names. Returns the supplied names that are unknown or declared as asked.</summary>
+    /// <exception cref="FactException">A duty, confirmation check or projection fails.</exception>
+    /// <exception cref="InvalidOperationException">Resolution detects a dependency cycle or a staleness trigger declared on a floor outside the duty's chain.</exception>
     public async Task<IReadOnlyList<string>> EnsureAsync(IEnumerable<string> names, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
@@ -77,6 +95,9 @@ public sealed class Scope
         return unavailable;
     }
 
+    /// <summary>Resolves the automatic duties whose floors are on the chain, reusing fresh values and computing their inputs as needed.</summary>
+    /// <exception cref="FactException">A duty, confirmation check or projection fails.</exception>
+    /// <exception cref="InvalidOperationException">Resolution detects a dependency cycle or a staleness trigger declared on a floor outside the duty's chain.</exception>
     public async Task ComputeAllAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
@@ -90,6 +111,10 @@ public sealed class Scope
         }
     }
 
+    /// <summary>Invokes the asked duty each time its floor is in the chain and its required inputs are available. A non-null result is appended as a new version on the duty's floor.</summary>
+    /// <returns>The new fact, or <see langword="null"/> when the floor or a required input is absent or the duty returns no value.</returns>
+    /// <exception cref="InvalidOperationException">The kind has no asked duty, or resolution detects a dependency cycle or an invalid staleness trigger while computing inputs.</exception>
+    /// <exception cref="FactException">A duty, confirmation check or projection fails.</exception>
     public async Task<T?> AskAsync<T>(CancellationToken ct = default) where T : class
     {
         ct.ThrowIfCancellationRequested();
