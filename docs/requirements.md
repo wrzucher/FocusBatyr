@@ -1,143 +1,79 @@
-# Requirements
+# Requirements (0.2)
 
-What the library guarantees. Each requirement is one test; the test's summary is the ID and the text below,
-word for word. Adding or changing a requirement needs the owner's approval.
+What the library guarantees. Each requirement is one test: the test's `<summary>` is the ID and the text below, word for word, and `[Requirement<T>(nameof(T.Member))]` links it to the public member it is about. Adding or changing a requirement requires the owner's approval.
+
+> 0.2 is being implemented. The released `0.1.0-preview.1` follows this file as of tag `v0.1.0-preview.1`.
 
 Words used below:
 
-- **floor** — a level of the scope chain: a type implementing `IFloor` (company, user, case, turn);
-- **chain** — the floors from the root to the current leaf; a `Scope` is a handle to one chain;
-- **fact** — a value of a record type, its **kind**; facts are written to a floor and never changed;
-- **staff member** — a class derived from `Staff` that declares the facts it authors (its **duties**) and,
-  if it calls a model, its **role**;
-- **duty** — a delegate that computes one kind of fact; its parameters are its inputs;
-- **turn** — the lowest floor, opened once per incoming event.
+- **floor** — a level of the scope hierarchy: a root type implementing `IFloor` or a child type implementing `IFloor<TParent>`;
+- **chain** — the opened floors from the root floor down to the current floor (`Scope`);
+- **fact** — an immutable value of a declared **kind** (its CLR type);
+- **provider** — a method marked `[Provides]` or `[Provides<TView>]` on a DI-registered service that computes one kind of fact;
+- **view** — a marker type implementing `IView` whose access and formatting of facts are defined by projections;
+- **projection** — a method marked `[Projects<TView>]` on a DI-registered service (or `.AllowAsIs<TView, TFact>()`) translating one existing `TFact` for `TView`;
+- **operation** — one top-level read or compute call on `Scope` or `IFacts<TView>` (`GetAsync`, `GetRequiredAsync`, `GetRequiredEntryAsync`, `GetAllAsync`, `GetTextsAsync`, `ReadAsync`, `ReadEntryAsync`, `ReadAllAsync`, `ReadTextsAsync`), owning one DI service scope and cycle/null-result tracking across nested calls.
 
 ## F. Floors and chains
 
-- **F1.** Opening a floor with the same type and key under the same parent returns the same floor: a fact given
-  through one handle is read through the other.
-- **F2.** Opening a floor without a key opens the next one under that parent: `turn-01`, `turn-02`, and so on.
-- **F3.** A fact given on a floor is read from every floor below it.
-- **F4.** When several floors of a chain hold the same kind, the one nearest to the reader wins.
-- **F5.** A fact given on a floor is not read from its parent or from a sibling floor.
-- **F6.** `At<TFloor>()` returns the chain cut at the nearest floor of that type; a floor type not in the chain
-  is an error.
-- **F7.** Giving a fact again appends a newer version; reads return the newest, and the older one is still
-  reachable by its entry ID.
+- **F1.** Floor nesting is declared in types (`IFloor` for a root, `IFloor<TParent>` for a nested floor); an unregistered parent floor or a cycle in floor types fails at registration.
+- **F2.** Opening a floor with the same type and key (`Open<TFloor>(key)` / `Then<TFloor>(key)`) under the same parent accesses the same floor: a fact written through one scope handle is read through the other.
+- **F3.** `NextAsync<TFloor>()` opens the next sequential key under that parent (`turn-01`, `turn-02`, and so on).
+- **F4.** A fact written on a floor is visible from that floor and every floor below it, and never from its parent or a sibling floor.
+- **F5.** When several floors of a chain hold active entries of the same single-value kind, the floor nearest to the reader wins.
+- **F6.** `At<TFloor>()` returns the chain cut at `TFloor`; requesting a floor type not present in the chain throws an error.
+- **F7.** `Key<TFloor>` supplies the string key of `TFloor` from the current chain (or `null` when requested as `Key<TFloor>?` and `TFloor` is not in the chain); requesting required `Key<TFloor>` when `TFloor` is not in the chain throws an error.
 
-## S. Streams
+## K. Fact kinds and storage
 
-- **S1.** A stream type names its floor (`IStream<Case>`): a line said from a turn is written to the case and is
-  read by the next turn of the case.
-- **S2.** Lines are read back in the order they were said, each with its speaker.
-- **S3.** Saying a line into a stream whose floor is not in the chain is an error.
+- **K1.** Every fact kind declares its home floor and options (`[LivesOn<TFloor>]`, `[Accumulates]`, `[StaleAfter]`, `[StaleBehavior]`) via attributes, fluent `Kind<T>(...)`, or both when identical; a kind without a home floor or with conflicting declarations fails at registration.
+- **K2.** Two fact kinds sharing the same simple type name across different namespaces fail at registration.
+- **K3.** `scope.SetAsync` writes the fact directly to `scope`'s own floor, never mutating a parent floor.
+- **K4.** Setting a single-value kind on a floor again appends a newer version on that floor; reads return the newest version, while older versions remain reachable by `EntryId`.
+- **K5.** Setting an `[Accumulates]` kind appends to `scope`'s floor in chronological order; `ReadAllAsync<T>()` and `GetAllAsync<T>()` return all active entries from root floor to leaf floor in order, while single-value `ReadAsync<T>()` and `GetAsync<T>()` on an `[Accumulates]` kind throw an error.
+- **K6.** `ReadAsync<T>()`, `ReadEntryAsync<T>()`, and `ReadAllAsync<T>()` return only facts already stored in the chain without invoking any fact provider.
 
-## T. Staff
+## P. Providers
 
-- **T1.** Staff is registered once, when the store is created; opening floors and turns does not register it
-  again.
-- **T2.** The author of a computed fact is the staff member that declared its duty, named by its type name.
-- **T3.** Two staff members declaring the same kind is an error at store creation that names both.
-- **T4.** Two kinds with the same type name in different namespaces is an error at store creation.
+- **P1.** A method marked `[Provides]` or `[Provides<TView>]` computes the kind of its return type (`T`, `T?`, `Task<T>`, `Task<T?>`, `ValueTask<T>`, `ValueTask<T?>`); two providers for the same kind fail at registration, naming both.
+- **P2.** Providers are resolved from DI within the current operation's service scope; the author recorded on a computed entry is the provider class's type name.
+- **P3.** A required parameter (`T`) whose fact cannot be obtained stops the provider: the provider does not run, and its kind is not produced.
+- **P4.** An optional parameter (`T?`) whose fact is absent arrives as `null`, and the provider runs.
+- **P5.** An `IReadOnlyList<T>` parameter for an `[Accumulates]` kind receives all active entries in order (empty list when none exist).
+- **P6.** Inside the computation of kind `T`, reading `T` (as parameter `T?`, via `IFacts`, or through a projection) returns the previous version stored on its home floor (or `null` on first computation) without invoking `T`'s provider; declaring own kind `T` as a required non-nullable parameter fails at registration.
+- **P7.** Service parameters `CancellationToken`, `Key<TFloor>`, `Key<TFloor>?`, and `IFacts` (on `[Provides]`) or `IFacts<TView>` (on `[Provides<TView>]`) are supplied by the library; any unregistered parameter type fails at registration.
+- **P8.** A provider returning `null` writes no fact and is not invoked again on that floor within the same operation.
+- **P9.** A computed fact is written to its kind's declared home floor (`[LivesOn<TFloor>]`): a `Case` fact is computed once and reused by subsequent turns, while a `Turn` fact lives only on that turn.
+- **P10.** An active fact set on a floor below the kind's home floor overrides the provider (the provider does not run); a fact set above the home floor does not prevent the provider from computing on its home floor (and serves as fallback if the provider does not produce a value).
+- **P11.** When a kind's home floor is not in the chain, its provider does not run; the kind is only read from floors present in the chain.
+- **P12.** Providers forming a dependency cycle fail with `FocusCycleException` naming the cycle instead of hanging.
+- **P13.** An exception thrown by a provider or projection is wrapped in `FocusException` naming the service and fact kind, preserving the inner exception.
+- **P14.** `GetAsync<T>()` computes the fact and its missing or stale dependencies on demand and returns `null` when unavailable; `GetRequiredAsync<T>()` and `GetRequiredEntryAsync<T>()` throw `FocusMissingFactException` with the `Explain` trace of why the fact could not be produced.
 
-## D. Duties
+## A. Staleness, confirmation, and retraction
 
-- **D1.** The result type of a duty is the kind of fact it computes; asking for that kind runs the duty.
-- **D2.** A required input (`T`) that cannot be read or computed stops the duty: it does not run, and the fact
-  is absent.
-- **D3.** An optional input (`T?`) that cannot be read or computed arrives as `null`, and the duty runs.
-- **D4.** A parameter of the duty's own kind receives the previous version of the fact, or `null` on the first
-  computation; it is never computed.
-- **D5.** Declaring the own previous version as a required parameter is an error at store creation.
-- **D6.** `CancellationToken`, `Scope` and `Projection` parameters are supplied by the library, not read as
-  facts.
-- **D7.** A duty that returns `null` has nothing to say: no fact is written, and the duty is not run again in
-  that turn.
-- **D8.** A fact declared per case is computed once and reused by every turn of the case.
-- **D9.** A fact declared per turn is computed once per turn and not seen by the next turn.
-- **D10.** A computed fact is written to the floor of its duty, not to the floor where it was asked for.
-- **D11.** A fact given below the floor of its duty overrides the duty: the duty does not run.
-- **D12.** A fact given above the floor of its duty does not override it: the duty computes on its own floor.
-- **D13.** A duty whose floor is not in the chain is not run; the kind is only read from the chain.
-- **D14.** A duty that returns a task is awaited, and the task's result is the fact.
-- **D15.** An exception thrown by a duty arrives as `FactException` naming the author and the kind, with the
-  original exception inside.
-- **D16.** Two duties that need each other's facts fail with an error naming the kind, instead of hanging.
-- **D17.** A computed fact's entry records its author, its source (`From`), the entries it was computed from
-  and the time.
+- **A1.** A fact without staleness rules stays fresh until replaced, marked stale, or retracted.
+- **A2.** A fact with `[StaleAfter]` (or `staleAfter` on `SetAsync`) becomes stale after that period measured by `TimeProvider`, causing `GetAsync<T>()` to recompute it if on the provider's home floor.
+- **A3.** `scope.StaleAsync<T>(author)` and `scope.StaleAsync<T>(author, because)` mark the active entry on `scope`'s floor stale with author and optional cause `EntryId` (`ReadAsync<T>()` still returns its value, while the next `GetAsync<T>()` recomputes it); when `scope`'s floor has no active entry, `StaleAsync` is a no-op on `T`'s home floor and throws an error on any other floor.
+- **A4.** When a kind is configured with `StaleBehavior.Cascade`, writing a newer version of any input fact it was computed from (or retracting that input) automatically treats the derived entry as stale; when configured with `StaleBehavior.NoAction` (the default), updating an input leaves the derived entry fresh.
+- **A5.** `scope.ConfirmAsync<T>(author)` appends a confirmation with author and timestamp to the active entry on `scope`'s floor (restoring freshness if stale and resetting `StaleAfter` without running the provider); confirming when `scope`'s floor has no active entry throws an error.
+- **A6.** `scope.RetractAsync<T>(author)` and `scope.RetractAsync<T>(author, because)` withdraw the active entry on `scope`'s floor (falling back to any entry on a higher floor) while preserving history by `EntryId`; when `scope`'s floor has no active entry, `RetractAsync` is a no-op on `T`'s home floor and throws an error on any other floor.
+- **A7.** When recomputing a stale entry on its home floor produces `null` or lacks a required input, the stale entry is withdrawn on its home floor so neither `GetAsync` nor `ReadAsync` serves the invalidated value.
 
-## H. Hidden versions
+## V. Views, projections, and `Text`
 
-- **H1.** When a duty asked in a turn has nothing to say, the previous version on its floor is hidden for the
-  rest of that turn.
-- **H2.** When a duty asked in a turn lacks a required input, the previous version is hidden; if the input
-  appears later in the same turn, asking again runs the duty.
+- **V1.** `[Provides<TView>]` and `scope.As<TView>()` read every fact through `TView`'s projections; there are no global viewless projections — every projection names an explicit `TView` (a single method may carry multiple `[Projects<...>]` attributes to share logic across views). Raw `[Provides]` receives raw facts and fails at registration if it requests `Text` or `Text<TFact>`.
+- **V2.** A method marked `[Projects<TView>(Order = 0)]` (or registered fluently with optional `Order`) translates one existing `TFact` parameter into a non-nullable `TShown` return type (`TShown`, `Task<TShown>`, or `ValueTask<TShown>`), optionally accepting `Key<TFloor>`, `Key<TFloor>?`, and `CancellationToken`; declaring zero or multiple fact parameters, `IFacts`, or a nullable return on `[Projects<TView>]` fails at registration. When `TFact` is absent, the projection is not called.
+- **V3.** `.AllowAsIs<TView, TFact>()` permits `TView` to read `TFact` unchanged without a `[Projects<TView>]` method.
+- **V4.** Requesting a parameter (`TFact`, `TShown`, or `Text<TFact>`) in `[Provides<TView>]` when `TView` has no matching projection fails at registration (and throws `FocusConfigurationException` when called on `As<TView>()`). Duplicate projections for `(TView, TFact, TShown)` or two projections producing the same custom `TShown` for `TView` fail at registration.
+- **V5.** `Text<TFact>` derives from `Text`, exposing `string Value` and `Type FactType` equal to `typeof(TFact)`.
+- **V6.** An `IReadOnlyList<Text>` parameter on `[Provides<TView>]` resolves (via `GetAsync`, invoking providers for missing or stale kinds) every kind that has a `Text<TFact>` projection for `TView` **except** kinds requested by other parameters of the same method, projects all resulting non-`null` facts, and omits absent ones.
+- **V7.** `As<TView>().GetTextsAsync()` resolves (via `GetAsync`, invoking providers for missing or stale kinds) and projects all kinds with a `Text<TFact>` projection for `TView`; `As<TView>().ReadTextsAsync()` projects only facts already stored in the chain without invoking any fact provider.
+- **V8.** For an `[Accumulates]` kind projected to `Text<TFact>`, `IReadOnlyList<Text<TFact>>` (and `IReadOnlyList<Text>` when not requested separately) yields one `Text<TFact>` per active entry in chronological order.
+- **V9.** Elements in `IReadOnlyList<Text>` are ordered deterministically regardless of assembly reflection order: from root floor to leaf floor by each kind's home floor, then by the projection's `Order` (default `0`), then by `FactType.Name` (`StringComparer.Ordinal`).
 
-## A. Staleness and confirmation
+## E. Episodes and explanation
 
-- **A1.** A fact without staleness rules stays fresh on its floor until it is replaced.
-- **A2.** A fact declared `StaleAfter(period)` is recomputed when asked for after that period, measured by the
-  store's `TimeProvider`.
-- **A3.** A fact declared `StaleWhen<T>()` is recomputed when a fact of kind `T` was written after it was last
-  computed or confirmed.
-- **A4.** A fact declared `StaleWhen<TStream>()` is recomputed when a line was said into the stream after it was
-  last computed or confirmed.
-- **A5.** A fact declared `StaleWhen<TStream>(speaker)` is recomputed only after lines of that speaker.
-- **A6.** Staleness looks for newer entries on the fact's floor and above, so every turn sees the same
-  freshness; a trigger kind that lives below the fact's floor is an error that names both kinds and floors.
-- **A7.** Freshness of a fact is checked at most once per turn.
-- **A8.** A stale fact with `ConfirmWith` is checked first; when the check confirms it, a confirmation entry with
-  author and time is written, the value stays, and the duty does not run.
-- **A9.** When the check does not confirm, the duty runs and receives the previous version.
-- **A10.** A confirmation is not a newer fact: a fact stale when the confirmed kind changes stays fresh.
-- **A11.** A confirmation check that takes a `Projection` is an error at store creation: only code confirms.
-
-## Q. Asked facts
-
-- **Q1.** A fact declared with `Asked` runs only through `AskAsync<T>()`; `GetAsync`, `EnsureAsync` and
-  `ComputeAllAsync` only read its latest version.
-- **Q2.** Every `AskAsync<T>()` runs the duty and appends a new version.
-
-## M. Execution modes
-
-- **M1.** `ComputeAllAsync` computes every duty whose floor is in the chain, except asked facts.
-- **M2.** `EnsureAsync(names)` computes only the named kinds and their inputs, and returns the names it cannot
-  compute: unknown kinds and asked facts.
-- **M3.** `GetAsync<T>()` computes the fact and its inputs on demand and returns it, or `null` when it cannot be
-  computed.
-- **M4.** `DeclaredKindNames` lists the kinds that compute themselves and leaves out asked facts.
-- **M5.** `Entry<T>()` returns the newest visible entry of the kind without computing anything.
-
-## L. Roles and lenses
-
-- **L1.** A duty with a `Projection` parameter receives what its author's role sees on this chain at that moment.
-- **L2.** A role sees a fact only through a lens declared for its kind.
-- **L3.** The same fact is shown to two roles in the words of each role's lens.
-- **L4.** A lens never computes: it shows only facts already in the chain.
-- **L5.** A lens shows the newest visible version, including a stale one nobody asked for in this turn, and
-  never a hidden one.
-- **L6.** A lens that renders empty text shows nothing for that fact.
-- **L7.** `LensInInstruction` puts the card into the instruction part of the projection instead of the context.
-- **L8.** A stream lens shows each line with its speaker's position: counterpart, self or nearby; lines of a
-  hidden speaker are left out; speakers not named take the `Others` position, hidden by default.
-- **L9.** Kinds with a lens but no fact, and streams with no lines, are listed in the projection as absent.
-- **L10.** The projection lists the answer fields: the public properties of the kind being computed, each with
-  the description given by `Field`.
-- **L11.** An answer property without a `Field` description, or a description for a property the kind does not
-  have, is an error at store creation.
-
-## E. Episodes
-
-- **E1.** When a duty receives a projection, the store records an episode: the role, its source and
-  instruction, and each shown fact with the words it was shown in; the computed fact links to the episode.
-- **E2.** `FormatDecisionTree(entry)` prints the entry, the entries it was computed from down to the givens,
-  what each role was shown, and who confirmed what and when.
-
-## C. Staff check
-
-- **C1.** `Check(given)` without running anything names every required input of a duty or a confirmation check
-  that no staff member computes and that is not in `given`.
-- **C2.** `Check` names every staff member whose duty takes a `Projection` but that describes no role.
-- **C3.** `Check` names every cycle of duties that need each other.
-- **C4.** `Check` returns nothing when every required input is computed or given.
+- **E1.** Every `[Provides]` execution records the exact `EntryId`s of the facts it received or read.
+- **E2.** Every `[Provides<TView>]` execution and `As<TView>()` read records an `Episode`: the view type, each projected input (both explicit parameters and every item in `IReadOnlyList<Text>`), its source `EntryId`, the projection used, and any `Text` value produced; a computed fact links to that `EpisodeId`.
+- **E3.** `ExplainAsync(entryId)` formats the causal tree down to external givens: providers, episodes and shown texts, staleness causes (`because`), confirmations, and retractions.
