@@ -1,6 +1,6 @@
 namespace FocusBatyr.Tests.Archive
 {
-    internal sealed record Inventory;
+    internal sealed record Inventory(string CatalogCode);
 }
 
 namespace FocusBatyr.Tests.Gallery
