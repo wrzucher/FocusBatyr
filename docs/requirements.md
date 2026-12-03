@@ -2,7 +2,7 @@
 
 What the library guarantees. Each requirement is one test: the test's `<summary>` is the ID and the text below, word for word, and `[Requirement<T>(nameof(T.Member))]` links it to the public member it is about. Adding or changing a requirement requires the owner's approval.
 
-> 0.2 is being implemented. The released `0.1.0-preview.1` follows this file as of tag `v0.1.0-preview.1`.
+> The released `0.1.0-preview.1` follows this file as of tag `v0.1.0-preview.1`.
 
 Words used below:
 
