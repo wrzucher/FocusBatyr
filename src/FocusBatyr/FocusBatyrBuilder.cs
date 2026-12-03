@@ -7,6 +7,7 @@ public sealed class FocusBatyrBuilder
 {
     private readonly HashSet<Type> _floors = [];
     private readonly HashSet<Type> _attributedKinds = [];
+    private readonly HashSet<Assembly> _providerAssemblies = [];
     private readonly Dictionary<Type, FactKind> _fluentKinds = [];
 
     internal FocusBatyrBuilder() { }
@@ -41,6 +42,13 @@ public sealed class FocusBatyrBuilder
         }
 
         _fluentKinds[type] = kind;
+        return this;
+    }
+
+    /// <summary>Registers providers declared in the assembly containing <typeparamref name="T"/>.</summary>
+    public FocusBatyrBuilder ProvidersFromAssemblyOf<T>()
+    {
+        _providerAssemblies.Add(typeof(T).Assembly);
         return this;
     }
 
@@ -86,6 +94,11 @@ public sealed class FocusBatyrBuilder
                 throw new FocusConfigurationException($"Fact kind {type} declares unregistered home floor {kind.HomeFloor}.");
             }
 
+            if (kind.Accumulates && (kind.StaleAfter is not null || kind.StaleBehavior == StaleBehavior.Cascade))
+            {
+                throw new FocusConfigurationException($"Accumulating fact kind {type} cannot expire or use cascade staleness.");
+            }
+
             kinds.Add(type, kind);
         }
 
@@ -99,7 +112,47 @@ public sealed class FocusBatyrBuilder
             }
         }
 
-        return new(parents, kinds);
+        return new(parents, kinds, BuildProviders(kinds));
+    }
+
+    private Dictionary<Type, FactProvider> BuildProviders(
+        IReadOnlyDictionary<Type, FactKind> kinds)
+    {
+        var providers = new Dictionary<Type, FactProvider>();
+        var nullability = new NullabilityInfoContext();
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic |
+            BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        foreach (var service in _providerAssemblies.SelectMany(assembly => assembly.GetTypes()))
+        {
+            foreach (var method in service.GetMethods(flags).Where(method => method.IsDefined(typeof(ProvidesAttribute))))
+            {
+                var output = FactProvider.OutputOf(method.ReturnType);
+                if (!service.IsClass || service.IsAbstract || method.IsStatic || method.ContainsGenericParameters ||
+                    !kinds.ContainsKey(output))
+                {
+                    throw new FocusConfigurationException(
+                        $"Provider {service}.{method.Name} must be a closed instance method on a concrete service and return a registered fact kind.");
+                }
+
+                if (kinds[output].Accumulates)
+                {
+                    throw new FocusConfigurationException(
+                        $"Provider {service}.{method.Name} cannot produce accumulating fact kind {output}.");
+                }
+
+                var parameters = method.GetParameters()
+                    .Select(parameter => ProviderParameter.Bind(parameter, output, kinds, nullability)).ToArray();
+                var provider = new FactProvider(method, output, parameters);
+                if (providers.TryGetValue(output, out var previous))
+                {
+                    throw new FocusConfigurationException($"Providers {previous.Name} and {provider.Name} both produce {output}.");
+                }
+
+                providers.Add(output, provider);
+            }
+        }
+
+        return providers;
     }
 
     private static Type? ParentOf(Type floor)
@@ -150,4 +203,5 @@ public sealed class FocusBatyrBuilder
 
 internal sealed record FocusConfiguration(
     IReadOnlyDictionary<Type, Type?> Parents,
-    IReadOnlyDictionary<Type, FactKind> Kinds);
+    IReadOnlyDictionary<Type, FactKind> Kinds,
+    IReadOnlyDictionary<Type, FactProvider> Providers);

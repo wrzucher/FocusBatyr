@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Globalization;
 
 namespace FocusBatyr;
@@ -9,12 +10,16 @@ public sealed class ScopeStore
     private readonly TimeProvider _time;
     private readonly Dictionary<(FloorNode? Parent, Type Floor, string Key), FloorNode> _floors = [];
     private readonly Dictionary<(FloorNode Parent, Type Floor), int> _nextNumber = [];
-    private readonly Dictionary<EntryId, object> _entries = [];
+    private readonly Dictionary<EntryId, StoredEntry> _entries = [];
+    // Executions that failed or returned null have no entry to carry their input history.
+    private readonly List<ProviderExecution> _executions = [];
+    private readonly IServiceScopeFactory _scopes;
 
-    internal ScopeStore(FocusConfiguration configuration, TimeProvider time)
+    internal ScopeStore(FocusConfiguration configuration, TimeProvider time, IServiceScopeFactory scopes)
     {
         _configuration = configuration;
         _time = time;
+        _scopes = scopes;
     }
 
     /// <summary>Opens a registered root floor, reusing it when the type and key match.</summary>
@@ -26,7 +31,13 @@ public sealed class ScopeStore
     public Task<Entry<T>> GetEntryAsync<T>(EntryId id, CancellationToken ct = default) where T : class
     {
         ct.ThrowIfCancellationRequested();
-        return Task.FromResult((Entry<T>)_entries[id]);
+        var entry = _entries[id];
+        if (entry.Kind != typeof(T))
+        {
+            throw new InvalidCastException($"Entry {id} is a {entry.Kind}, not a {typeof(T)}.");
+        }
+
+        return Task.FromResult(new Entry<T>(entry, this));
     }
 
     internal FloorNode OpenFloor(FloorNode? parent, Type floor, string key)
@@ -56,18 +67,100 @@ public sealed class ScopeStore
         ? kind
         : throw new InvalidOperationException($"Fact kind {type} is not registered.");
 
-    internal EntryId Append<T>(FloorNode floor, T value, string author) where T : class
+    internal FactProvider? Provider(Type type) => _configuration.Providers.GetValueOrDefault(type);
+
+    internal async Task<TResult> ReadAsync<TResult>(
+        FloorNode chain, Func<IFacts, Task<TResult>> read, CancellationToken ct)
     {
-        var entry = new Entry<T>(value, author, _time.GetUtcNow());
-        _entries.Add(entry.Id, entry);
-        if (!floor.Entries.TryGetValue(typeof(T), out var versions))
+        ct.ThrowIfCancellationRequested();
+        await using var scope = _scopes.CreateAsyncScope();
+        var operation = new FactOperation(this, chain, scope.ServiceProvider, ct);
+        return await read(new OperationFacts(operation));
+    }
+
+    internal ProviderExecution RecordExecution(FactProvider provider, FloorNode chain, IEnumerable<StoredEntry> inputs)
+    {
+        var execution = new ProviderExecution(provider, chain, inputs.DistinctBy(input => input.Id).ToArray());
+        _executions.Add(execution);
+        return execution;
+    }
+
+    internal StoredEntry Append(
+        FloorNode floor, Type type, object value, string author, TimeSpan? staleAfter = null,
+        ProviderExecution? execution = null)
+    {
+        var kind = Kind(type);
+        if (kind.Accumulates && staleAfter is not null)
         {
-            versions = [];
-            floor.Entries.Add(typeof(T), versions);
+            throw new InvalidOperationException($"Accumulating fact kind {type} cannot expire.");
         }
 
-        versions.Add(entry);
-        return entry.Id;
+        var entry = new StoredEntry(type, value, author, _time.GetUtcNow(), staleAfter ?? kind.StaleAfter, floor, execution);
+        _entries.Add(entry.Id, entry);
+        if (!floor.Entries.TryGetValue(type, out var active))
+        {
+            active = [];
+            floor.Entries.Add(type, active);
+        }
+
+        if (!kind.Accumulates)
+        {
+            active.Clear();
+        }
+
+        active.Add(entry);
+        return entry;
+    }
+
+    internal void Change(FloorNode floor, Type type, EntryChangeKind change, string author, EntryId? because)
+    {
+        var kind = Kind(type);
+        if (kind.Accumulates)
+        {
+            throw new InvalidOperationException($"Accumulating fact kind {type} does not support {change}.");
+        }
+
+        var entry = floor.Active(type).LastOrDefault();
+        if (entry is null)
+        {
+            if (floor.Floor == kind.HomeFloor && change != EntryChangeKind.Confirm)
+            {
+                return;
+            }
+
+            throw new InvalidOperationException($"Floor {floor.Floor} has no active entry of kind {type}.");
+        }
+
+        Change(entry, change, author, because);
+    }
+
+    internal void Change(StoredEntry entry, EntryChangeKind change, string author, EntryId? because)
+    {
+        entry.Changes.Add(new(change, author, _time.GetUtcNow(), because));
+        if (change == EntryChangeKind.Retract)
+        {
+            entry.Floor.Entries[entry.Kind].Remove(entry);
+        }
+    }
+
+    internal bool IsDirectlyStale(StoredEntry entry) => entry.IsDirectlyStale(_time.GetUtcNow());
+
+    internal bool IsStale(StoredEntry entry) => IsDirectlyStale(entry) ||
+        (Kind(entry.Kind).StaleBehavior == StaleBehavior.Cascade &&
+            entry.Inputs.Any(input => input.Kind != entry.Kind && !StillServes(entry.Floor, input)));
+
+    internal bool StillServes(FloorNode chain, StoredEntry input, bool includeStale = false)
+    {
+        var kind = Kind(input.Kind);
+        bool Candidate(StoredEntry entry) => !IsDirectlyStale(entry) || (includeStale && entry == input) ||
+            (entry.Floor.Floor == kind.HomeFloor && Provider(input.Kind) is not null);
+
+        if (kind.Accumulates)
+        {
+            return chain.Up().Contains(input.Floor) && input.Floor.Active(input.Kind).Contains(input);
+        }
+
+        return chain.Up().SelectMany(floor => floor.Active(input.Kind)).FirstOrDefault(Candidate) == input;
     }
 
     private void RequireParent(Type floor, FloorNode? parent)
@@ -87,7 +180,7 @@ public sealed class ScopeStore
     {
         if (!_floors.TryGetValue((parent, floor, key), out var node))
         {
-            node = new FloorNode(floor, parent);
+            node = new FloorNode(floor, parent, key);
             _floors.Add((parent, floor, key), node);
         }
 
@@ -95,9 +188,20 @@ public sealed class ScopeStore
     }
 }
 
-internal sealed class FloorNode(Type floor, FloorNode? parent)
+internal sealed class FloorNode(Type floor, FloorNode? parent, string key)
 {
     internal Type Floor { get; } = floor;
     internal FloorNode? Parent { get; } = parent;
-    internal Dictionary<Type, List<object>> Entries { get; } = [];
+    internal string Key { get; } = key;
+    internal Dictionary<Type, List<StoredEntry>> Entries { get; } = [];
+
+    internal IReadOnlyList<StoredEntry> Active(Type type) => Entries.TryGetValue(type, out var entries) ? entries : [];
+
+    internal IEnumerable<FloorNode> Up()
+    {
+        for (FloorNode? node = this; node is not null; node = node.Parent)
+        {
+            yield return node;
+        }
+    }
 }

@@ -10,8 +10,11 @@ internal sealed class Turn : IFloor<Exhibit>;
 [LivesOn<Museum>]
 internal sealed record Label(string Text);
 
-[LivesOn<Exhibit>, Accumulates, StaleAfter(60), StaleBehavior(StaleBehavior.Cascade)]
+[LivesOn<Exhibit>, Accumulates]
 internal sealed record CatalogNote(string Text);
+
+[LivesOn<Exhibit>, StaleAfter(60), StaleBehavior(StaleBehavior.Cascade)]
+internal sealed record ConservationStatus(string Text);
 
 internal sealed class MuseumClock(DateTimeOffset now) : TimeProvider
 {

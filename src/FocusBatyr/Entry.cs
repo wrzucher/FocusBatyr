@@ -13,23 +13,57 @@ public readonly record struct EntryId
 /// <summary>A stored version of a fact and its write metadata.</summary>
 public sealed class Entry<T> where T : class
 {
-    internal Entry(T value, string author, DateTimeOffset createdAt)
+    private readonly StoredEntry _entry;
+    private readonly ScopeStore _store;
+
+    internal Entry(StoredEntry entry, ScopeStore store)
     {
-        Id = new(Guid.NewGuid());
-        Value = value;
-        Author = author;
-        CreatedAt = createdAt;
+        _entry = entry;
+        _store = store;
     }
 
     /// <summary>Gets the ID used to retrieve this version from the store.</summary>
-    public EntryId Id { get; }
+    public EntryId Id => _entry.Id;
 
     /// <summary>Gets the recorded fact value.</summary>
-    public T Value { get; }
+    public T Value => (T)_entry.Value;
 
     /// <summary>Gets the author recorded for the write.</summary>
-    public string Author { get; }
+    public string Author => _entry.Author;
 
     /// <summary>Gets the UTC timestamp assigned by the store's clock.</summary>
-    public DateTimeOffset CreatedAt { get; }
+    public DateTimeOffset CreatedAt => _entry.CreatedAt;
+
+    /// <summary>Gets whether this entry is stale on its floor.</summary>
+    public bool IsStale => _store.IsStale(_entry);
+
+    /// <summary>Gets the IDs of entries received or read by the computation.</summary>
+    public IReadOnlyList<EntryId> InputIds => _entry.InputIds;
+}
+
+internal enum EntryChangeKind { Stale, Confirm, Retract }
+
+internal sealed record EntryChange(EntryChangeKind Kind, string Author, DateTimeOffset At, EntryId? Because);
+
+internal sealed class StoredEntry(
+    Type kind, object value, string author, DateTimeOffset createdAt, TimeSpan? staleAfter,
+    FloorNode floor, ProviderExecution? execution)
+{
+    internal EntryId Id { get; } = new(Guid.NewGuid());
+    internal Type Kind { get; } = kind;
+    internal object Value { get; } = value;
+    internal string Author { get; } = author;
+    internal DateTimeOffset CreatedAt { get; } = createdAt;
+    internal FloorNode Floor { get; } = floor;
+    internal ProviderExecution? Execution { get; } = execution;
+    internal IReadOnlyList<StoredEntry> Inputs => Execution?.Inputs ?? [];
+    internal IReadOnlyList<EntryId> InputIds => Execution?.InputIds ?? [];
+    internal List<EntryChange> Changes { get; } = [];
+
+    internal bool IsDirectlyStale(DateTimeOffset now)
+    {
+        var change = Changes.LastOrDefault(change => change.Kind != EntryChangeKind.Retract);
+        return change?.Kind == EntryChangeKind.Stale ||
+            (staleAfter is { } period && now - (change?.At ?? CreatedAt) >= period);
+    }
 }
