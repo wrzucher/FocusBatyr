@@ -6,7 +6,7 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" Version="4.0.3" />
     <PackageReference Include="ControlBatyr.Requirements" Version="0.1.0-preview.12" />
-    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.1" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
     <ProjectReference Include="../../src/FocusBatyr/FocusBatyr.csproj" />
   </ItemGroup>
 </Project>
