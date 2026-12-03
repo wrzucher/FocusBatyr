@@ -2,11 +2,19 @@ namespace FocusBatyr;
 
 /// <summary>Declares the home floor for a fact kind.</summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Interface, Inherited = false)]
-public sealed class LivesOnAttribute<TFloor> : Attribute where TFloor : IFloor;
+public sealed class LivesOnAttribute<TFloor> : Attribute where TFloor : IFloor
+{
+    /// <summary>Declares <typeparamref name="TFloor"/> as the fact kind's home floor.</summary>
+    public LivesOnAttribute() { }
+}
 
 /// <summary>Declares that a kind keeps all entries active when new facts are appended.</summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Interface, Inherited = false)]
-public sealed class AccumulatesAttribute : Attribute;
+public sealed class AccumulatesAttribute : Attribute
+{
+    /// <summary>Declares that appending a fact keeps earlier entries of the kind active.</summary>
+    public AccumulatesAttribute() { }
+}
 
 /// <summary>Declares the period after which an entry of the kind is stale.</summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Interface, Inherited = false)]

@@ -1,0 +1,2959 @@
+{
+  "domains": [
+    {
+      "name": "AccumulatesAttribute",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.AccumulatesAttribute",
+        "name": "AccumulatesAttribute",
+        "summary": "Declares that a kind keeps all entries active when new facts are appended.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/FactKinds.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.AccumulatesAttribute.#ctor",
+            "name": "AccumulatesAttribute",
+            "summary": "Declares that appending a fact keeps earlier entries of the kind active.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/FactKinds.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "Entry",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.Entry`1",
+        "name": "Entry&lt;T&gt;",
+        "summary": "A stored version of a fact and its write metadata.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/Entry.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Entry`1.Id",
+            "name": "Id",
+            "summary": "Gets the ID used to retrieve this version from the store.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Entry.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "EntryId",
+            "modelId": "A:FocusBatyr|T:FocusBatyr.EntryId",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Entry`1.Value",
+            "name": "Value",
+            "summary": "Gets the recorded fact value.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Entry.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "T",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Entry`1.Author",
+            "name": "Author",
+            "summary": "Gets the author recorded for the write.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Entry.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Entry`1.CreatedAt",
+            "name": "CreatedAt",
+            "summary": "Gets the UTC timestamp assigned by the store's clock.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Entry.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "DateTimeOffset",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Entry`1.IsStale",
+            "name": "IsStale",
+            "summary": "Gets whether this entry is stale on its floor.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Entry.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "bool",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StalenessRequirements.Expiration_is_visible_to_passive_reads_and_computing_reads_refresh_or_fall_back",
+                "name": "Expiration_is_visible_to_passive_reads_and_computing_reads_refresh_or_fall_back",
+                "summary": "A2. A fact with `[StaleAfter]` (or `staleAfter` on `SetAsync`) becomes stale after that period measured by `TimeProvider`. `ReadAsync&lt;T&gt;()` and `ReadEntryAsync&lt;T&gt;()` still return the expired entry, marked stale; `GetAsync&lt;T&gt;()` recomputes it on the kind's home floor when the kind has a provider, and otherwise treats the expired entry as absent: it reads further up the chain or from the home floor's provider, and returns `null` when neither yields a value.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/StalenessRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Entry`1.InputIds",
+            "name": "InputIds",
+            "summary": "Gets the IDs of entries received or read by the computation.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Entry.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "EntryId",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.EntryId",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StalenessRequirements.A_computed_entry_records_exact_parameter_and_dynamic_read_entry_ids",
+                "name": "A_computed_entry_records_exact_parameter_and_dynamic_read_entry_ids",
+                "summary": "E1. Every `[Provides]` execution records the exact `EntryId`s of the facts it received or read.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/StalenessRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "FocusBatyrBuilder",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.FocusBatyrBuilder",
+        "name": "FocusBatyrBuilder",
+        "summary": "Collects floor and fact-kind declarations for a FocusBatyr store.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/FocusBatyrBuilder.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.FocusBatyrBuilder.FloorsFromAssemblyOf``1",
+            "name": "FloorsFromAssemblyOf&lt;T&gt;",
+            "summary": "Registers closed floor types declared in the assembly containing T.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/FocusBatyrBuilder.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "FocusBatyrBuilder",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FloorRequirements.Floor_registration_enforces_declared_parents_and_rejects_cycles",
+                "name": "Floor_registration_enforces_declared_parents_and_rejects_cycles",
+                "summary": "F1. Floor nesting is declared in types (`IFloor` for a root, `IFloor&lt;TParent&gt;` for a nested floor); an unregistered parent floor or a cycle in floor types fails at registration.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/FloorRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.FocusBatyrBuilder.FactsFromAssemblyOf``1",
+            "name": "FactsFromAssemblyOf&lt;T&gt;",
+            "summary": "Registers closed fact kinds declared by attributes in the assembly containing T.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/FocusBatyrBuilder.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "FocusBatyrBuilder",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.FocusBatyrBuilder.Kind``1(System.Action{FocusBatyr.KindBuilder{``0}})",
+            "name": "Kind&lt;T&gt;",
+            "summary": "Declares the home floor and options for T.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/FocusBatyrBuilder.cs"
+          },
+          "parameters": [
+            {
+              "name": "declare",
+              "type": {
+                "name": "Action",
+                "arguments": [
+                  {
+                    "name": "KindBuilder",
+                    "arguments": [
+                      {
+                        "name": "T",
+                        "arguments": [],
+                        "suffix": ""
+                      }
+                    ],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "FocusBatyrBuilder",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.KindRequirements.A_kind_needs_a_home_and_matching_options_when_declared_twice",
+                "name": "A_kind_needs_a_home_and_matching_options_when_declared_twice",
+                "summary": "K1. Every fact kind declares its home floor and options (`[LivesOn&lt;TFloor&gt;]`, `[Accumulates]`, `[StaleAfter]`, `[StaleBehavior]`) via attributes, fluent `Kind&lt;T&gt;(...)`, or both when identical; a kind without a home floor or with conflicting declarations fails at registration.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/KindRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.KindRequirements.Kinds_with_the_same_simple_name_in_different_namespaces_are_rejected",
+                "name": "Kinds_with_the_same_simple_name_in_different_namespaces_are_rejected",
+                "summary": "K2. Two fact kinds sharing the same simple type name across different namespaces fail at registration.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/KindRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.FocusBatyrBuilder.ProvidersFromAssemblyOf``1",
+            "name": "ProvidersFromAssemblyOf&lt;T&gt;",
+            "summary": "Registers providers declared in the assembly containing T.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/FocusBatyrBuilder.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "FocusBatyrBuilder",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ProviderRequirements.Provider_return_shapes_supply_kinds_and_duplicate_providers_are_rejected",
+                "name": "Provider_return_shapes_supply_kinds_and_duplicate_providers_are_rejected",
+                "summary": "P1. A method marked `[Provides]` or `[Provides&lt;TView&gt;]` computes the kind of its return type (`T`, `T?`, `Task&lt;T&gt;`, `Task&lt;T?&gt;`, `ValueTask&lt;T&gt;`, `ValueTask&lt;T?&gt;`); two providers for the same kind fail at registration, naming both.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ProviderRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ProviderRequirements.Service_parameters_are_supplied_and_unregistered_parameters_are_rejected",
+                "name": "Service_parameters_are_supplied_and_unregistered_parameters_are_rejected",
+                "summary": "P7. Service parameters `CancellationToken`, `Key&lt;TFloor&gt;`, `Key&lt;TFloor&gt;?`, and `IFacts` (on `[Provides]`) or `IFacts&lt;TView&gt;` (on `[Provides&lt;TView&gt;]`) are supplied by the library; any unregistered parameter type fails at registration.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ProviderRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.FocusBatyrBuilder.ViewsFromAssemblyOf``1",
+            "name": "ViewsFromAssemblyOf&lt;T&gt;",
+            "summary": "Registers closed view types declared in the assembly containing T.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/FocusBatyrBuilder.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "FocusBatyrBuilder",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.FocusBatyrBuilder.ProjectionsFromAssemblyOf``1",
+            "name": "ProjectionsFromAssemblyOf&lt;T&gt;",
+            "summary": "Registers projection methods declared in the assembly containing T.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/FocusBatyrBuilder.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "FocusBatyrBuilder",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ViewRequirements.Projection_methods_take_one_fact_and_can_use_keys_and_cancellation",
+                "name": "Projection_methods_take_one_fact_and_can_use_keys_and_cancellation",
+                "summary": "V2. A method marked `[Projects&lt;TView&gt;(Order = 0)]` (or registered fluently with optional `Order`) translates one existing `TFact` parameter into a non-nullable `TShown` return type (`TShown`, `Task&lt;TShown&gt;`, or `ValueTask&lt;TShown&gt;`), optionally accepting `Key&lt;TFloor&gt;`, `Key&lt;TFloor&gt;?`, and `CancellationToken`; declaring zero or multiple fact parameters, `IFacts`, or a nullable return on `[Projects&lt;TView&gt;]` fails at registration. When `TFact` is absent, the projection is not called.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ViewRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.FocusBatyrBuilder.AllowAsIs``2",
+            "name": "AllowAsIs&lt;TView, TFact&gt;",
+            "summary": "Allows the view to read the specified fact kind unchanged.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/FocusBatyrBuilder.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "FocusBatyrBuilder",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ViewRequirements.Allow_as_is_shows_the_original_fact",
+                "name": "Allow_as_is_shows_the_original_fact",
+                "summary": "V3. `.AllowAsIs&lt;TView, TFact&gt;()` permits `TView` to read `TFact` unchanged without a `[Projects&lt;TView&gt;]` method.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ViewRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.FocusBatyrBuilder.Project``3(System.Func{``1,``2},System.Int32)",
+            "name": "Project&lt;TView, TFact, TShown&gt;",
+            "summary": "Registers a function that projects the specified fact for the view.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/FocusBatyrBuilder.cs"
+          },
+          "parameters": [
+            {
+              "name": "project",
+              "type": {
+                "name": "Func",
+                "arguments": [
+                  {
+                    "name": "TFact",
+                    "arguments": [],
+                    "suffix": ""
+                  },
+                  {
+                    "name": "TShown",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "order",
+              "type": {
+                "name": "int",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "FocusBatyrBuilder",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "FocusBatyrServiceCollectionExtensions",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.FocusBatyrServiceCollectionExtensions",
+        "name": "FocusBatyrServiceCollectionExtensions",
+        "summary": "Registers FocusBatyr services in a dependency injection container.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/FocusBatyrServiceCollectionExtensions.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.FocusBatyrServiceCollectionExtensions.AddFocusBatyr(Microsoft.Extensions.DependencyInjection.IServiceCollection,System.Action{FocusBatyr.FocusBatyrBuilder})",
+            "name": "AddFocusBatyr",
+            "summary": "Validates the declarations and registers a singleton FocusBatyr.ScopeStore.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/FocusBatyrServiceCollectionExtensions.cs"
+          },
+          "parameters": [
+            {
+              "name": "services",
+              "type": {
+                "name": "IServiceCollection",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "configure",
+              "type": {
+                "name": "Action",
+                "arguments": [
+                  {
+                    "name": "FocusBatyrBuilder",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "IServiceCollection",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "FocusMissingFactException",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.FocusMissingFactException",
+        "name": "FocusMissingFactException",
+        "summary": "Reports that a required fact could not be obtained.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/FocusException.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.FocusMissingFactException.Explain",
+            "name": "Explain",
+            "summary": "Gets the trace of why the fact was unavailable.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/FocusException.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "IFacts",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.IFacts",
+        "name": "IFacts",
+        "summary": "Reads facts within the current chain and operation.",
+        "remarks": ""
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IFacts.ReadAsync``1(System.Threading.CancellationToken)",
+            "name": "ReadAsync&lt;T&gt;",
+            "summary": "Reads a stored single value, including a stale value.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "T",
+                "arguments": [],
+                "suffix": "?"
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IFacts.ReadEntryAsync``1(System.Threading.CancellationToken)",
+            "name": "ReadEntryAsync&lt;T&gt;",
+            "summary": "Reads a stored single entry, including a stale entry.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "Entry",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": "?"
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IFacts.ReadAllAsync``1(System.Threading.CancellationToken)",
+            "name": "ReadAllAsync&lt;T&gt;",
+            "summary": "Reads stored accumulating entries in floor and append order.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "Entry",
+                    "arguments": [
+                      {
+                        "name": "T",
+                        "arguments": [],
+                        "suffix": ""
+                      }
+                    ],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IFacts.GetAsync``1(System.Threading.CancellationToken)",
+            "name": "GetAsync&lt;T&gt;",
+            "summary": "Gets a single value, computing it when needed.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "T",
+                "arguments": [],
+                "suffix": "?"
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IFacts.GetRequiredAsync``1(System.Threading.CancellationToken)",
+            "name": "GetRequiredAsync&lt;T&gt;",
+            "summary": "Gets a single value, computing it when needed, or throws if it is unavailable.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "T",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IFacts.GetRequiredEntryAsync``1(System.Threading.CancellationToken)",
+            "name": "GetRequiredEntryAsync&lt;T&gt;",
+            "summary": "Gets a single entry, computing it when needed, or throws if it is unavailable.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "Entry",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IFacts.GetAllAsync``1(System.Threading.CancellationToken)",
+            "name": "GetAllAsync&lt;T&gt;",
+            "summary": "Gets stored accumulating entries in floor and append order.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "Entry",
+                    "arguments": [
+                      {
+                        "name": "T",
+                        "arguments": [],
+                        "suffix": ""
+                      }
+                    ],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "IFacts",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.IFacts`1",
+        "name": "IFacts&lt;TView&gt;",
+        "summary": "Reads facts through the projections declared for TView.",
+        "remarks": ""
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IFacts`1.ReadAsync``1(System.Threading.CancellationToken)",
+            "name": "ReadAsync&lt;T&gt;",
+            "summary": "Projects a stored single value, or returns null when absent.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "T",
+                "arguments": [],
+                "suffix": "?"
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IFacts`1.ReadEntryAsync``1(System.Threading.CancellationToken)",
+            "name": "ReadEntryAsync&lt;T&gt;",
+            "summary": "Projects a stored single entry, including a stale entry.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "Entry",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": "?"
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IFacts`1.ReadAllAsync``1(System.Threading.CancellationToken)",
+            "name": "ReadAllAsync&lt;T&gt;",
+            "summary": "Projects stored accumulating entries in floor and append order.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "Entry",
+                    "arguments": [
+                      {
+                        "name": "T",
+                        "arguments": [],
+                        "suffix": ""
+                      }
+                    ],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IFacts`1.GetAsync``1(System.Threading.CancellationToken)",
+            "name": "GetAsync&lt;T&gt;",
+            "summary": "Projects a single value, computing the source when needed, or returns null when absent.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "T",
+                "arguments": [],
+                "suffix": "?"
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IFacts`1.GetRequiredAsync``1(System.Threading.CancellationToken)",
+            "name": "GetRequiredAsync&lt;T&gt;",
+            "summary": "Projects a single value, computing the source when needed, or throws if it is unavailable.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "T",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IFacts`1.GetRequiredEntryAsync``1(System.Threading.CancellationToken)",
+            "name": "GetRequiredEntryAsync&lt;T&gt;",
+            "summary": "Projects a single entry, computing the source when needed, or throws if it is unavailable.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "Entry",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IFacts`1.GetAllAsync``1(System.Threading.CancellationToken)",
+            "name": "GetAllAsync&lt;T&gt;",
+            "summary": "Projects active accumulating entries in floor and append order.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "Entry",
+                    "arguments": [
+                      {
+                        "name": "T",
+                        "arguments": [],
+                        "suffix": ""
+                      }
+                    ],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IFacts`1.ReadTextsAsync(System.Threading.CancellationToken)",
+            "name": "ReadTextsAsync",
+            "summary": "Projects text from stored facts, including stale facts.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "Text",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ViewRequirements.Open_text_lists_sort_by_home_floor_then_order_then_ordinal_fact_name",
+                "name": "Open_text_lists_sort_by_home_floor_then_order_then_ordinal_fact_name",
+                "summary": "V9. Elements in `IReadOnlyList&lt;Text&gt;` are ordered deterministically regardless of assembly reflection order: from root floor to leaf floor by each kind's home floor, then by the projection's `Order` (default `0`), then by `FactType.Name` (`StringComparer.Ordinal`).",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ViewRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IFacts`1.GetTextsAsync(System.Threading.CancellationToken)",
+            "name": "GetTextsAsync",
+            "summary": "Computes missing or stale facts as needed and projects their text.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "Text",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ViewRequirements.Passive_text_reads_skip_providers_and_computing_reads_refresh_sources",
+                "name": "Passive_text_reads_skip_providers_and_computing_reads_refresh_sources",
+                "summary": "V7. `As&lt;TView&gt;().GetTextsAsync()` resolves (via `GetAsync`, invoking providers for missing or stale kinds) and projects all kinds with a `Text&lt;TFact&gt;` projection for `TView`; `As&lt;TView&gt;().ReadTextsAsync()` projects only facts already stored in the chain without invoking any fact provider.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ViewRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ViewRequirements.Accumulating_texts_keep_floor_and_append_order_in_typed_and_open_lists",
+                "name": "Accumulating_texts_keep_floor_and_append_order_in_typed_and_open_lists",
+                "summary": "V8. For an `[Accumulates]` kind projected to `Text&lt;TFact&gt;`, `IReadOnlyList&lt;Text&lt;TFact&gt;&gt;` (and `IReadOnlyList&lt;Text&gt;` when not requested separately) yields one `Text&lt;TFact&gt;` per active entry in chronological order.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ViewRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "KindBuilder",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.KindBuilder`1",
+        "name": "KindBuilder&lt;T&gt;",
+        "summary": "Declares the home floor and options for fact kind T.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/KindBuilder.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.KindBuilder`1.LivesOn``1",
+            "name": "LivesOn&lt;TFloor&gt;",
+            "summary": "Sets the home floor for the fact kind.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/KindBuilder.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "KindBuilder",
+            "arguments": [
+              {
+                "name": "T",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.KindBuilder`1.Accumulates",
+            "name": "Accumulates",
+            "summary": "Keeps all entries active when new facts are appended.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/KindBuilder.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "KindBuilder",
+            "arguments": [
+              {
+                "name": "T",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.KindBuilder`1.StaleAfter(System.TimeSpan)",
+            "name": "StaleAfter",
+            "summary": "Sets the period after which an entry is stale.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/KindBuilder.cs"
+          },
+          "parameters": [
+            {
+              "name": "period",
+              "type": {
+                "name": "TimeSpan",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "KindBuilder",
+            "arguments": [
+              {
+                "name": "T",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.KindBuilder`1.Cascade",
+            "name": "Cascade",
+            "summary": "Treats derived entries as stale when their inputs change.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/KindBuilder.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "KindBuilder",
+            "arguments": [
+              {
+                "name": "T",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "LivesOnAttribute",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.LivesOnAttribute`1",
+        "name": "LivesOnAttribute&lt;TFloor&gt;",
+        "summary": "Declares the home floor for a fact kind.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/FactKinds.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.LivesOnAttribute`1.#ctor",
+            "name": "LivesOnAttribute",
+            "summary": "Declares TFloor as the fact kind's home floor.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/FactKinds.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "ProjectsAttribute",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.ProjectsAttribute`1",
+        "name": "ProjectsAttribute&lt;TView&gt;",
+        "summary": "Marks a service method as a projection for TView.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/Views.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.ProjectsAttribute`1.#ctor",
+            "name": "ProjectsAttribute",
+            "summary": "Marks a method as a projection for the specified view.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Views.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.ProjectsAttribute`1.Order",
+            "name": "Order",
+            "summary": "Gets or sets the projection's order among texts with the same home floor.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Views.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "int",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "ProvidesAttribute",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.ProvidesAttribute",
+        "name": "ProvidesAttribute",
+        "summary": "Marks a service method as the provider for its return fact kind.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/Providers.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.ProvidesAttribute.#ctor",
+            "name": "ProvidesAttribute",
+            "summary": "Marks a method as a raw fact provider.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Providers.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "ProvidesAttribute",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.ProvidesAttribute`1",
+        "name": "ProvidesAttribute&lt;TView&gt;",
+        "summary": "Marks a service method as a fact provider that reads through TView.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/Views.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.ProvidesAttribute`1.#ctor",
+            "name": "ProvidesAttribute",
+            "summary": "Marks a method as a provider for the specified view.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Views.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "Scope",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.Scope",
+        "name": "Scope",
+        "summary": "A handle to the chain of floors ending at the current floor.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/Scope.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.Then``1(System.String)",
+            "name": "Then&lt;TFloor&gt;",
+            "summary": "Opens a direct child floor, reusing it when the type and key match.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "key",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Scope",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FloorRequirements.The_same_floor_type_key_and_parent_share_facts",
+                "name": "The_same_floor_type_key_and_parent_share_facts",
+                "summary": "F2. Opening a floor with the same type and key (`Open&lt;TFloor&gt;(key)` / `Then&lt;TFloor&gt;(key)`) under the same parent accesses the same floor: a fact written through one scope handle is read through the other.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/FloorRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.NextAsync``1(System.Threading.CancellationToken)",
+            "name": "NextAsync&lt;TFloor&gt;",
+            "summary": "Opens the next sequential child floor of the specified type.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "Scope",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FloorRequirements.Next_opens_sequential_keys_under_each_parent",
+                "name": "Next_opens_sequential_keys_under_each_parent",
+                "summary": "F3. `NextAsync&lt;TFloor&gt;()` opens the next sequential key under that parent (`turn-01`, `turn-02`, and so on).",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/FloorRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.At``1",
+            "name": "At&lt;TFloor&gt;",
+            "summary": "Returns the chain ending at the specified floor type.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "Scope",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FloorRequirements.At_cuts_the_chain_and_rejects_a_floor_outside_it",
+                "name": "At_cuts_the_chain_and_rejects_a_floor_outside_it",
+                "summary": "F6. `At&lt;TFloor&gt;()` returns the chain cut at `TFloor`; requesting a floor type not present in the chain throws an error.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/FloorRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.SetAsync``1(``0,System.String,System.Threading.CancellationToken)",
+            "name": "SetAsync&lt;T&gt;",
+            "summary": "Appends a fact to the current floor and returns the new version's ID.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "value",
+              "type": {
+                "name": "T",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "author",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "EntryId",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.EntryId",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.KindRequirements.Setting_a_fact_writes_to_the_current_floor_only",
+                "name": "Setting_a_fact_writes_to_the_current_floor_only",
+                "summary": "K3. `scope.SetAsync` writes the fact directly to `scope`'s own floor, never mutating a parent floor.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/KindRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.KindRequirements.Setting_a_single_value_replaces_the_visible_version_and_preserves_history",
+                "name": "Setting_a_single_value_replaces_the_visible_version_and_preserves_history",
+                "summary": "K4. Setting a single-value kind on a floor again appends a newer version on that floor; reads return the newest version, while older versions remain reachable by `EntryId`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/KindRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.SetAsync``1(``0,System.String,System.TimeSpan,System.Threading.CancellationToken)",
+            "name": "SetAsync&lt;T&gt;",
+            "summary": "Appends a single-value fact with a per-entry staleness period.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "value",
+              "type": {
+                "name": "T",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "author",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "staleAfter",
+              "type": {
+                "name": "TimeSpan",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "EntryId",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.EntryId",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.KindRequirements.Setting_a_fact_writes_to_the_current_floor_only",
+                "name": "Setting_a_fact_writes_to_the_current_floor_only",
+                "summary": "K3. `scope.SetAsync` writes the fact directly to `scope`'s own floor, never mutating a parent floor.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/KindRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.KindRequirements.Setting_a_single_value_replaces_the_visible_version_and_preserves_history",
+                "name": "Setting_a_single_value_replaces_the_visible_version_and_preserves_history",
+                "summary": "K4. Setting a single-value kind on a floor again appends a newer version on that floor; reads return the newest version, while older versions remain reachable by `EntryId`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/KindRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.StaleAsync``1(System.String,System.Threading.CancellationToken)",
+            "name": "StaleAsync&lt;T&gt;",
+            "summary": "Marks the current floor's active entry stale.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "author",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StalenessRequirements.Staling_targets_the_current_floor_and_refreshes_only_at_home",
+                "name": "Staling_targets_the_current_floor_and_refreshes_only_at_home",
+                "summary": "A3. `scope.StaleAsync&lt;T&gt;(author)` and `scope.StaleAsync&lt;T&gt;(author, because)` mark the active entry on `scope`'s floor stale with author and optional cause `EntryId` (`ReadAsync&lt;T&gt;()` still returns its value, while the next `GetAsync&lt;T&gt;()` recomputes it); when `scope`'s floor has no active entry, `StaleAsync` is a no-op on `T`'s home floor and throws an error on any other floor.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/StalenessRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.StaleAsync``1(System.String,FocusBatyr.EntryId,System.Threading.CancellationToken)",
+            "name": "StaleAsync&lt;T&gt;",
+            "summary": "Marks the current floor's active entry stale and records the cause.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "author",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "because",
+              "type": {
+                "name": "EntryId",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.EntryId",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StalenessRequirements.Staling_targets_the_current_floor_and_refreshes_only_at_home",
+                "name": "Staling_targets_the_current_floor_and_refreshes_only_at_home",
+                "summary": "A3. `scope.StaleAsync&lt;T&gt;(author)` and `scope.StaleAsync&lt;T&gt;(author, because)` mark the active entry on `scope`'s floor stale with author and optional cause `EntryId` (`ReadAsync&lt;T&gt;()` still returns its value, while the next `GetAsync&lt;T&gt;()` recomputes it); when `scope`'s floor has no active entry, `StaleAsync` is a no-op on `T`'s home floor and throws an error on any other floor.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/StalenessRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.ConfirmAsync``1(System.String,System.Threading.CancellationToken)",
+            "name": "ConfirmAsync&lt;T&gt;",
+            "summary": "Confirms the current floor's active entry and resets its expiration.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "author",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StalenessRequirements.A_confirmation_restores_freshness_and_restarts_expiration_without_recomputing",
+                "name": "A_confirmation_restores_freshness_and_restarts_expiration_without_recomputing",
+                "summary": "A5. `scope.ConfirmAsync&lt;T&gt;(author)` appends a confirmation with author and timestamp to the active entry on `scope`'s floor (restoring freshness if stale and resetting `StaleAfter` without running the provider); confirming when `scope`'s floor has no active entry throws an error.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/StalenessRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.RetractAsync``1(System.String,System.Threading.CancellationToken)",
+            "name": "RetractAsync&lt;T&gt;",
+            "summary": "Withdraws the current floor's active entry.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "author",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StalenessRequirements.A_retraction_withdraws_the_active_version_without_losing_history",
+                "name": "A_retraction_withdraws_the_active_version_without_losing_history",
+                "summary": "A6. `scope.RetractAsync&lt;T&gt;(author)` and `scope.RetractAsync&lt;T&gt;(author, because)` withdraw the active entry on `scope`'s floor (falling back to any entry on a higher floor) while preserving history by `EntryId`; when `scope`'s floor has no active entry, `RetractAsync` is a no-op on `T`'s home floor and throws an error on any other floor.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/StalenessRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.RetractAsync``1(System.String,FocusBatyr.EntryId,System.Threading.CancellationToken)",
+            "name": "RetractAsync&lt;T&gt;",
+            "summary": "Withdraws the current floor's active entry and records the cause.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "author",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "because",
+              "type": {
+                "name": "EntryId",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.EntryId",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StalenessRequirements.A_retraction_withdraws_the_active_version_without_losing_history",
+                "name": "A_retraction_withdraws_the_active_version_without_losing_history",
+                "summary": "A6. `scope.RetractAsync&lt;T&gt;(author)` and `scope.RetractAsync&lt;T&gt;(author, because)` withdraw the active entry on `scope`'s floor (falling back to any entry on a higher floor) while preserving history by `EntryId`; when `scope`'s floor has no active entry, `RetractAsync` is a no-op on `T`'s home floor and throws an error on any other floor.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/StalenessRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.ReadAsync``1(System.Threading.CancellationToken)",
+            "name": "ReadAsync&lt;T&gt;",
+            "summary": "Reads a stored single value, including a stale value.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "T",
+                "arguments": [],
+                "suffix": "?"
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FloorRequirements.A_fact_is_visible_only_on_its_floor_and_descendants",
+                "name": "A_fact_is_visible_only_on_its_floor_and_descendants",
+                "summary": "F4. A fact written on a floor is visible from that floor and every floor below it, and never from its parent or a sibling floor.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/FloorRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FloorRequirements.The_nearest_floor_wins_for_a_single_value_kind",
+                "name": "The_nearest_floor_wins_for_a_single_value_kind",
+                "summary": "F5. When several floors of a chain hold active entries of the same single-value kind, the floor nearest to the reader wins.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/FloorRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.ReadEntryAsync``1(System.Threading.CancellationToken)",
+            "name": "ReadEntryAsync&lt;T&gt;",
+            "summary": "Reads a stored single entry, including a stale entry.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "Entry",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": "?"
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.KindRequirements.Passive_reads_return_only_stored_facts_in_the_chain",
+                "name": "Passive_reads_return_only_stored_facts_in_the_chain",
+                "summary": "K6. `ReadAsync&lt;T&gt;()`, `ReadEntryAsync&lt;T&gt;()`, and `ReadAllAsync&lt;T&gt;()` return only facts already stored in the chain without invoking any fact provider.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/KindRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StalenessRequirements.An_entry_without_a_staleness_rule_stays_fresh_as_time_passes",
+                "name": "An_entry_without_a_staleness_rule_stays_fresh_as_time_passes",
+                "summary": "A1. A fact without staleness rules stays fresh until replaced, marked stale, or retracted.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/StalenessRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.ReadAllAsync``1(System.Threading.CancellationToken)",
+            "name": "ReadAllAsync&lt;T&gt;",
+            "summary": "Reads stored accumulating entries in floor and append order.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "Entry",
+                    "arguments": [
+                      {
+                        "name": "T",
+                        "arguments": [],
+                        "suffix": ""
+                      }
+                    ],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.KindRequirements.Accumulating_facts_are_read_in_floor_and_append_order",
+                "name": "Accumulating_facts_are_read_in_floor_and_append_order",
+                "summary": "K5. Setting an `[Accumulates]` kind appends to `scope`'s floor in chronological order; `ReadAllAsync&lt;T&gt;()` and `GetAllAsync&lt;T&gt;()` return all active entries from root floor to leaf floor in order, while single-value `ReadAsync&lt;T&gt;()` and `GetAsync&lt;T&gt;()` on an `[Accumulates]` kind throw an error.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/KindRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.GetAsync``1(System.Threading.CancellationToken)",
+            "name": "GetAsync&lt;T&gt;",
+            "summary": "Gets a single value, computing it when needed.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "T",
+                "arguments": [],
+                "suffix": "?"
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ProviderRequirements.A_missing_required_input_prevents_the_provider_from_running",
+                "name": "A_missing_required_input_prevents_the_provider_from_running",
+                "summary": "P3. A required parameter (`T`) whose fact cannot be obtained stops the provider: the provider does not run, and its kind is not produced.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ProviderRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ProviderRequirements.An_absent_optional_input_arrives_as_null",
+                "name": "An_absent_optional_input_arrives_as_null",
+                "summary": "P4. An optional parameter (`T?`) whose fact is absent arrives as `null`, and the provider runs.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ProviderRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ProviderRequirements.A_provider_reads_its_previous_home_version_and_cannot_require_its_own_kind",
+                "name": "A_provider_reads_its_previous_home_version_and_cannot_require_its_own_kind",
+                "summary": "P6. Inside the computation of kind `T`, reading `T` (as parameter `T?`, via `IFacts`, or through a projection) returns the previous version stored on its home floor (or `null` on first computation) without invoking `T`'s provider; declaring own kind `T` as a required non-nullable parameter fails at registration.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ProviderRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ProviderRequirements.A_null_provider_result_is_reused_only_within_the_current_operation",
+                "name": "A_null_provider_result_is_reused_only_within_the_current_operation",
+                "summary": "P8. A provider returning `null` writes no fact and is not invoked again on that floor within the same operation.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ProviderRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ProviderRequirements.Computations_are_written_to_the_home_floor_and_reused_there",
+                "name": "Computations_are_written_to_the_home_floor_and_reused_there",
+                "summary": "P9. A computed fact is written to its kind's declared home floor (`[LivesOn&lt;TFloor&gt;]`): a `Case` fact is computed once and reused by subsequent turns, while a `Turn` fact lives only on that turn.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ProviderRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ProviderRequirements.A_lower_override_wins_and_a_higher_entry_is_a_fallback",
+                "name": "A_lower_override_wins_and_a_higher_entry_is_a_fallback",
+                "summary": "P10. An active fact set on a floor below the kind's home floor overrides the provider (the provider does not run); a fact set above the home floor does not prevent the provider from computing on its home floor (and serves as fallback if the provider does not produce a value).",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ProviderRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ProviderRequirements.A_provider_does_not_run_when_its_home_floor_is_absent",
+                "name": "A_provider_does_not_run_when_its_home_floor_is_absent",
+                "summary": "P11. When a kind's home floor is not in the chain, its provider does not run; the kind is only read from floors present in the chain.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ProviderRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ProviderRequirements.A_cycle_through_a_parameter_and_dynamic_read_names_the_whole_cycle",
+                "name": "A_cycle_through_a_parameter_and_dynamic_read_names_the_whole_cycle",
+                "summary": "P12. Providers forming a dependency cycle fail with `FocusCycleException` naming the cycle instead of hanging.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ProviderRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ProviderRequirements.Provider_and_projection_failures_name_the_service_and_kind_and_preserve_the_error",
+                "name": "Provider_and_projection_failures_name_the_service_and_kind_and_preserve_the_error",
+                "summary": "P13. An exception thrown by a provider or projection is wrapped in `FocusException` naming the service and fact kind, preserving the inner exception.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ProviderRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StalenessRequirements.A_failed_recomputation_withdraws_the_stale_home_entry",
+                "name": "A_failed_recomputation_withdraws_the_stale_home_entry",
+                "summary": "A7. When recomputing a stale entry on its home floor produces `null` or lacks a required input, the stale entry is withdrawn on its home floor so neither `GetAsync` nor `ReadAsync` serves the invalidated value.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/StalenessRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ViewRequirements.Remaining_texts_compute_inputs_and_exclude_each_explicit_kind",
+                "name": "Remaining_texts_compute_inputs_and_exclude_each_explicit_kind",
+                "summary": "V6. An `IReadOnlyList&lt;Text&gt;` parameter on `[Provides&lt;TView&gt;]` resolves (via `GetAsync`, invoking providers for missing or stale kinds) every kind that has a `Text&lt;TFact&gt;` projection for `TView` except kinds requested by other parameters of the same method, projects all resulting non-`null` facts, and omits absent ones.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ViewRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.GetRequiredAsync``1(System.Threading.CancellationToken)",
+            "name": "GetRequiredAsync&lt;T&gt;",
+            "summary": "Gets a single value, computing it when needed, or throws if it is unavailable.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "T",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ProviderRequirements.Computing_reads_resolve_missing_and_stale_inputs_and_explain_unavailability",
+                "name": "Computing_reads_resolve_missing_and_stale_inputs_and_explain_unavailability",
+                "summary": "P14. `GetAsync&lt;T&gt;()` computes the fact and its missing or stale dependencies on demand and returns `null` when unavailable; `GetRequiredAsync&lt;T&gt;()` and `GetRequiredEntryAsync&lt;T&gt;()` throw `FocusMissingFactException` with the `Explain` trace of why the fact could not be produced.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ProviderRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.GetRequiredEntryAsync``1(System.Threading.CancellationToken)",
+            "name": "GetRequiredEntryAsync&lt;T&gt;",
+            "summary": "Gets a single entry, computing it when needed, or throws if it is unavailable.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "Entry",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ProviderRequirements.Nested_providers_share_one_operation_scope_and_record_the_provider_class_as_author",
+                "name": "Nested_providers_share_one_operation_scope_and_record_the_provider_class_as_author",
+                "summary": "P2. Providers are resolved from DI within the current operation's service scope; the author recorded on a computed entry is the provider class's type name.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ProviderRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StalenessRequirements.Cascade_uses_the_home_chain_and_refreshes_inputs",
+                "name": "Cascade_uses_the_home_chain_and_refreshes_inputs",
+                "summary": "A4. When a kind is configured with `StaleBehavior.Cascade`, its entry is stale as soon as any input it was computed from is no longer the entry the chain serves (a newer version on any floor of the chain, an override on a lower floor, or a retraction). Before serving such a kind, `GetAsync&lt;T&gt;()` first refreshes its stale inputs (marked by `StaleAsync` or expired by `StaleAfter`) through `GetAsync`: an input whose refreshed entry keeps the same `EntryId` leaves the derived entry fresh, while an input recomputed into a new entry or withdrawn makes `GetAsync&lt;T&gt;()` recompute the derived entry. When configured with `StaleBehavior.NoAction` (the default), changes of its inputs leave the derived entry fresh.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/StalenessRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.GetAllAsync``1(System.Threading.CancellationToken)",
+            "name": "GetAllAsync&lt;T&gt;",
+            "summary": "Gets stored accumulating entries in floor and append order.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "Entry",
+                    "arguments": [
+                      {
+                        "name": "T",
+                        "arguments": [],
+                        "suffix": ""
+                      }
+                    ],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ProviderRequirements.An_accumulating_parameter_receives_visible_values_in_order_or_an_empty_list",
+                "name": "An_accumulating_parameter_receives_visible_values_in_order_or_an_empty_list",
+                "summary": "P5. An `IReadOnlyList&lt;T&gt;` parameter for an `[Accumulates]` kind receives all active entries in order (empty list when none exist).",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ProviderRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.As``1",
+            "name": "As&lt;TView&gt;",
+            "summary": "Reads the current chain through the specified view's projections.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "IFacts",
+            "arguments": [
+              {
+                "name": "TView",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ViewRequirements.Each_view_reads_its_own_projections_and_raw_providers_cannot_request_text",
+                "name": "Each_view_reads_its_own_projections_and_raw_providers_cannot_request_text",
+                "summary": "V1. `[Provides&lt;TView&gt;]` and `scope.As&lt;TView&gt;()` read every fact through `TView`'s projections; there are no global viewless projections — every projection names an explicit `TView` (a single method may carry multiple `[Projects&lt;...&gt;]` attributes to share logic across views). Raw `[Provides]` receives raw facts and fails at registration if it requests `Text` or `Text&lt;TFact&gt;`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ViewRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ViewRequirements.A_view_requires_one_unambiguous_projection_for_each_requested_type",
+                "name": "A_view_requires_one_unambiguous_projection_for_each_requested_type",
+                "summary": "V4. Requesting a parameter (`TFact`, `TShown`, or `Text&lt;TFact&gt;`) in `[Provides&lt;TView&gt;]` when `TView` has no matching projection fails at registration (and throws `FocusConfigurationException` when called on `As&lt;TView&gt;()`). Duplicate projections for `(TView, TFact, TShown)` or two projections producing the same custom `TShown` for `TView` fail at registration.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ViewRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ViewRequirements.Provider_and_computing_view_reads_record_exact_shown_inputs",
+                "name": "Provider_and_computing_view_reads_record_exact_shown_inputs",
+                "summary": "E2. Every `[Provides&lt;TView&gt;]` execution and every computing `As&lt;TView&gt;().Get*Async` call records an `Episode`: the view type, each projected input (both explicit parameters and every item in `IReadOnlyList&lt;Text&gt;`), its source `EntryId`, the projection used, and any `Text` value produced; a computed fact links to that `EpisodeId`. Passive `As&lt;TView&gt;().Read*Async` calls (`ReadAsync`, `ReadEntryAsync`, `ReadAllAsync`, `ReadTextsAsync`) are read-only and record no episode.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ViewRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "ScopeStore",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.ScopeStore",
+        "name": "ScopeStore",
+        "summary": "Owns the in-memory floors and entry history for a FocusBatyr registration.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/ScopeStore.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.ScopeStore.Open``1(System.String)",
+            "name": "Open&lt;TFloor&gt;",
+            "summary": "Opens a registered root floor, reusing it when the type and key match.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/ScopeStore.cs"
+          },
+          "parameters": [
+            {
+              "name": "key",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Scope",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.ScopeStore.GetEntryAsync``1(FocusBatyr.EntryId,System.Threading.CancellationToken)",
+            "name": "GetEntryAsync&lt;T&gt;",
+            "summary": "Retrieves a fact version by ID, including a version that has been replaced.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/ScopeStore.cs"
+          },
+          "parameters": [
+            {
+              "name": "id",
+              "type": {
+                "name": "EntryId",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.EntryId",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "Entry",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.ScopeStore.ExplainAsync(FocusBatyr.EntryId,System.Threading.CancellationToken)",
+            "name": "ExplainAsync",
+            "summary": "Formats an entry's causal history, including providers, view episodes, and changes.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/ScopeStore.cs"
+          },
+          "parameters": [
+            {
+              "name": "entryId",
+              "type": {
+                "name": "EntryId",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.EntryId",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ViewRequirements.Explanations_follow_providers_episodes_and_entry_changes_to_given_facts",
+                "name": "Explanations_follow_providers_episodes_and_entry_changes_to_given_facts",
+                "summary": "E3. `ExplainAsync(entryId)` formats the causal tree down to external givens: providers, episodes and shown texts, staleness causes (`because`), confirmations, and retractions.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ViewRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "StaleAfterAttribute",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.StaleAfterAttribute",
+        "name": "StaleAfterAttribute",
+        "summary": "Declares the period after which an entry of the kind is stale.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/FactKinds.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.StaleAfterAttribute.#ctor(System.Int32)",
+            "name": "StaleAfterAttribute",
+            "summary": "Declares a staleness period in seconds.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/FactKinds.cs"
+          },
+          "parameters": [
+            {
+              "name": "seconds",
+              "type": {
+                "name": "int",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "StaleBehaviorAttribute",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.StaleBehaviorAttribute",
+        "name": "StaleBehaviorAttribute",
+        "summary": "Declares the kind's response to changes in its input facts.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/FactKinds.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.StaleBehaviorAttribute.#ctor(FocusBatyr.StaleBehavior)",
+            "name": "StaleBehaviorAttribute",
+            "summary": "Declares the specified behavior for input changes.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/FactKinds.cs"
+          },
+          "parameters": [
+            {
+              "name": "behavior",
+              "type": {
+                "name": "StaleBehavior",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.StaleBehavior",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "Text",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.Text",
+        "name": "Text",
+        "summary": "Text shown for a fact in a view.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/Views.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Text.Value",
+            "name": "Value",
+            "summary": "Gets the text shown in the view.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Views.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Text.FactType",
+            "name": "FactType",
+            "summary": "Gets the kind of the source fact.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Views.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "Type",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ViewRequirements.Text_exposes_the_value_and_source_fact_kind",
+                "name": "Text_exposes_the_value_and_source_fact_kind",
+                "summary": "V5. `Text&lt;TFact&gt;` derives from `Text`, exposing `string Value` and `Type FactType` equal to `typeof(TFact)`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ViewRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "Text",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.Text`1",
+        "name": "Text&lt;TFact&gt;",
+        "summary": "Text shown for a fact of kind TFact.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/Views.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Text`1.#ctor(System.String)",
+            "name": "Text",
+            "summary": "Creates the text shown for a fact of the specified kind.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Views.cs"
+          },
+          "parameters": [
+            {
+              "name": "value",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    }
+  ],
+  "models": [
+    {
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.EntryId",
+        "name": "EntryId",
+        "summary": "Identifies a fact entry, including a replaced version.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/Entry.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.EntryId.Value",
+            "name": "Value",
+            "summary": "Gets the unique value assigned by the store.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Entry.cs"
+          },
+          "type": {
+            "name": "Guid",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": true
+    },
+    {
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.Key`1",
+        "name": "Key&lt;TFloor&gt;",
+        "summary": "Identifies the key of a floor in a provider's current chain.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/Providers.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Key`1.Value",
+            "name": "Value",
+            "summary": "Gets the string key of the floor.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Providers.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": false
+    },
+    {
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.StaleBehavior",
+        "name": "StaleBehavior",
+        "summary": "Specifies how changes to input facts affect a derived fact.",
+        "remarks": ""
+      },
+      "isEnum": true,
+      "properties": [],
+      "methods": [],
+      "values": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|F:FocusBatyr.StaleBehavior.NoAction",
+            "name": "NoAction",
+            "summary": "Leaves the derived fact unchanged.",
+            "remarks": ""
+          },
+          "value": "0"
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|F:FocusBatyr.StaleBehavior.Cascade",
+            "name": "Cascade",
+            "summary": "Treats the derived fact as stale.",
+            "remarks": ""
+          },
+          "value": "1"
+        }
+      ],
+      "isRecord": false
+    }
+  ],
+  "connections": []
+}
