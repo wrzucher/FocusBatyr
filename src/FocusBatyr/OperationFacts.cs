@@ -20,7 +20,7 @@ internal sealed class OperationFacts(FactOperation operation, ProviderCall? call
     public async Task<Entry<T>> GetRequiredEntryAsync<T>(CancellationToken ct) where T : class
     {
         var result = await Read<T>(all: false, compute: true, ct);
-        return Wrap<T>(result.Entries.FirstOrDefault()) ?? throw new FocusMissingFactException(typeof(T), result.Missing!);
+        return Wrap<T>(result.Entries.FirstOrDefault()) ?? throw operation.Missing(typeof(T), result.Missing!);
     }
 
     public Task<IReadOnlyList<Entry<T>>> GetAllAsync<T>(CancellationToken ct) where T : class =>

@@ -12,7 +12,7 @@ public static class FocusBatyrServiceCollectionExtensions
         var builder = new FocusBatyrBuilder();
         configure(builder);
         var configuration = builder.Build();
-        foreach (var service in configuration.Providers.Values.Select(provider => provider.ServiceType).Distinct())
+        foreach (var service in configuration.ServiceTypes)
         {
             services.TryAddScoped(service);
         }

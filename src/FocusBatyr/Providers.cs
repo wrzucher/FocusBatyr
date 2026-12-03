@@ -19,55 +19,63 @@ public readonly struct Key<TFloor> where TFloor : IFloor
     public string Value { get; }
 }
 
-internal sealed record ProviderExecution(FactProvider Provider, FloorNode Chain, IReadOnlyList<StoredEntry> Inputs)
+internal sealed record ProviderExecution(FactProvider Provider, IReadOnlyList<StoredEntry> Inputs, Episode? Episode)
 {
     internal IReadOnlyList<EntryId> InputIds { get; } = Array.AsReadOnly(Inputs.Select(input => input.Id).ToArray());
 }
 
-internal enum ParameterSource { Fact, List, Key, Facts, Cancellation }
+internal enum ParameterSource { Fact, List, Key, Facts, Cancellation, Texts }
 
-internal sealed record ProviderParameter(ParameterSource Source, Type Type, bool Optional)
+internal sealed record ProviderParameter(
+    ParameterSource Source, Type Type, bool Optional = false, Projection? Projection = null)
 {
+    internal static bool IsKey(Type type)
+    {
+        type = Nullable.GetUnderlyingType(type) ?? type;
+        return type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Key<>);
+    }
+
     internal static ProviderParameter Bind(
         ParameterInfo parameter, Type output, IReadOnlyDictionary<Type, FactKind> kinds,
-        NullabilityInfoContext nullability)
+        NullabilityInfoContext nullability, Type? view, ViewProjections? projections)
     {
         var type = parameter.ParameterType;
-        var optional = nullability.Create(parameter).ReadState == NullabilityState.Nullable;
         if (type == typeof(CancellationToken))
         {
-            return new(ParameterSource.Cancellation, type, false);
+            return new(ParameterSource.Cancellation, type);
         }
 
-        if (type == typeof(IFacts))
+        if (type == (view is null ? typeof(IFacts) : typeof(IFacts<>).MakeGenericType(view)))
         {
-            return new(ParameterSource.Facts, type, false);
+            return new(ParameterSource.Facts, type);
         }
 
-        var key = Nullable.GetUnderlyingType(type) ?? type;
-        if (key.IsGenericType && key.GetGenericTypeDefinition() == typeof(Key<>))
+        if (IsKey(type))
         {
-            return new(ParameterSource.Key, key, key != type);
+            return new(ParameterSource.Key, type);
         }
 
-        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>))
+        var all = type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>);
+        var item = all ? type.GetGenericArguments()[0] : type;
+        var optional = nullability.Create(parameter).ReadState == NullabilityState.Nullable;
+        if (view is not null && all && item == typeof(Text))
         {
-            var item = type.GetGenericArguments()[0];
-            if (kinds.TryGetValue(item, out var listKind) && listKind.Accumulates)
-            {
-                return new(ParameterSource.List, item, false);
-            }
+            return new(ParameterSource.Texts, item);
         }
 
-        if (kinds.TryGetValue(type, out var kind) && !kind.Accumulates)
+        var projection = projections?.Find(item);
+        var input = projection?.Fact ?? item;
+        if ((projections is null ? !typeof(Text).IsAssignableFrom(item) : projection is not null) &&
+            kinds.TryGetValue(input, out var kind) && kind.Accumulates == all &&
+            (!all || projection is null || projection.IsText))
         {
-            if (type == output && !optional)
+            if (input == output && !optional)
             {
                 throw new FocusConfigurationException(
-                    $"Provider {parameter.Member.DeclaringType}.{parameter.Member.Name} requires its own kind {type}.");
+                    $"Provider {parameter.Member.DeclaringType}.{parameter.Member.Name} requires its own kind {input}.");
             }
 
-            return new(ParameterSource.Fact, type, optional);
+            return new(all ? ParameterSource.List : ParameterSource.Fact, item, optional, projection);
         }
 
         throw new FocusConfigurationException(
@@ -75,32 +83,29 @@ internal sealed record ProviderParameter(ParameterSource Source, Type Type, bool
     }
 }
 
-internal sealed class FactProvider
+internal sealed record FactProvider(
+    ServiceMethod Method, Type Kind, IReadOnlyList<ProviderParameter> Parameters, Type? View,
+    Func<FactOperation, ProviderCall, object>? ViewFacts)
 {
-    private readonly Func<object?, ValueTask<object?>> _unwrap;
+    internal Type ServiceType => Method.ServiceType;
+    internal string Name => Method.Name;
+}
 
-    internal FactProvider(MethodInfo method, Type kind, ProviderParameter[] parameters)
-    {
-        Method = method;
-        Kind = kind;
-        Parameters = parameters;
-        var returnType = method.ReturnType;
-        var awaiter = returnType == typeof(Task<>).MakeGenericType(kind) ? nameof(UnwrapTask)
-            : returnType == typeof(ValueTask<>).MakeGenericType(kind) ? nameof(UnwrapValueTask)
-            : null;
-        _unwrap = awaiter is null ? ValueTask.FromResult : typeof(FactProvider)
-            .GetMethod(awaiter, BindingFlags.Static | BindingFlags.NonPublic)!
-            .MakeGenericMethod(kind).CreateDelegate<Func<object?, ValueTask<object?>>>();
-    }
+internal sealed class ServiceMethod(MethodInfo method, Type output)
+{
+    private readonly Func<object?, ValueTask<object?>> _unwrap = CreateUnwrap(method.ReturnType, output);
 
-    internal MethodInfo Method { get; }
-    internal Type Kind { get; }
-    internal Type ServiceType => Method.DeclaringType!;
-    internal string Name => $"{ServiceType}.{Method.Name}";
-    internal IReadOnlyList<ProviderParameter> Parameters { get; }
+    internal Type ServiceType => method.DeclaringType!;
+    internal string Name => $"{ServiceType}.{method.Name}";
+
+    internal object Resolve(IServiceProvider services) => services.GetService(ServiceType) ??
+        throw new InvalidOperationException($"Service {ServiceType} is unavailable.");
 
     internal ValueTask<object?> Invoke(object service, object?[] arguments) =>
-        _unwrap(Method.Invoke(service, BindingFlags.DoNotWrapExceptions, null, arguments, null));
+        _unwrap(method.Invoke(service, BindingFlags.DoNotWrapExceptions, null, arguments, null));
+
+    internal static bool IsInstanceMethod(MethodInfo method) =>
+        method.DeclaringType is { IsClass: true, IsAbstract: false } && !method.IsStatic && !method.ContainsGenericParameters;
 
     internal static Type OutputOf(Type type)
     {
@@ -114,6 +119,16 @@ internal sealed class FactProvider
         }
 
         return type;
+    }
+
+    private static Func<object?, ValueTask<object?>> CreateUnwrap(Type returnType, Type output)
+    {
+        var definition = returnType.IsGenericType ? returnType.GetGenericTypeDefinition() : null;
+        var awaiter = definition == typeof(Task<>) ? nameof(UnwrapTask) :
+            definition == typeof(ValueTask<>) ? nameof(UnwrapValueTask) : null;
+        return awaiter is null ? ValueTask.FromResult : typeof(ServiceMethod)
+            .GetMethod(awaiter, BindingFlags.Static | BindingFlags.NonPublic)!
+            .MakeGenericMethod(output).CreateDelegate<Func<object?, ValueTask<object?>>>();
     }
 
     private static async ValueTask<object?> UnwrapTask<T>(object? result) => await (Task<T>)result!;

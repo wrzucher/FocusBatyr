@@ -1,20 +1,14 @@
 # FocusBatyr
 
-Facts for AI agents: where they live, how long they hold, and who sees what.
+Scoped facts, lazy providers, and typed view projections for AI agents.
 
-An agent answering a client needs facts from many places: the company's hours, the client's profile, the
-stage of the deal, the stock for this question. Some hold for a day, some for the whole case, some for one
-turn. Each role in the agent needs a different slice of them, in its own words. FocusBatyr keeps that in one
-place:
+An agent answering a user works with facts of different lifetimes: prototype defaults, company guides, deal state, turn-specific answers. Different parts of the system — a consultant model, a supervisor model, a manager's UI screen — look at the same chain of facts through different projections. FocusBatyr manages three things:
 
-- **Scopes.** Facts sit on nested floors — company, user, case, turn. A lower floor sees everything above it;
-  the nearest value wins.
-- **Duties.** Each fact has one author and a lifetime: computed once per turn, per case or per company, and
-  re-checked when it goes stale.
-- **Focus.** Each role sees facts only through its lenses. The library hands the role a projection; your code
-  calls the model. What the role was shown is recorded, so you debug by what actually went in.
+- **Scopes.** Nested floors declared as types (`Prototype → Company → Case → Turn`). Mutations target the scope's floor; reads walk up the chain, nearest floor wins.
+- **Facts and providers.** DI providers (`[Provides]`) compute missing or stale facts on their home floor, track causal inputs, and support expiration, explicit staleness, per-kind cascade staleness (`StaleBehavior.Cascade`), confirmation, and retraction.
+- **Views and projections.** A view (`IView`) sees only the facts projected for it via `[Projects<TView>]` methods in DI (or `.AllowAsIs`). Providers with `[Provides<TView>]` combine known typed parameters with an open `IReadOnlyList<Text>` for `0..N` remaining text-projected facts — recording every shown input in an episode.
 
-No model client, no storage, no orchestration inside: those stay in your product.
+No model client, template engine, storage, or orchestration inside: those stay in your product.
 
 ## Install
 
@@ -24,71 +18,140 @@ dotnet add package FocusBatyr --prerelease
 
 ## Example
 
-Floors, streams and facts are your types:
+### 1. Declare floors, views, and facts
 
 ```csharp
-public sealed class Company : IFloor;
-public sealed class Case : IFloor;
-public sealed class Turn : IFloor;
-public sealed class Chat : IStream<Case>;   // the conversation lives on the case
+public sealed class Prototype : IFloor;
+public sealed class Company : IFloor<Prototype>;
+public sealed class Case : IFloor<Company>;
+public sealed class Turn : IFloor<Case>;
 
-public sealed record ClientQuery(string Car);
-public sealed record StockReport(string Car, bool InStock);
-public sealed record DealStage(string Summary);
+public sealed class Consultant : IView;
+public sealed class ManagerScreen : IView;
+
+[LivesOn<Prototype>] public sealed record ConsultantGuide(string Text);
+[LivesOn<Company>] public sealed record DealerPromo(string Banner);
+[LivesOn<Case>, Accumulates] public sealed record ChatLine(string Speaker, string Content);
+[LivesOn<Case>] public sealed record RawPhone(string Number);
+[LivesOn<Case>] public sealed record ClientConsent(bool SharePhone);
+[LivesOn<Case>, StaleBehavior(StaleBehavior.Cascade)]
+public sealed record ConfirmedPhone(string Number);
+[LivesOn<Case>] public sealed record DealStage(string Summary);
+[LivesOn<Case>] public sealed record ClientQuery(string Car);
+[LivesOn<Case>, StaleBehavior(StaleBehavior.Cascade)]
+public sealed record StockReport(string Car, bool InStock, decimal Price);
+[LivesOn<Turn>] public sealed record Reply(string Text);
 ```
 
-A staff member declares the facts it authors. Code calls code; a role calls your model with its projection:
+External types that cannot carry attributes can be configured fluently via `.Kind<T>(...)`.
+
+### 2. Write projections in DI (`[Projects<TView>]`)
+
+Visibility is governed by facts: `Consultant` has no projection for `RawPhone`, only for `ConfirmedPhone`. Projection methods request only the parameters they need (the fact itself, `Key<TFloor>`, `CancellationToken`), sync or async, and can be shared across explicit views by stacking attributes:
 
 ```csharp
-public sealed class Storekeeper(Warehouse warehouse) : Staff
+public sealed class DealerProjections(TemplateStore templates)
 {
-    public override void Declare(Duties duties) => duties.Per<Turn>()
-        .Fact((ClientQuery query) => warehouse.Check(query.Car))
-        .From("erp://stock");
+    [Projects<Consultant>]
+    public async ValueTask<Text<StockReport>> StockAsync(
+        StockReport stock,
+        Key<Company> company,
+        CancellationToken ct)
+    {
+        var tpl = await templates.GetAsync(company.Value, "StockReport", ct);
+        return new Text<StockReport>(tpl.Format(stock));
+    }
+
+    [Projects<Consultant>(Order = 1)]
+    [Projects<ManagerScreen>]
+    public Text<DealStage> Stage(DealStage stage) =>
+        new($"Stage: {stage.Summary}");
+
+    [Projects<Consultant>(Order = 2)]
+    public Text<DealerPromo> Promo(DealerPromo promo) =>
+        new($"Promo: {promo.Banner}");
+
+    [Projects<Consultant>]
+    public Text<ChatLine> Chat(ChatLine line) =>
+        new($"{line.Speaker}: {line.Content}");
+}
+```
+
+### 3. Write fact providers (`[Provides]` and `[Provides<TView>]`)
+
+Code providers (`[Provides]`) receive raw facts. View providers (`[Provides<TView>]`) receive every input through `TView`'s projections — taking known inputs as typed parameters and any remaining text-projected facts as `IReadOnlyList<Text>`:
+
+```csharp
+public sealed class ContactGate
+{
+    [Provides]
+    public ConfirmedPhone? GatePhone(RawPhone phone, ClientConsent consent) =>
+        consent.SharePhone ? new ConfirmedPhone(phone.Number) : null;
 }
 
-public sealed class StageAssessor(MyModel model) : Staff
+public sealed class Warehouse(ErpClient erp)
 {
-    public override void DescribeRole(RoleBuilder role) => role
-        .Instruction("Name the current stage of the deal.")
-        .LensInInstruction<DealStage>("Previous stage", stage => stage.Summary)
-        .Stream<Chat>(chat => chat.Actor("client", ActorPosition.Counterpart).Others(ActorPosition.Self))
-        .Field(nameof(DealStage.Summary), "The stage in one sentence");
+    [Provides]
+    public Task<StockReport?> CheckAsync(ClientQuery query, CancellationToken ct) =>
+        erp.FindAsync(query.Car, ct);
+}
 
-    public override void Declare(Duties duties) => duties.Per<Case>()
-        .Fact((DealStage? previous, Projection view, CancellationToken ct) => model.AskAsync<DealStage>(view, ct))
-        .StaleWhen<Chat>("client");
+public sealed class ConsultantModel(MyChatClient chat)
+{
+    [Provides<Consultant>]
+    public async Task<Reply> AnswerAsync(
+        ConsultantGuide guide,                   // passed as-is (.AllowAsIs)
+        ConfirmedPhone? phone,                   // null when absent or withdrawn
+        Text<StockReport>? stock,                // explicit projected fact
+        IReadOnlyList<Text> otherFacts,          // 0..N remaining Text<T> facts (DealStage, DealerPromo, ...)
+        IReadOnlyList<Text<ChatLine>> dialogue,  // requested explicitly — not duplicated in otherFacts
+        CancellationToken ct)
+    {
+        return new Reply(await chat.CompleteAsync(guide, phone, stock, otherFacts, dialogue, ct));
+    }
 }
 ```
 
-Staff is registered once; turns are only opened:
+### 4. Wire up and run a turn
 
 ```csharp
-var store = new ScopeStore([new Storekeeper(warehouse), new StageAssessor(model)]);
-var deal = store.Open<Company>("almaty").Then<Case>("deal-42");
-
-var turn = deal.Then<Turn>();
-turn.Say<Chat>("client", "Is a Camry in stock today?");
-turn.Set(new ClientQuery("Toyota Camry"), source: "test");
-
-var stage = await turn.GetAsync<DealStage>();   // once per case, again only after the client writes
-var stock = await turn.GetAsync<StockReport>(); // once per turn
+services.AddFocusBatyr(focus => focus
+    .FloorsFromAssemblyOf<Prototype>()
+    .ViewsFromAssemblyOf<Consultant>()
+    .FactsFromAssemblyOf<Reply>()
+    .ProvidersFromAssemblyOf<ConsultantModel>()
+    .ProjectionsFromAssemblyOf<DealerProjections>()
+    .AllowAsIs<Consultant, ConsultantGuide>()
+    .AllowAsIs<Consultant, ConfirmedPhone>());
 ```
-
-Why a fact is what it is — its inputs, what each role was shown, who confirmed it:
 
 ```csharp
-Console.WriteLine(store.FormatDecisionTree(turn.Entry<DealStage>()!.Id));
-```
+var proto = store.Open<Prototype>("car-dealer");
+await proto.SetAsync(new ConsultantGuide("Default dealer guide"), author: "seed", ct);
 
-`Projection` contains the role's instruction, instruction cards, context cards, positioned stream lines,
-answer fields, and lists of absent kinds and streams. If the entry has an `EpisodeId`, pass that ID to
-`store.Episode(id)` to read the recorded projection.
+var almaty = proto.Then<Company>("almaty");
+await almaty.SetAsync(new ConsultantGuide("Almaty dealer guide"), author: "admin", ct); // overrides Prototype
+await almaty.SetAsync(new DealerPromo("0% installment this week"), author: "marketing", ct);
+
+var deal = almaty.Then<Case>("deal-42");
+await deal.SetAsync(new ChatLine("client", "Is a Camry in stock today?"), author: "telegram", ct);
+await deal.SetAsync(new ClientQuery("Toyota Camry"), author: "parser", ct);
+await deal.StaleAsync<DealStage>(author: "chat", ct); // no-op on home floor when DealStage is absent
+
+var turn = await deal.NextAsync<Turn>(ct);
+Entry<Reply> reply = await turn.GetRequiredEntryAsync<Reply>(ct);
+
+// Passive reading for UI without triggering providers or LLMs:
+IFacts<ManagerScreen> screen = turn.As<ManagerScreen>();
+IReadOnlyList<Text> cards = await screen.ReadTextsAsync(ct);
+
+// Full causal trace and shown projections:
+Console.WriteLine(await store.ExplainAsync(reply.Id, ct));
+```
 
 ## Status
 
-Preview. The API changes without notice until 1.0. Requirements the library keeps are in
-[docs/requirements.md](docs/requirements.md); each is one test.
+Preview (`0.2.0-preview.*`). The API may change until `1.0`. Guarantees are specified in [docs/requirements.md](docs/requirements.md); each requirement maps 1:1 to an automated test.
 
 ## License
 
