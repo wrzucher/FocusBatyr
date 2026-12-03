@@ -13,6 +13,7 @@ public sealed class ScopeStore
     private readonly Dictionary<EntryId, StoredEntry> _entries = [];
     // Executions that failed or returned null have no entry to carry their input history.
     private readonly List<ProviderExecution> _executions = [];
+    private readonly Dictionary<EpisodeId, Episode> _episodes = [];
     private readonly IServiceScopeFactory _scopes;
 
     internal ScopeStore(FocusConfiguration configuration, TimeProvider time, IServiceScopeFactory scopes)
@@ -38,6 +39,76 @@ public sealed class ScopeStore
         }
 
         return Task.FromResult(new Entry<T>(entry, this));
+    }
+
+    /// <summary>Formats an entry's causal history, including providers, view episodes, and changes.</summary>
+    /// <exception cref="KeyNotFoundException">The ID does not identify an entry in this store.</exception>
+    public Task<string> ExplainAsync(EntryId entryId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(Trace(_entries[entryId], [], ct).Format());
+    }
+
+    internal IReadOnlyCollection<Episode> Episodes => _episodes.Values;
+
+    internal string Explain(MissingFact missing) => TraceMissing(missing).Format();
+
+    private Explanation TraceMissing(MissingFact missing)
+    {
+        var causes = new List<Explanation>();
+        if (missing.Cause is { } cause)
+        {
+            causes.Add(TraceMissing(cause));
+        }
+
+        if (missing.Episode is { } episode)
+        {
+            causes.Add(Explanation.For(episode));
+        }
+
+        causes.AddRange((missing.Inputs ?? []).Select(input => Trace(input, [], CancellationToken.None)));
+        return new(missing.Detail, causes);
+    }
+
+    private Explanation Trace(StoredEntry entry, HashSet<EntryId> path, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var detail = $"{entry.Kind.Name} [{entry.Id.Value}] by {entry.Author} at {entry.CreatedAt:O}";
+        if (!path.Add(entry.Id))
+        {
+            return new(detail + " (already on this path)", []);
+        }
+
+        var causes = new List<Explanation>();
+        if (entry.Execution is { } execution)
+        {
+            var inputs = new List<Explanation>();
+            if (entry.EpisodeId is { } episodeId)
+            {
+                inputs.Add(Explanation.For(_episodes[episodeId]));
+            }
+
+            inputs.AddRange(execution.Inputs.Select(input => Trace(input, path, ct)));
+            causes.Add(new($"Provider {execution.Provider.Name}", inputs));
+        }
+
+        foreach (var change in entry.Changes)
+        {
+            var changeDetail = $"{change.Kind} by {change.Author} at {change.At:O}";
+            if (change.Because is { } because)
+            {
+                changeDetail += $" because [{because.Value}]";
+                causes.Add(new(changeDetail,
+                    _entries.TryGetValue(because, out var source) ? [Trace(source, path, ct)] : []));
+            }
+            else
+            {
+                causes.Add(new(changeDetail, []));
+            }
+        }
+
+        path.Remove(entry.Id);
+        return new(detail, causes);
     }
 
     internal FloorNode OpenFloor(FloorNode? parent, Type floor, string key)
@@ -69,18 +140,42 @@ public sealed class ScopeStore
 
     internal FactProvider? Provider(Type type) => _configuration.Providers.GetValueOrDefault(type);
 
-    internal async Task<TResult> ReadAsync<TResult>(
-        FloorNode chain, Func<IFacts, Task<TResult>> read, CancellationToken ct)
+    internal ViewProjections View(Type view) => FocusBatyrBuilder.RequireView(_configuration.Views, view);
+
+    internal int HomeDepth(Type fact)
+    {
+        var depth = 0;
+        for (Type? floor = Kind(fact).HomeFloor; floor is not null; floor = _configuration.Parents[floor])
+        {
+            depth++;
+        }
+
+        return depth;
+    }
+
+    internal Task<TResult> ReadAsync<TResult>(FloorNode chain, Func<IFacts, Task<TResult>> read, CancellationToken ct) =>
+        RunOperationAsync(chain, operation => read(new OperationFacts(operation)), ct);
+
+    internal async Task<TResult> RunOperationAsync<TResult>(
+        FloorNode chain, Func<FactOperation, Task<TResult>> read, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         await using var scope = _scopes.CreateAsyncScope();
-        var operation = new FactOperation(this, chain, scope.ServiceProvider, ct);
-        return await read(new OperationFacts(operation));
+        return await read(new FactOperation(this, chain, scope.ServiceProvider, ct));
     }
 
-    internal ProviderExecution RecordExecution(FactProvider provider, FloorNode chain, IEnumerable<StoredEntry> inputs)
+    internal void RecordEpisode(Episode? episode)
     {
-        var execution = new ProviderExecution(provider, chain, inputs.DistinctBy(input => input.Id).ToArray());
+        if (episode is not null)
+        {
+            _episodes.Add(episode.Id, episode);
+        }
+    }
+
+    internal ProviderExecution RecordExecution(FactProvider provider, IEnumerable<StoredEntry> inputs, Episode? episode)
+    {
+        RecordEpisode(episode);
+        var execution = new ProviderExecution(provider, inputs.DistinctBy(input => input.Id).ToArray(), episode);
         _executions.Add(execution);
         return execution;
     }

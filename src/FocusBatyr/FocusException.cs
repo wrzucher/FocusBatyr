@@ -15,18 +15,18 @@ public sealed class FocusCycleException : FocusException
 /// <summary>Reports that a required fact could not be obtained.</summary>
 public sealed class FocusMissingFactException : FocusException
 {
-    internal FocusMissingFactException(Type kind, MissingFact missing)
-        : base($"Required fact {kind} is unavailable.{Environment.NewLine}{missing.Format()}") =>
+    internal FocusMissingFactException(Type kind, MissingFact missing, string explain)
+        : base($"Required fact {kind} is unavailable.{Environment.NewLine}{explain}")
+    {
         Missing = missing;
+        Explain = explain;
+    }
 
     /// <summary>Gets the trace of why the fact was unavailable.</summary>
-    public string Explain => Missing.Format();
+    public string Explain { get; }
 
     internal MissingFact Missing { get; }
 }
 
-internal sealed record MissingFact(string Detail, MissingFact? Cause = null)
-{
-    internal string Format() => Cause is null ? Detail : Detail + Environment.NewLine + "  " +
-        Cause.Format().Replace(Environment.NewLine, Environment.NewLine + "  ", StringComparison.Ordinal);
-}
+internal sealed record MissingFact(string Detail, MissingFact? Cause = null,
+    Episode? Episode = null, IReadOnlyList<StoredEntry>? Inputs = null);

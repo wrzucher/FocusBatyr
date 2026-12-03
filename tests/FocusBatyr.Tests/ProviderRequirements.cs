@@ -45,7 +45,19 @@ public sealed class ProviderRequirements
         var duplicate = Assert.Throws<FocusConfigurationException>(() =>
             ProviderMuseum.RegisterCatalog(typeof(Label), [], "FirstLabelDesk", "SecondLabelDesk"));
 
+        var mixedDuplicate = Assert.Throws<FocusConfigurationException>(() => ProviderMuseum.RegisterMethods(
+            nameof(FocusBatyrBuilder.ProvidersFromAssemblyOf), typeof(Label), [],
+            ("RawLabelDesk", typeof(ProvidesAttribute)), ("ViewLabelDesk", typeof(ProvidesAttribute<VisitorView>))));
+
         // Each desk result has its declared kind and both duplicate writers are identified.
+        Assert.NotNull(await exhibit.GetAsync<RoomSummary>(Ct));
+        Assert.Null(await exhibit.GetAsync<ClosedTour>(Ct));
+        Assert.NotNull(await visit.GetAsync<TourSummary>(Ct));
+        Assert.NotNull(await exhibit.GetAsync<OptionalTour>(Ct));
+        Assert.NotNull(await exhibit.GetAsync<GuidedTour>(Ct));
+        Assert.NotNull(await exhibit.GetAsync<ViewRevision>(Ct));
+        Assert.Contains("RawLabelDesk", mixedDuplicate.Message);
+        Assert.Contains("ViewLabelDesk", mixedDuplicate.Message);
         Assert.NotEqual(Guid.Empty, ticket.Number);
         Assert.Null(closed);
         Assert.NotEqual(Guid.Empty, report.Desk);
@@ -163,7 +175,21 @@ public sealed class ProviderRequirements
         var invalid = Assert.Throws<FocusConfigurationException>(() =>
             ProviderMuseum.RegisterCatalog(typeof(Revision), [typeof(Revision)], "RevisionDesk"));
 
-        // The desk counted from its own home history despite both other copies.
+        await exhibit.At<Museum>().SetAsync(new ViewRevision(90), "front desk", Ct);
+        var projectedFirst = await visit.GetRequiredEntryAsync<ViewRevision>(Ct);
+        await visit.SetAsync(new ViewRevision(100), "visit desk", TimeSpan.Zero, Ct);
+        await exhibit.StaleAsync<ViewRevision>("registrar", Ct);
+        var projectedSecond = await visit.GetRequiredEntryAsync<ViewRevision>(Ct);
+        var invalidProjection = Assert.Throws<FocusConfigurationException>(() => ProviderMuseum.RegisterMethods(
+            nameof(FocusBatyrBuilder.ProvidersFromAssemblyOf), typeof(ViewRevision), [typeof(Text<ViewRevision>)],
+            ("CuratorRevisionDesk", typeof(ProvidesAttribute<CuratorView>))));
+
+        // Both desks counted from their own home history despite both other copies.
+        Assert.Equal(1, projectedFirst.Value.Number);
+        Assert.Empty(projectedFirst.InputIds);
+        Assert.Equal(2, projectedSecond.Value.Number);
+        Assert.Equal(projectedFirst.Id, Assert.Single(projectedSecond.InputIds));
+        Assert.Contains("requires its own kind", invalidProjection.Message);
         Assert.Equal(1, first.Value.Number);
         Assert.Empty(first.InputIds);
         Assert.Equal(2, second.Value.Number);
@@ -187,7 +213,17 @@ public sealed class ProviderRequirements
         var invalid = Assert.Throws<FocusConfigurationException>(() =>
             ProviderMuseum.RegisterCatalog(typeof(Label), [typeof(Uri)], "AddressDesk"));
 
-        // The desk received the token and could read on demand.
+        await visit.SetAsync(new Label("Temporary label"), "visit desk", Ct);
+        await visit.At<Exhibit>().SetAsync(new Label("Permanent label"), "registrar", Ct);
+        var viewKeys = await visit.GetRequiredAsync<GalleryKeys>(Ct);
+        var invalidView = Assert.Throws<FocusConfigurationException>(() => ProviderMuseum.RegisterMethods(
+            nameof(FocusBatyrBuilder.ProvidersFromAssemblyOf), typeof(GalleryKeys), [typeof(IFacts<VisitorView>)],
+            ("WrongViewDesk", typeof(ProvidesAttribute<CuratorView>))));
+
+        // Both desks received the token and the curator read its own gallery's label.
+        Assert.Equal("ceramics/no archive: Title: Permanent label", viewKeys.Value);
+        Assert.Contains(nameof(IFacts<VisitorView>), invalidView.Message);
+        Assert.Contains("WrongViewDesk", invalidView.Message);
         Assert.Equal(Ct, log.Token);
         Assert.True(checks.BothAbsent);
         Assert.Contains(typeof(Uri).FullName!, invalid.Message);
@@ -323,7 +359,7 @@ public sealed class ProviderRequirements
     /// <summary>P13. An exception thrown by a provider or projection is wrapped in `FocusException` naming the service and fact kind, preserving the inner exception.</summary>
     [Fact]
     [Requirement<Scope>(nameof(Scope.GetAsync))]
-    public async Task A_provider_failure_names_the_service_and_kind_and_preserves_the_error()
+    public async Task Provider_and_projection_failures_name_the_service_and_kind_and_preserve_the_error()
     {
         // The museum desk has a malformed display catalog.
         var log = new DeskLog();
@@ -333,7 +369,19 @@ public sealed class ProviderRequirements
         // The exhibit checks the catalog through its provider.
         var error = await Assert.ThrowsAsync<FocusException>(() => exhibit.GetAsync<BrokenDisplay>(Ct));
 
-        // The error names which computation failed and carries the catalog failure.
+        await exhibit.SetAsync(new BrokenDisplay(), "registrar", Ct);
+        var projectionError = await Assert.ThrowsAsync<FocusException>(() =>
+            exhibit.As<CuratorView>().ReadAsync<Text<BrokenDisplay>>(Ct));
+
+        var viewError = await Assert.ThrowsAsync<FocusException>(() => exhibit.GetAsync<BrokenTour>(Ct));
+
+        // All failures identify the service and kind and carry the catalog failure.
+        Assert.Contains(nameof(ViewDesk), viewError.Message);
+        Assert.Contains(nameof(BrokenTour), viewError.Message);
+        Assert.Same(log.Failure, viewError.InnerException);
+        Assert.Contains(nameof(MuseumProjections), projectionError.Message);
+        Assert.Contains(nameof(BrokenDisplay), projectionError.Message);
+        Assert.Same(log.Failure, projectionError.InnerException);
         Assert.Contains(nameof(MuseumDesk), error.Message);
         Assert.Contains(nameof(BrokenDisplay), error.Message);
         Assert.Same(log.Failure, error.InnerException);

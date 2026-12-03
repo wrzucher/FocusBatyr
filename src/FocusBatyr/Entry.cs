@@ -16,17 +16,20 @@ public sealed class Entry<T> where T : class
     private readonly StoredEntry _entry;
     private readonly ScopeStore _store;
 
-    internal Entry(StoredEntry entry, ScopeStore store)
+    internal Entry(StoredEntry entry, ScopeStore store, T value)
     {
         _entry = entry;
         _store = store;
+        Value = value;
     }
+
+    internal Entry(StoredEntry entry, ScopeStore store) : this(entry, store, (T)entry.Value) { }
 
     /// <summary>Gets the ID used to retrieve this version from the store.</summary>
     public EntryId Id => _entry.Id;
 
     /// <summary>Gets the recorded fact value.</summary>
-    public T Value => (T)_entry.Value;
+    public T Value { get; }
 
     /// <summary>Gets the author recorded for the write.</summary>
     public string Author => _entry.Author;
@@ -56,6 +59,7 @@ internal sealed class StoredEntry(
     internal DateTimeOffset CreatedAt { get; } = createdAt;
     internal FloorNode Floor { get; } = floor;
     internal ProviderExecution? Execution { get; } = execution;
+    internal EpisodeId? EpisodeId { get; } = execution?.Episode?.Id;
     internal IReadOnlyList<StoredEntry> Inputs => Execution?.Inputs ?? [];
     internal IReadOnlyList<EntryId> InputIds => Execution?.InputIds ?? [];
     internal List<EntryChange> Changes { get; } = [];

@@ -195,22 +195,30 @@ internal static class ProviderMuseum
             services.AddSingleton<MuseumDesk>();
         }
 
-        services.AddFocusBatyr(builder => builder.FloorsFromAssemblyOf<Museum>()
-            .ProvidersFromAssemblyOf<MuseumDesk>().FactsFromAssemblyOf<Label>());
+        services.AddFocusBatyr(builder => ConfigureViews(builder.FloorsFromAssemblyOf<Museum>()
+            .ProvidersFromAssemblyOf<MuseumDesk>().FactsFromAssemblyOf<Label>()));
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
 
     internal static Scope Open(ServiceProvider services) =>
         services.GetRequiredService<ScopeStore>().Open<Museum>("local").Then<Exhibit>("ceramics");
 
-    internal static void RegisterCatalog(Type output, Type[] parameters, params string[] deskNames)
+    private static void ConfigureViews(FocusBatyrBuilder builder) =>
+        builder.ViewsFromAssemblyOf<VisitorView>().ProjectionsFromAssemblyOf<MuseumProjections>();
+
+    internal static void RegisterCatalog(Type output, Type[] parameters, params string[] deskNames) =>
+        RegisterMethods(nameof(FocusBatyrBuilder.ProvidersFromAssemblyOf), output, parameters,
+            deskNames.Select(name => (name, typeof(ProvidesAttribute))).ToArray());
+
+    internal static void RegisterMethods(string scanner, Type output, Type[] parameters,
+        params (string Name, Type Attribute)[] methods)
     {
         var assembly = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("MuseumDesks"), AssemblyBuilderAccess.Run);
         var module = assembly.DefineDynamicModule("Catalog");
-        var attribute = new CustomAttributeBuilder(typeof(ProvidesAttribute).GetConstructor(Type.EmptyTypes)!, []);
         Type? marker = null;
-        foreach (var name in deskNames)
+        foreach (var (name, attributeType) in methods)
         {
+            var attribute = new CustomAttributeBuilder(attributeType.GetConstructor(Type.EmptyTypes)!, []);
             var desk = module.DefineType(name, TypeAttributes.Public | TypeAttributes.Class);
             var write = desk.DefineMethod("Write", MethodAttributes.Public, output, parameters);
             write.SetCustomAttribute(attribute);
@@ -220,8 +228,12 @@ internal static class ProviderMuseum
             marker = desk.CreateType();
         }
 
-        var method = typeof(FocusBatyrBuilder).GetMethod(nameof(FocusBatyrBuilder.ProvidersFromAssemblyOf))!
+        var method = typeof(FocusBatyrBuilder).GetMethod(scanner)!
             .MakeGenericMethod(marker!);
-        using var services = MuseumFixture.BuildServices(builder => method.Invoke(builder, null));
+        using var services = MuseumFixture.BuildServices(builder =>
+        {
+            ConfigureViews(builder);
+            method.Invoke(builder, null);
+        });
     }
 }

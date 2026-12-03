@@ -92,6 +92,9 @@ public sealed class Scope
     public Task<IReadOnlyList<Entry<T>>> GetAllAsync<T>(CancellationToken ct = default) where T : class =>
         _store.ReadAsync(_leaf, facts => facts.GetAllAsync<T>(ct), ct);
 
+    /// <summary>Reads the current chain through the specified view's projections.</summary>
+    public IFacts<TView> As<TView>() where TView : IView => new ViewFacts<TView>(_store, _leaf);
+
     private Task<EntryId> AppendAsync<T>(T value, string author, TimeSpan? staleAfter, CancellationToken ct)
         where T : class
     {

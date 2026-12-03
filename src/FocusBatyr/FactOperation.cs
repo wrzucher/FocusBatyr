@@ -22,6 +22,7 @@ internal sealed record ResolutionPath(FloorNode Floor, Type Kind, ResolutionPath
 internal sealed record ProviderCall(Type Kind, FloorNode Home, ResolutionPath Path, CancellationToken Token)
 {
     internal List<StoredEntry> Inputs { get; } = [];
+    internal Episode? Episode { get; init; }
 }
 
 internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceProvider services, CancellationToken token)
@@ -31,6 +32,61 @@ internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceP
     internal CancellationToken Token => token;
 
     internal Entry<T> Entry<T>(StoredEntry entry) where T : class => new(entry, store);
+
+    internal Entry<T> Entry<T>(StoredEntry entry, T value) where T : class => new(entry, store, value);
+
+    internal ViewProjections View(Type view) => store.View(view);
+
+    internal FocusMissingFactException Missing(Type kind, MissingFact missing) =>
+        new(kind, missing, store.Explain(missing));
+
+    internal async Task<ProjectedResolution> ProjectAsync(Projection projection, bool all, bool compute,
+        ProviderCall? caller, Episode? episode, CancellationToken ct)
+    {
+        var result = await ReadAsync(projection.Fact, all, compute, caller, ct);
+        var entries = new List<ProjectedEntry>();
+        foreach (var entry in result.Entries)
+        {
+            ct.ThrowIfCancellationRequested();
+            object value;
+            try
+            {
+                value = await projection.Invoke(services, caller?.Home ?? chain, entry.Value, ct)
+                    ?? throw new InvalidOperationException("The projection returned null.");
+            }
+            catch (Exception exception) when (!(exception is OperationCanceledException && ct.IsCancellationRequested))
+            {
+                throw new FocusException(
+                    $"Projection {projection.Name} failed while showing {projection.Fact}.", exception);
+            }
+
+            entries.Add(new(entry, value));
+            episode?.Inputs.Add(new(entry.Id, projection, (value as Text)?.Value));
+        }
+
+        ct.ThrowIfCancellationRequested();
+        return new(entries, result.Missing);
+    }
+
+    internal async Task<IReadOnlyList<Text>> TextsAsync(Type view, IReadOnlyList<Type> excluded,
+        bool compute, ProviderCall? caller, Episode? episode, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var projections = View(view).Texts.Where(projection => !excluded.Contains(projection.Fact))
+            .OrderBy(projection => store.HomeDepth(projection.Fact))
+            .ThenBy(projection => projection.Order)
+            .ThenBy(projection => projection.Fact.Name, StringComparer.Ordinal)
+            .ThenBy(projection => projection.Fact.AssemblyQualifiedName, StringComparer.Ordinal);
+        var texts = new List<Text>();
+        foreach (var projection in projections)
+        {
+            var result = await ProjectAsync(projection, store.Kind(projection.Fact).Accumulates,
+                compute, caller, episode, ct);
+            texts.AddRange(result.Entries.Select(entry => (Text)entry.Value));
+        }
+
+        return texts.AsReadOnly();
+    }
 
     internal async Task<FactResolution> ReadAsync(
         Type type, bool all, bool compute, ProviderCall? caller, CancellationToken ct)
@@ -157,7 +213,10 @@ internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceP
             return FactResolution.Absent(previous);
         }
 
-        var call = new ProviderCall(provider.Kind, home, path, ct);
+        var call = new ProviderCall(provider.Kind, home, path, ct)
+        {
+            Episode = provider.View is null ? null : new Episode(provider.View)
+        };
         var arguments = new object?[provider.Parameters.Count];
         for (var index = 0; index < arguments.Length; index++)
         {
@@ -165,23 +224,40 @@ internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceP
             if (parameter.Source is ParameterSource.Fact or ParameterSource.List)
             {
                 var all = parameter.Source == ParameterSource.List;
-                var input = await ReadAsync(parameter.Type, all, compute: true, call, ct);
-                if (!all && !parameter.Optional && input.Entries.Count == 0)
+                object?[] values;
+                MissingFact? missing;
+                if (parameter.Projection is { } projection)
+                {
+                    var input = await ProjectAsync(projection, all, compute: true, call, call.Episode, ct);
+                    values = input.Entries.Select(entry => entry.Value).ToArray();
+                    missing = input.Missing;
+                }
+                else
+                {
+                    var input = await ReadAsync(parameter.Type, all, compute: true, call, ct);
+                    values = input.Entries.Select(entry => entry.Value).ToArray();
+                    missing = input.Missing;
+                }
+
+                if (!all && !parameter.Optional && values.Length == 0)
                 {
                     Withdraw(stale, provider);
                     return FactResolution.Absent(new MissingFact(
                         $"{provider.Name} could not run: required input {parameter.Type.Name} is unavailable.",
-                        input.Missing));
+                        missing, Inputs: call.Inputs.ToArray()));
                 }
 
-                arguments[index] = all ? Values(parameter.Type, input.Entries) : input.Entries.FirstOrDefault()?.Value;
+                arguments[index] = all ? Values(parameter.Type, values) : values.FirstOrDefault();
             }
             else
             {
                 arguments[index] = parameter.Source switch
                 {
-                    ParameterSource.Key => GetKey(home, parameter),
-                    ParameterSource.Facts => new OperationFacts(this, call),
+                    ParameterSource.Key => GetKey(home, parameter.Type),
+                    ParameterSource.Facts => provider.ViewFacts?.Invoke(this, call) ?? new OperationFacts(this, call),
+                    ParameterSource.Texts => await TextsAsync(provider.View!, provider.Parameters
+                        .Select(input => input.Projection?.Fact).OfType<Type>().ToArray(),
+                        compute: true, call, call.Episode, ct),
                     _ => ct
                 };
             }
@@ -192,22 +268,21 @@ internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceP
         ProviderExecution execution;
         try
         {
-            var service = services.GetService(provider.ServiceType) ??
-                throw new InvalidOperationException($"Service {provider.ServiceType} is unavailable.");
+            var service = provider.Method.Resolve(services);
             try
             {
-                value = await provider.Invoke(service, arguments);
+                value = await provider.Method.Invoke(service, arguments);
             }
             finally
             {
-                execution = store.RecordExecution(provider, home, call.Inputs);
+                execution = store.RecordExecution(provider, call.Inputs, call.Episode);
             }
         }
         catch (FocusMissingFactException exception)
         {
             Withdraw(stale, provider);
             return FactResolution.Absent(new MissingFact(
-                $"{provider.Name} could not obtain a required input.", exception.Missing));
+                $"{provider.Name} could not obtain a required input.", exception.Missing, call.Episode, call.Inputs.DistinctBy(input => input.Id).ToArray()));
         }
         catch (Exception exception) when (exception is not FocusException &&
             !(exception is OperationCanceledException && ct.IsCancellationRequested))
@@ -218,7 +293,8 @@ internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceP
         ct.ThrowIfCancellationRequested();
         if (value is null)
         {
-            var missing = new MissingFact($"{provider.Name} returned null for {provider.Kind.Name}.");
+            var missing = new MissingFact($"{provider.Name} returned null for {provider.Kind.Name}.",
+                Episode: execution.Episode, Inputs: execution.Inputs);
             _nullResults[key] = missing;
             Withdraw(stale, provider);
             return FactResolution.Absent(missing);
@@ -237,26 +313,24 @@ internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceP
         }
     }
 
-    private static object? GetKey(FloorNode home, ProviderParameter parameter)
+    internal static object? GetKey(FloorNode home, Type parameterType)
     {
-        var floor = parameter.Type.GetGenericArguments()[0];
+        var keyType = Nullable.GetUnderlyingType(parameterType) ?? parameterType;
+        var floor = keyType.GetGenericArguments()[0];
         var node = home.Up().FirstOrDefault(node => node.Floor == floor);
         if (node is not null)
         {
-            return Activator.CreateInstance(parameter.Type, BindingFlags.Instance | BindingFlags.NonPublic,
+            return Activator.CreateInstance(keyType, BindingFlags.Instance | BindingFlags.NonPublic,
                 null, [node.Key], null);
         }
 
-        return parameter.Optional ? null : throw new FocusException($"Required floor {floor} is absent from the chain.");
+        return keyType != parameterType ? null : throw new FocusException($"Required floor {floor} is absent from the chain.");
     }
 
-    private static Array Values(Type item, IReadOnlyList<StoredEntry> entries)
+    private static Array Values(Type item, object?[] entries)
     {
-        var values = Array.CreateInstance(item, entries.Count);
-        for (var index = 0; index < entries.Count; index++)
-        {
-            values.SetValue(entries[index].Value, index);
-        }
+        var values = Array.CreateInstance(item, entries.Length);
+        Array.Copy(entries, values, entries.Length);
 
         return values;
     }
