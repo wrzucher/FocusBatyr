@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Reflection.Emit;
 using ControlBatyr.Requirements;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -13,42 +15,59 @@ public sealed class KindRequirements
     [Requirement<FocusBatyrBuilder>(nameof(FocusBatyrBuilder.Kind))]
     public async Task A_kind_needs_a_home_and_matching_options_when_declared_twice()
     {
-        // Labels use attributes, and the archive supplies its own inventory record.
+        // The museum keeps permanent catalog notes and a conservation status that can expire.
         var staleness = TimeSpan.FromMinutes(1);
         using var services = MuseumFixture.BuildServices(builder => builder
-            .Kind<CatalogNote>(kind => kind.LivesOn<Exhibit>().Accumulates().StaleAfter(staleness).Cascade())
+            .Kind<CatalogNote>(kind => kind.LivesOn<Exhibit>().Accumulates())
+            .Kind<ConservationStatus>(kind => kind.LivesOn<Exhibit>().StaleAfter(staleness).Cascade())
             .Kind<Archive.Inventory>(kind => kind.LivesOn<Museum>()));
         var exhibit = services.GetRequiredService<ScopeStore>().Open<Museum>("local").Then<Exhibit>("ceramics");
         var inventory = new Archive.Inventory("CER-42");
 
-        // The catalog accepts these kinds and tests conflicting versions of its registration.
+        // The catalog accepts its declarations and rejects conflicting options or lifecycle rules on a log.
         await exhibit.SetAsync(new Label("Glazed vessels"), "installer", Ct);
         await exhibit.SetAsync(new CatalogNote("On display"), "registrar", Ct);
+        await exhibit.SetAsync(new ConservationStatus("Reviewed"), "registrar", Ct);
         await exhibit.SetAsync(inventory, "registrar", Ct);
         var missing = Assert.Throws<FocusConfigurationException>(() =>
             MuseumFixture.BuildServices(builder => builder.Kind<Archive.Inventory>(kind => kind.Accumulates())));
-        Action<FocusBatyrBuilder>[] conflicts =
+        (Action<FocusBatyrBuilder> Configure, string Kind)[] invalidDeclarations =
         [
-            builder => builder.Kind<CatalogNote>(kind =>
-                kind.LivesOn<Museum>().Accumulates().StaleAfter(staleness).Cascade()),
-            builder => builder.Kind<CatalogNote>(kind =>
-                kind.LivesOn<Exhibit>().StaleAfter(staleness).Cascade()),
-            builder => builder.Kind<CatalogNote>(kind =>
-                kind.LivesOn<Exhibit>().Accumulates().StaleAfter(TimeSpan.FromSeconds(61)).Cascade()),
-            builder => builder.Kind<CatalogNote>(kind =>
-                kind.LivesOn<Exhibit>().Accumulates().StaleAfter(staleness))
+            (builder => builder.Kind<ConservationStatus>(kind => kind.LivesOn<Museum>().StaleAfter(staleness).Cascade()),
+                nameof(ConservationStatus)),
+            (builder => builder.Kind<CatalogNote>(kind => kind.LivesOn<Exhibit>()), nameof(CatalogNote)),
+            (builder => builder.Kind<ConservationStatus>(kind =>
+                kind.LivesOn<Exhibit>().StaleAfter(TimeSpan.FromSeconds(61)).Cascade()), nameof(ConservationStatus)),
+            (builder => builder.Kind<ConservationStatus>(kind => kind.LivesOn<Exhibit>().StaleAfter(staleness)),
+                nameof(ConservationStatus)),
+            (builder => builder.Kind<Gallery.Inventory>(kind => kind.LivesOn<Exhibit>().Accumulates().StaleAfter(staleness)),
+                typeof(Gallery.Inventory).FullName!),
+            (builder => builder.Kind<Gallery.Inventory>(kind => kind.LivesOn<Exhibit>().Accumulates().Cascade()),
+                typeof(Gallery.Inventory).FullName!)
         ];
+        var expiringLog = Assert.Throws<FocusConfigurationException>(() =>
+            RegisterAttributedLog("ExpiringLog", typeof(StaleAfterAttribute), typeof(int), 60));
+        var cascadingLog = Assert.Throws<FocusConfigurationException>(() =>
+            RegisterAttributedLog("CascadingLog", typeof(StaleBehaviorAttribute), typeof(StaleBehavior), StaleBehavior.Cascade));
+        var computedLog = Assert.Throws<FocusConfigurationException>(() =>
+            ProviderMuseum.RegisterCatalog(typeof(CatalogNote), [], "CatalogNoteDesk"));
 
-        // All three declaration styles work, and each invalid registration identifies its kind.
+        // Every registration either supports its declared kind or identifies the invalid kind.
         Assert.Equal(new Label("Glazed vessels"), await exhibit.ReadAsync<Label>(Ct));
         Assert.Equal(new CatalogNote("On display"), Assert.Single(await exhibit.ReadAllAsync<CatalogNote>(Ct)).Value);
+        Assert.Equal(new ConservationStatus("Reviewed"), await exhibit.ReadAsync<ConservationStatus>(Ct));
         Assert.Equal(inventory, await exhibit.ReadAsync<Archive.Inventory>(Ct));
         Assert.Contains(typeof(Archive.Inventory).FullName!, missing.Message);
-        foreach (var conflict in conflicts)
+        foreach (var (configure, kind) in invalidDeclarations)
         {
-            var error = Assert.Throws<FocusConfigurationException>(() => MuseumFixture.BuildServices(conflict));
-            Assert.Contains(nameof(CatalogNote), error.Message);
+            var error = Assert.Throws<FocusConfigurationException>(() => MuseumFixture.BuildServices(configure));
+            Assert.Contains(kind, error.Message);
         }
+
+        Assert.Contains("ExpiringLog", expiringLog.Message);
+        Assert.Contains("CascadingLog", cascadingLog.Message);
+        Assert.Contains("CatalogNoteDesk", computedLog.Message);
+        Assert.Contains(nameof(CatalogNote), computedLog.Message);
     }
 
     /// <summary>K2. Two fact kinds sharing the same simple type name across different namespaces fail at registration.</summary>
@@ -183,5 +202,18 @@ public sealed class KindRequirements
         Assert.Equal(label, await exhibit.GetAsync<Label>(Ct));
         Assert.Equal(id, (await exhibit.ReadEntryAsync<Label>(Ct))?.Id);
         Assert.Equal(note, Assert.Single(await exhibit.ReadAllAsync<CatalogNote>(Ct)).Value);
+    }
+
+    private static void RegisterAttributedLog(string name, Type attribute, Type parameter, object value)
+    {
+        var assembly = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName(name), AssemblyBuilderAccess.Run);
+        var log = assembly.DefineDynamicModule("Catalog").DefineType(name, TypeAttributes.Public);
+        log.SetCustomAttribute(new CustomAttributeBuilder(typeof(LivesOnAttribute<Exhibit>).GetConstructor([])!, []));
+        log.SetCustomAttribute(new CustomAttributeBuilder(typeof(AccumulatesAttribute).GetConstructor([])!, []));
+        log.SetCustomAttribute(new CustomAttributeBuilder(attribute.GetConstructor([parameter])!, [value]));
+
+        var scan = typeof(FocusBatyrBuilder).GetMethod(nameof(FocusBatyrBuilder.FactsFromAssemblyOf))!
+            .MakeGenericMethod(log.CreateType());
+        using var services = MuseumFixture.BuildServices(builder => scan.Invoke(builder, null));
     }
 }

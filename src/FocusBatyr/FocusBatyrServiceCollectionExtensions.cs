@@ -12,8 +12,13 @@ public static class FocusBatyrServiceCollectionExtensions
         var builder = new FocusBatyrBuilder();
         configure(builder);
         var configuration = builder.Build();
+        foreach (var service in configuration.Providers.Values.Select(provider => provider.ServiceType).Distinct())
+        {
+            services.TryAddScoped(service);
+        }
+
         services.TryAddSingleton(TimeProvider.System);
         return services.AddSingleton(provider =>
-            new ScopeStore(configuration, provider.GetRequiredService<TimeProvider>()));
+            new ScopeStore(configuration, provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<IServiceScopeFactory>()));
     }
 }

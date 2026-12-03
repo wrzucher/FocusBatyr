@@ -27,91 +27,83 @@ public sealed class Scope
     /// <exception cref="InvalidOperationException">The floor type is absent from the chain.</exception>
     public Scope At<TFloor>() where TFloor : IFloor
     {
-        for (var node = _leaf; node is not null; node = node.Parent)
+        var node = _leaf.Up().FirstOrDefault(node => node.Floor == typeof(TFloor));
+        if (node is not null)
         {
-            if (node.Floor == typeof(TFloor))
-            {
-                return new Scope(_store, node);
-            }
+            return new Scope(_store, node);
         }
 
         throw new InvalidOperationException($"Floor {typeof(TFloor)} is missing from the chain.");
     }
 
     /// <summary>Appends a fact to the current floor and returns the new version's ID.</summary>
-    public Task<EntryId> SetAsync<T>(T value, string author, CancellationToken ct = default) where T : class
+    public Task<EntryId> SetAsync<T>(T value, string author, CancellationToken ct = default) where T : class =>
+        AppendAsync(value, author, staleAfter: null, ct);
+
+    /// <summary>Appends a single-value fact with a per-entry staleness period.</summary>
+    public Task<EntryId> SetAsync<T>(T value, string author, TimeSpan staleAfter, CancellationToken ct = default)
+        where T : class => AppendAsync(value, author, staleAfter, ct);
+
+    /// <summary>Marks the current floor's active entry stale.</summary>
+    public Task StaleAsync<T>(string author, CancellationToken ct = default) where T : class =>
+        ChangeAsync<T>(EntryChangeKind.Stale, author, null, ct);
+
+    /// <summary>Marks the current floor's active entry stale and records the cause.</summary>
+    public Task StaleAsync<T>(string author, EntryId because, CancellationToken ct = default) where T : class =>
+        ChangeAsync<T>(EntryChangeKind.Stale, author, because, ct);
+
+    /// <summary>Confirms the current floor's active entry and resets its expiration.</summary>
+    public Task ConfirmAsync<T>(string author, CancellationToken ct = default) where T : class =>
+        ChangeAsync<T>(EntryChangeKind.Confirm, author, null, ct);
+
+    /// <summary>Withdraws the current floor's active entry.</summary>
+    public Task RetractAsync<T>(string author, CancellationToken ct = default) where T : class =>
+        ChangeAsync<T>(EntryChangeKind.Retract, author, null, ct);
+
+    /// <summary>Withdraws the current floor's active entry and records the cause.</summary>
+    public Task RetractAsync<T>(string author, EntryId because, CancellationToken ct = default) where T : class =>
+        ChangeAsync<T>(EntryChangeKind.Retract, author, because, ct);
+
+    /// <summary>Reads a stored single value, including a stale value.</summary>
+    public Task<T?> ReadAsync<T>(CancellationToken ct = default) where T : class =>
+        _store.ReadAsync(_leaf, facts => facts.ReadAsync<T>(ct), ct);
+
+    /// <summary>Reads a stored single entry, including a stale entry.</summary>
+    public Task<Entry<T>?> ReadEntryAsync<T>(CancellationToken ct = default) where T : class =>
+        _store.ReadAsync(_leaf, facts => facts.ReadEntryAsync<T>(ct), ct);
+
+    /// <summary>Reads stored accumulating entries in floor and append order.</summary>
+    public Task<IReadOnlyList<Entry<T>>> ReadAllAsync<T>(CancellationToken ct = default) where T : class =>
+        _store.ReadAsync(_leaf, facts => facts.ReadAllAsync<T>(ct), ct);
+
+    /// <summary>Gets a single value, computing it when needed.</summary>
+    public Task<T?> GetAsync<T>(CancellationToken ct = default) where T : class =>
+        _store.ReadAsync(_leaf, facts => facts.GetAsync<T>(ct), ct);
+
+    /// <summary>Gets a single value, computing it when needed, or throws if it is unavailable.</summary>
+    public Task<T> GetRequiredAsync<T>(CancellationToken ct = default) where T : class =>
+        _store.ReadAsync(_leaf, facts => facts.GetRequiredAsync<T>(ct), ct);
+
+    /// <summary>Gets a single entry, computing it when needed, or throws if it is unavailable.</summary>
+    public Task<Entry<T>> GetRequiredEntryAsync<T>(CancellationToken ct = default) where T : class =>
+        _store.ReadAsync(_leaf, facts => facts.GetRequiredEntryAsync<T>(ct), ct);
+
+    /// <summary>Gets stored accumulating entries in floor and append order.</summary>
+    public Task<IReadOnlyList<Entry<T>>> GetAllAsync<T>(CancellationToken ct = default) where T : class =>
+        _store.ReadAsync(_leaf, facts => facts.GetAllAsync<T>(ct), ct);
+
+    private Task<EntryId> AppendAsync<T>(T value, string author, TimeSpan? staleAfter, CancellationToken ct)
+        where T : class
     {
         ct.ThrowIfCancellationRequested();
-        _store.Kind(typeof(T));
-        return Task.FromResult(_store.Append(_leaf, value, author));
+        return Task.FromResult(_store.Append(_leaf, typeof(T), value, author, staleAfter).Id);
     }
 
-    /// <summary>Reads the newest visible value of a single-value kind, or null when it is absent.</summary>
-    /// <exception cref="InvalidOperationException">The kind accumulates.</exception>
-    public async Task<T?> ReadAsync<T>(CancellationToken ct = default) where T : class =>
-        (await ReadEntryAsync<T>(ct))?.Value;
-
-    /// <summary>Reads the newest visible entry of a single-value kind, or null when it is absent.</summary>
-    /// <exception cref="InvalidOperationException">The kind accumulates.</exception>
-    public Task<Entry<T>?> ReadEntryAsync<T>(CancellationToken ct = default) where T : class
+    private Task ChangeAsync<T>(EntryChangeKind change, string author, EntryId? because, CancellationToken ct)
+        where T : class
     {
         ct.ThrowIfCancellationRequested();
-        var type = typeof(T);
-        if (_store.Kind(type).Accumulates)
-        {
-            throw new InvalidOperationException($"Fact kind {type} accumulates. Read it with {nameof(ReadAllAsync)}.");
-        }
-
-        return Task.FromResult(FindEntry<T>());
-    }
-
-    /// <summary>Reads accumulating entries in root-to-leaf order and in append order per floor.</summary>
-    /// <exception cref="InvalidOperationException">The kind is single-value.</exception>
-    public Task<IReadOnlyList<Entry<T>>> ReadAllAsync<T>(CancellationToken ct = default) where T : class
-    {
-        ct.ThrowIfCancellationRequested();
-        var type = typeof(T);
-        if (!_store.Kind(type).Accumulates)
-        {
-            throw new InvalidOperationException($"Fact kind {type} is single-value. Read it with {nameof(ReadAsync)}.");
-        }
-
-        var floors = new Stack<FloorNode>();
-        for (var node = _leaf; node is not null; node = node.Parent)
-        {
-            floors.Push(node);
-        }
-
-        var visible = new List<Entry<T>>();
-        foreach (var floor in floors)
-        {
-            if (floor.Entries.TryGetValue(type, out var entries))
-            {
-                visible.AddRange(entries.Cast<Entry<T>>());
-            }
-        }
-
-        return Task.FromResult<IReadOnlyList<Entry<T>>>(visible.AsReadOnly());
-    }
-
-    /// <summary>Gets the visible single value. This version reads only stored facts.</summary>
-    /// <exception cref="InvalidOperationException">The kind accumulates.</exception>
-    public Task<T?> GetAsync<T>(CancellationToken ct = default) where T : class => ReadAsync<T>(ct);
-
-    /// <summary>Gets the visible entries of an accumulating kind. This version reads only stored facts.</summary>
-    /// <exception cref="InvalidOperationException">The kind is single-value.</exception>
-    public Task<IReadOnlyList<Entry<T>>> GetAllAsync<T>(CancellationToken ct = default) where T : class => ReadAllAsync<T>(ct);
-
-    private Entry<T>? FindEntry<T>() where T : class
-    {
-        for (var node = _leaf; node is not null; node = node.Parent)
-        {
-            if (node.Entries.TryGetValue(typeof(T), out var entries))
-            {
-                return (Entry<T>)entries[^1];
-            }
-        }
-
-        return null;
+        _store.Change(_leaf, typeof(T), change, author, because);
+        return Task.CompletedTask;
     }
 }
