@@ -5,7 +5,8 @@ email addresses, tokens, or names and code from private repositories. Examples u
 
 - Everything is in English: code, comments, tests, documents.
 - .NET 10, `Nullable` enabled, warnings as errors. Delivery requires passing `dotnet build` and `dotnet test`.
-- The library depends on the .NET base library only. No model client, no storage, no DI container inside.
+- The library depends on the .NET base library and `Microsoft.Extensions.DependencyInjection.Abstractions` only.
+  No model client, no template engine, no storage, no DI container inside.
 - Choose the simplest option. No guards, caches or locks "just in case"; add them when a requirement needs them.
 - The public API is in [README.md](README.md) and [docs/requirements.md](docs/requirements.md). A new or changed
   public type or member is shown to the owner first.
@@ -23,11 +24,13 @@ is approved by the owner.
 - `[Requirement<T>(nameof(T.Member))]` from `ControlBatyr.Requirements` links the test to the public member
   it is about.
 - The body reads as a story: Arrange, Act, Assert, with short comments in the words of the example domain.
-- Tests use the real store, staff and floors. No mocks of the library itself; fakes only for the outside
+- Tests use the real store, floors, providers and projections, registered in a real
+  `Microsoft.Extensions.DependencyInjection` container. No mocks of the library itself; fakes only for the outside
   world (a model, a warehouse).
 
 ```csharp
-/// <summary>D8. A fact declared per case is computed once and reused by every turn of the case.</summary>
+/// <summary>P9. A computed fact is written to its kind's declared home floor (`[LivesOn<TFloor>]`): a `Case` fact
+/// is computed once and reused by subsequent turns, while a `Turn` fact lives only on that turn.</summary>
 [Fact]
 [Requirement<Scope>(nameof(Scope.GetAsync))]
 public async Task Case_fact_is_computed_once_per_case()
