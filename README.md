@@ -153,6 +153,8 @@ Console.WriteLine(await store.ExplainAsync(reply.Id, ct));
 
 Preview (`0.2.0-preview.*`). The API may change until `1.0`. Guarantees are specified in [docs/requirements.md](docs/requirements.md); each requirement maps 1:1 to an automated test.
 
+See the [generated API reference](docs/api/index.md) for member summaries and links to requirement tests.
+
 ## License
 
 MIT
