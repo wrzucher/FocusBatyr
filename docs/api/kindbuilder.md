@@ -1,4 +1,4 @@
-# KindBuilder
+# KindBuilder&lt;T&gt;
 
 Declares the home floor and options for fact kind T.
 

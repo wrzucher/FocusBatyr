@@ -24,7 +24,7 @@ Registers closed floor types declared in the assembly containing T.
 
 **Requirements**
 
-- F1. Floor nesting is declared in types (`IFloor` for a root, `IFloor&lt;TParent&gt;` for a nested floor); an unregistered parent floor or a cycle in floor types fails at registration. — [Source](../../tests/FocusBatyr.Tests/FloorRequirements.cs)
+- F1. Floor nesting is declared in types (`IFloor` for a root, `IFloor<TParent>` for a nested floor); an unregistered parent floor or a cycle in floor types fails at registration. — [Source](../../tests/FocusBatyr.Tests/FloorRequirements.cs)
 
 <a id="type-focusbatyr-focusbatyrbuilder-factsfromassemblyof"></a>
 
@@ -54,7 +54,7 @@ Declares the home floor and options for T.
 
 **Requirements**
 
-- K1. Every fact kind declares its home floor and options (`[LivesOn&lt;TFloor&gt;]`, `[Accumulates]`, `[StaleAfter]`, `[StaleBehavior]`) via attributes, fluent `Kind&lt;T&gt;(...)`, or both when identical; a kind without a home floor or with conflicting declarations fails at registration. — [Source](../../tests/FocusBatyr.Tests/KindRequirements.cs)
+- K1. Every fact kind declares its home floor and options (`[LivesOn<TFloor>]`, `[Accumulates]`, `[StaleAfter]`, `[StaleBehavior]`) via attributes, fluent `Kind<T>(...)`, or both when identical; a kind without a home floor or with conflicting declarations fails at registration. — [Source](../../tests/FocusBatyr.Tests/KindRequirements.cs)
 - K2. Two fact kinds sharing the same simple type name across different namespaces fail at registration. — [Source](../../tests/FocusBatyr.Tests/KindRequirements.cs)
 
 <a id="type-focusbatyr-focusbatyrbuilder-providersfromassemblyof"></a>
@@ -69,8 +69,8 @@ Registers providers declared in the assembly containing T.
 
 **Requirements**
 
-- P1. A method marked `[Provides]` or `[Provides&lt;TView&gt;]` computes the kind of its return type (`T`, `T?`, `Task&lt;T&gt;`, `Task&lt;T?&gt;`, `ValueTask&lt;T&gt;`, `ValueTask&lt;T?&gt;`); two providers for the same kind fail at registration, naming both. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
-- P7. Service parameters `CancellationToken`, `Key&lt;TFloor&gt;`, `Key&lt;TFloor&gt;?`, and `IFacts` (on `[Provides]`) or `IFacts&lt;TView&gt;` (on `[Provides&lt;TView&gt;]`) are supplied by the library; any unregistered parameter type fails at registration. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
+- P1. A method marked `[Provides]` or `[Provides<TView>]` computes the kind of its return type (`T`, `T?`, `Task<T>`, `Task<T?>`, `ValueTask<T>`, `ValueTask<T?>`); two providers for the same kind fail at registration, naming both. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
+- P7. Service parameters `CancellationToken`, `Key<TFloor>`, `Key<TFloor>?`, and `IFacts` (on `[Provides]`) or `IFacts<TView>` (on `[Provides<TView>]`) are supplied by the library; any unregistered parameter type fails at registration. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
 
 <a id="type-focusbatyr-focusbatyrbuilder-viewsfromassemblyof"></a>
 
@@ -94,7 +94,7 @@ Registers projection methods declared in the assembly containing T.
 
 **Requirements**
 
-- V2. A method marked `[Projects&lt;TView&gt;(Order = 0)]` (or registered fluently with optional `Order`) translates one existing `TFact` parameter into a non-nullable `TShown` return type (`TShown`, `Task&lt;TShown&gt;`, or `ValueTask&lt;TShown&gt;`), optionally accepting `Key&lt;TFloor&gt;`, `Key&lt;TFloor&gt;?`, and `CancellationToken`; declaring zero or multiple fact parameters, `IFacts`, or a nullable return on `[Projects&lt;TView&gt;]` fails at registration. When `TFact` is absent, the projection is not called. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
+- V2. A method marked `[Projects<TView>(Order = 0)]` (or registered fluently with optional `Order`) translates one existing `TFact` parameter into a non-nullable `TShown` return type (`TShown`, `Task<TShown>`, or `ValueTask<TShown>`), optionally accepting `Key<TFloor>`, `Key<TFloor>?`, and `CancellationToken`; declaring zero or multiple fact parameters, `IFacts`, or a nullable return on `[Projects<TView>]` fails at registration. When `TFact` is absent, the projection is not called. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
 
 <a id="type-focusbatyr-focusbatyrbuilder-allowasis"></a>
 
@@ -108,7 +108,7 @@ Allows the view to read the specified fact kind unchanged.
 
 **Requirements**
 
-- V3. `.AllowAsIs&lt;TView, TFact&gt;()` permits `TView` to read `TFact` unchanged without a `[Projects&lt;TView&gt;]` method. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
+- V3. `.AllowAsIs<TView, TFact>()` permits `TView` to read `TFact` unchanged without a `[Projects<TView>]` method. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
 
 <a id="type-focusbatyr-focusbatyrbuilder-project"></a>
 

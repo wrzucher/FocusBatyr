@@ -1,4 +1,4 @@
-# ProvidesAttribute reference
+# ProvidesAttribute&lt;TView&gt; reference
 
 [Library API](index.md) · [Overview](providesattribute-8563b797.md)
 

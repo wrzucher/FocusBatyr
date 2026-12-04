@@ -34,4 +34,4 @@ Gets the kind of the source fact.
 
 **Requirements**
 
-- V5. `Text&lt;TFact&gt;` derives from `Text`, exposing `string Value` and `Type FactType` equal to `typeof(TFact)`. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
+- V5. `Text<TFact>` derives from `Text`, exposing `string Value` and `Type FactType` equal to `typeof(TFact)`. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)

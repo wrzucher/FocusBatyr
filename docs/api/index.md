@@ -4,27 +4,39 @@
 
 - [AccumulatesAttribute](accumulatesattribute.md) — Declares that a kind keeps all entries active when new facts are appended.
 
-- [Entry](entry.md) — A stored version of a fact and its write metadata.
+- [Entry&lt;T&gt;](entry.md) — A stored version of a fact and its write metadata.
 
 - [FocusBatyrBuilder](focusbatyrbuilder.md) — Collects floor and fact-kind declarations for a FocusBatyr store.
 
 - [FocusBatyrServiceCollectionExtensions](focusbatyrservicecollectionextensions.md) — Registers FocusBatyr services in a dependency injection container.
 
+- [FocusConfigurationException](focusconfigurationexception.md) — Reports an invalid FocusBatyr declaration.
+
+- [FocusCycleException](focuscycleexception.md) — Reports a cycle in fact computation.
+
+- [FocusException](focusexception.md) — Reports an error while resolving a fact.
+
 - [FocusMissingFactException](focusmissingfactexception.md) — Reports that a required fact could not be obtained.
 
 - [IFacts](ifacts-8baa54ce.md) — Reads facts within the current chain and operation.
 
-- [IFacts](ifacts-dd9494ef.md) — Reads facts through the projections declared for TView.
+- [IFacts&lt;TView&gt;](ifacts-dd9494ef.md) — Reads facts through the projections declared for TView.
 
-- [KindBuilder](kindbuilder.md) — Declares the home floor and options for fact kind T.
+- [IFloor](ifloor-da70da46.md) — Marks a root floor when the type declares no parent.
 
-- [LivesOnAttribute](livesonattribute.md) — Declares the home floor for a fact kind.
+- [IFloor&lt;TParent&gt;](ifloor-5b787b92.md) — Marks a floor nested directly under TParent.
 
-- [ProjectsAttribute](projectsattribute.md) — Marks a service method as a projection for TView.
+- [IView](iview.md) — Marks a view whose projections define what its consumers can read.
+
+- [KindBuilder&lt;T&gt;](kindbuilder.md) — Declares the home floor and options for fact kind T.
+
+- [LivesOnAttribute&lt;TFloor&gt;](livesonattribute.md) — Declares the home floor for a fact kind.
+
+- [ProjectsAttribute&lt;TView&gt;](projectsattribute.md) — Marks a service method as a projection for TView.
 
 - [ProvidesAttribute](providesattribute-8622ad08.md) — Marks a service method as the provider for its return fact kind.
 
-- [ProvidesAttribute](providesattribute-8563b797.md) — Marks a service method as a fact provider that reads through TView.
+- [ProvidesAttribute&lt;TView&gt;](providesattribute-8563b797.md) — Marks a service method as a fact provider that reads through TView.
 
 - [Scope](scope.md) — A handle to the chain of floors ending at the current floor.
 
@@ -36,7 +48,7 @@
 
 - [Text](text-8fc434df.md) — Text shown for a fact in a view.
 
-- [Text](text-f5222214.md) — Text shown for a fact of kind TFact.
+- [Text&lt;TFact&gt;](text-f5222214.md) — Text shown for a fact of kind TFact.
 
 ## Models
 

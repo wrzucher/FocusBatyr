@@ -1,4 +1,4 @@
-# ProvidesAttribute
+# ProvidesAttribute&lt;TView&gt;
 
 Marks a service method as a fact provider that reads through TView.
 

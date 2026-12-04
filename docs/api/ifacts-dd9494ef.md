@@ -1,4 +1,4 @@
-# IFacts
+# IFacts&lt;TView&gt;
 
 Reads facts through the projections declared for TView.
 
