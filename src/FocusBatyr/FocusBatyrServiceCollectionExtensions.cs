@@ -6,19 +6,15 @@ namespace FocusBatyr;
 /// <summary>Registers FocusBatyr services in a dependency injection container.</summary>
 public static class FocusBatyrServiceCollectionExtensions
 {
-    /// <summary>Validates the declarations and registers a singleton <see cref="ScopeStore"/>.</summary>
+    /// <summary>Registers a singleton <see cref="ScopeStore"/> that discovers services and validates declarations when first resolved.</summary>
     public static IServiceCollection AddFocusBatyr(this IServiceCollection services, Action<FocusBatyrBuilder> configure)
     {
         var builder = new FocusBatyrBuilder();
         configure(builder);
-        var configuration = builder.Build();
-        foreach (var service in configuration.ServiceTypes)
-        {
-            services.TryAddScoped(service);
-        }
+        var methods = new ServiceDiscovery(services, builder.GetAssemblyMethods());
 
         services.TryAddSingleton(TimeProvider.System);
         return services.AddSingleton(provider =>
-            new ScopeStore(configuration, provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<IServiceScopeFactory>()));
+            new ScopeStore(builder.Build(methods), provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<IServiceScopeFactory>()));
     }
 }

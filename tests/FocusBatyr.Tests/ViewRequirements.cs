@@ -125,10 +125,10 @@ public sealed class ViewRequirements
         await Assert.ThrowsAsync<FocusConfigurationException>(() => exhibit.As<VisitorView>().GetAsync<Text<CollectionCode>>(Ct));
 
         // Two renderers cannot claim the same text or custom title, even from different facts.
-        Assert.Throws<FocusConfigurationException>(() => MuseumFixture.BuildServices(builder => builder
+        Assert.Throws<FocusConfigurationException>(() => MuseumFixture.ResolveStore(builder => builder
             .ViewsFromAssemblyOf<VisitorView>().ProjectionsFromAssemblyOf<MuseumProjections>()
             .Project<VisitorView, Label, Text<Label>>(label => new(label.Text))));
-        Assert.Throws<FocusConfigurationException>(() => MuseumFixture.BuildServices(builder => builder
+        Assert.Throws<FocusConfigurationException>(() => MuseumFixture.ResolveStore(builder => builder
             .ViewsFromAssemblyOf<VisitorView>().ProjectionsFromAssemblyOf<MuseumProjections>()
             .Project<VisitorView, Featured, GalleryTitle>(feature => new(feature.Value))));
     }

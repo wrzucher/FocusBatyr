@@ -315,6 +315,15 @@
           "requirements": [
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DiscoveryRequirements.Each_implementation_contributes_once_across_registrations_and_assembly_scans",
+                "name": "Each_implementation_contributes_once_across_registrations_and_assembly_scans",
+                "summary": "D3. An implementation type found through several registrations, or through a registration and `…FromAssemblyOf`, takes part once.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DiscoveryRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ProviderRequirements.Provider_return_shapes_supply_kinds_and_duplicate_providers_are_rejected",
                 "name": "Provider_return_shapes_supply_kinds_and_duplicate_providers_are_rejected",
                 "summary": "P1. A method marked `[Provides]` or `[Provides<TView>]` computes the kind of its return type (`T`, `T?`, `Task<T>`, `Task<T?>`, `ValueTask<T>`, `ValueTask<T?>`); two providers for the same kind fail at registration, naming both.",
@@ -474,7 +483,7 @@
           "node": {
             "id": "A:FocusBatyr|M:FocusBatyr.FocusBatyrServiceCollectionExtensions.AddFocusBatyr(Microsoft.Extensions.DependencyInjection.IServiceCollection,System.Action{FocusBatyr.FocusBatyrBuilder})",
             "name": "AddFocusBatyr",
-            "summary": "Validates the declarations and registers a singleton FocusBatyr.ScopeStore.",
+            "summary": "Registers a singleton FocusBatyr.ScopeStore that discovers services and validates declarations when first resolved.",
             "remarks": "",
             "sourceFile": "../../src/FocusBatyr/FocusBatyrServiceCollectionExtensions.cs"
           },
@@ -2287,6 +2296,15 @@
           "requirements": [
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DiscoveryRequirements.Closed_generic_desks_and_renderers_use_their_registered_service_type",
+                "name": "Closed_generic_desks_and_renderers_use_their_registered_service_type",
+                "summary": "D2. A closed service registered in `IServiceCollection` whose implementation type declares `[Provides]`, `[Provides<TView>]`, or `[Projects<TView>]` methods takes part as a provider or projection without `ProvidersFromAssemblyOf` or `ProjectionsFromAssemblyOf`, including a closed generic type, and is resolved by its registered service type.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DiscoveryRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ProviderRequirements.A_missing_required_input_prevents_the_provider_from_running",
                 "name": "A_missing_required_input_prevents_the_provider_from_running",
                 "summary": "P3. A required parameter (`T`) whose fact cannot be obtained stops the provider: the provider does not run, and its kind is not produced.",
@@ -2570,6 +2588,15 @@
           "requirements": [
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DiscoveryRequirements.Each_provider_projection_or_fluent_declaration_makes_its_view_known",
+                "name": "Each_provider_projection_or_fluent_declaration_makes_its_view_known",
+                "summary": "D5. Every view named by `[Provides<TView>]`, `[Projects<TView>]`, `.AllowAsIs<TView, TFact>()`, or `.Project<TView, TFact, TShown>()` is known without `ViewsFromAssemblyOf`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DiscoveryRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ViewRequirements.Each_view_reads_its_own_projections_and_raw_providers_cannot_request_text",
                 "name": "Each_view_reads_its_own_projections_and_raw_providers_cannot_request_text",
                 "summary": "V1. `[Provides<TView>]` and `scope.As<TView>()` read every fact through `TView`'s projections; there are no global viewless projections — every projection names an explicit `TView` (a single method may carry multiple `[Projects<...>]` attributes to share logic across views). Raw `[Provides]` receives raw facts and fails at registration if it requests `Text` or `Text<TFact>`.",
@@ -2637,7 +2664,26 @@
             "suffix": ""
           },
           "returns": "",
-          "requirements": [],
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DiscoveryRequirements.First_store_resolution_discovers_services_registered_before_and_after_catalog_setup",
+                "name": "First_store_resolution_discovers_services_registered_before_and_after_catalog_setup",
+                "summary": "D1. The configuration is built and validated when `ScopeStore` is first resolved, from the final `IServiceCollection`; a service registered before or after `AddFocusBatyr` takes part, and declaration errors are thrown at that resolution.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DiscoveryRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DiscoveryRequirements.Unsupported_attributed_registrations_and_shadowed_implementations_fail_at_store_resolution",
+                "name": "Unsupported_attributed_registrations_and_shadowed_implementations_fail_at_store_resolution",
+                "summary": "D4. Open generic and keyed registrations are ignored unless their implementation type declares `[Provides]`, `[Provides<TView>]`, or `[Projects<TView>]`, in which case building the configuration fails, naming the registration; building also fails, naming both registrations, when every registration of such an implementation is shadowed by a later registration of the same service type with a different implementation.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DiscoveryRequirements.cs"
+              }
+            }
+          ],
           "raises": []
         },
         {

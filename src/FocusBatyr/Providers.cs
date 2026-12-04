@@ -91,15 +91,14 @@ internal sealed record FactProvider(
     internal string Name => Method.Name;
 }
 
-internal sealed class ServiceMethod(MethodInfo method, Type output)
+internal sealed class ServiceMethod(MethodInfo method, Type output, Func<IServiceProvider, object> resolve)
 {
     private readonly Func<object?, ValueTask<object?>> _unwrap = CreateUnwrap(method.ReturnType, output);
 
     internal Type ServiceType => method.DeclaringType!;
     internal string Name => $"{ServiceType}.{method.Name}";
 
-    internal object Resolve(IServiceProvider services) => services.GetService(ServiceType) ??
-        throw new InvalidOperationException($"Service {ServiceType} is unavailable.");
+    internal object Resolve(IServiceProvider services) => resolve(services);
 
     internal ValueTask<object?> Invoke(object service, object?[] arguments) =>
         _unwrap(method.Invoke(service, BindingFlags.DoNotWrapExceptions, null, arguments, null));

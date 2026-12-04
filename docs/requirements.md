@@ -13,6 +13,7 @@ Words used below:
 - **view** — a marker type implementing `IView` whose access and formatting of facts are defined by projections;
 - **projection** — a method marked `[Projects<TView>]` on a DI-registered service (or `.AllowAsIs<TView, TFact>()`) translating one existing `TFact` for `TView`;
 - **operation** — one top-level read or compute call on `Scope` or `IFacts<TView>` (`GetAsync`, `GetRequiredAsync`, `GetRequiredEntryAsync`, `GetAllAsync`, `GetTextsAsync`, `ReadAsync`, `ReadEntryAsync`, `ReadAllAsync`, `ReadTextsAsync`), owning one DI service scope and cycle/null-result tracking across nested calls.
+- **registration** — ends at the first resolution of `ScopeStore`, when the final service collection is used to build and validate the configuration.
 
 ## F. Floors and chains
 
@@ -77,3 +78,11 @@ Words used below:
 - **E1.** Every `[Provides]` execution records the exact `EntryId`s of the facts it received or read.
 - **E2.** Every `[Provides<TView>]` execution and every computing `As<TView>().Get*Async` call records an `Episode`: the view type, each projected input (both explicit parameters and every item in `IReadOnlyList<Text>`), its source `EntryId`, the projection used, and any `Text` value produced; a computed fact links to that `EpisodeId`. Passive `As<TView>().Read*Async` calls (`ReadAsync`, `ReadEntryAsync`, `ReadAllAsync`, `ReadTextsAsync`) are read-only and record no episode.
 - **E3.** `ExplainAsync(entryId)` formats the causal tree down to external givens: providers, episodes and shown texts, staleness causes (`because`), confirmations, and retractions.
+
+## D. Discovery from service registrations
+
+- **D1.** The configuration is built and validated when `ScopeStore` is first resolved, from the final `IServiceCollection`; a service registered before or after `AddFocusBatyr` takes part, and declaration errors are thrown at that resolution.
+- **D2.** A closed service registered in `IServiceCollection` whose implementation type declares `[Provides]`, `[Provides<TView>]`, or `[Projects<TView>]` methods takes part as a provider or projection without `ProvidersFromAssemblyOf` or `ProjectionsFromAssemblyOf`, including a closed generic type, and is resolved by its registered service type.
+- **D3.** An implementation type found through several registrations, or through a registration and `…FromAssemblyOf`, takes part once.
+- **D4.** Open generic and keyed registrations are ignored unless their implementation type declares `[Provides]`, `[Provides<TView>]`, or `[Projects<TView>]`, in which case building the configuration fails, naming the registration; building also fails, naming both registrations, when every registration of such an implementation is shadowed by a later registration of the same service type with a different implementation.
+- **D5.** Every view named by `[Provides<TView>]`, `[Projects<TView>]`, `.AllowAsIs<TView, TFact>()`, or `.Project<TView, TFact, TShown>()` is known without `ViewsFromAssemblyOf`.

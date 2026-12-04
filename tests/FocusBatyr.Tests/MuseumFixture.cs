@@ -42,4 +42,10 @@ internal static class MuseumFixture
         });
         return collection.BuildServiceProvider();
     }
+
+    internal static void ResolveStore(Action<FocusBatyrBuilder> configure)
+    {
+        using var services = BuildServices(configure);
+        services.GetRequiredService<ScopeStore>();
+    }
 }
