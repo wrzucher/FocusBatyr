@@ -68,16 +68,25 @@ public sealed class StalenessRequirements
         Assert.Null(await visit.GetAsync<Label>(Ct));
     }
 
-    /// <summary>A3. `scope.StaleAsync&lt;T&gt;(author)` and `scope.StaleAsync&lt;T&gt;(author, because)` mark the active entry on `scope`'s floor stale with author and optional cause `EntryId` (`ReadAsync&lt;T&gt;()` still returns its value, while the next `GetAsync&lt;T&gt;()` recomputes it); when `scope`'s floor has no active entry, `StaleAsync` is a no-op on `T`'s home floor and throws an error on any other floor.</summary>
+    /// <summary>A3. `scope.StaleAsync&lt;T&gt;(author)` and `scope.StaleAsync&lt;T&gt;(author, because)` mark the active entry on `scope`'s floor stale with author and optional cause `EntryId` (`ReadAsync&lt;T&gt;()` still returns its value, while the next `GetAsync&lt;T&gt;()` handles it as A2 handles an expired entry, on any floor); when `scope`'s floor has no active entry, `StaleAsync` is a no-op on `T`'s home floor and throws an error on any other floor.</summary>
     [Fact]
     [Requirement<Scope>(nameof(Scope.StaleAsync))]
     public async Task Staling_targets_the_current_floor_and_refreshes_only_at_home()
     {
-        // The visit starts with an exhibit ticket and a visit override.
+        // The visit uses its own ticket, count and caption, and the exhibit has a local label.
         var log = new DeskLog();
         await using var services = ProviderMuseum.Build(log);
         var exhibit = ProviderMuseum.Open(services);
         var visit = exhibit.Then<Turn>("morning");
+        var museum = exhibit.At<Museum>();
+        var museumLabel = new Label("Collection");
+        var exhibitLabel = new Label("Glazed vessels");
+        var visitCount = new TimedCount(50);
+        var visitCaption = new TimedCaption("Morning visit");
+        await museum.SetAsync(museumLabel, "registrar", Ct);
+        await exhibit.SetAsync(exhibitLabel, "installer", Ct);
+        await visit.SetAsync(visitCount, "visit desk", Ct);
+        await visit.SetAsync(visitCaption, "visit desk", Ct);
         await exhibit.StaleAsync<ExhibitTicket>("desk", Ct);
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await visit.StaleAsync<ExhibitTicket>("desk", Ct));
         var first = await exhibit.GetRequiredEntryAsync<ExhibitTicket>(Ct);
@@ -99,6 +108,23 @@ public sealed class StalenessRequirements
         Assert.NotEqual(first.Id, next.Id);
         Assert.Equal(next.Id, (await exhibit.ReadEntryAsync<ExhibitTicket>(Ct))?.Id);
         Assert.Equal(2, log.ExhibitTickets);
+
+        // The desks mark the local label, count and caption stale.
+        await exhibit.StaleAsync<Label>("installer", Ct);
+        await visit.StaleAsync<TimedCount>("visit desk", Ct);
+        await visit.StaleAsync<TimedCaption>("visit desk", Ct);
+
+        // The visit still sees its local values on passive reads.
+        Assert.Equal(exhibitLabel, await visit.ReadAsync<Label>(Ct));
+        Assert.Equal(visitCount, await visit.ReadAsync<TimedCount>(Ct));
+        Assert.Equal(visitCaption, await visit.ReadAsync<TimedCaption>(Ct));
+
+        // The museum has a backup label, the exhibit can count, and no one has a backup caption.
+        Assert.Equal(museumLabel, await visit.GetAsync<Label>(Ct));
+        Assert.Equal(new TimedCount(1), await visit.GetAsync<TimedCount>(Ct));
+        Assert.Equal(1, log.TimedCounts);
+        Assert.Equal(new TimedCount(1), await exhibit.ReadAsync<TimedCount>(Ct));
+        Assert.Null(await visit.GetAsync<TimedCaption>(Ct));
     }
 
     /// <summary>A4. When a kind is configured with `StaleBehavior.Cascade`, its entry is stale as soon as any input it was computed from is no longer the entry the chain serves (a newer version on any floor of the chain, an override on a lower floor, or a retraction). Before serving such a kind, `GetAsync&lt;T&gt;()` first refreshes its stale inputs (marked by `StaleAsync` or expired by `StaleAfter`) through `GetAsync`: an input whose refreshed entry keeps the same `EntryId` leaves the derived entry fresh, while an input recomputed into a new entry or withdrawn makes `GetAsync&lt;T&gt;()` recompute the derived entry. When configured with `StaleBehavior.NoAction` (the default), changes of its inputs leave the derived entry fresh.</summary>
