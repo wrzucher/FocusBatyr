@@ -158,6 +158,8 @@ public sealed class FloorRequirements
     {
         var scan = typeof(FocusBatyrBuilder).GetMethod(nameof(FocusBatyrBuilder.FloorsFromAssemblyOf))!
             .MakeGenericMethod(marker);
-        new ServiceCollection().AddFocusBatyr(builder => scan.Invoke(builder, null));
+        var collection = new ServiceCollection().AddFocusBatyr(builder => scan.Invoke(builder, null));
+        using var services = collection.BuildServiceProvider();
+        services.GetRequiredService<ScopeStore>();
     }
 }

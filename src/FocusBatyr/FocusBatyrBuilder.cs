@@ -11,7 +11,7 @@ public sealed class FocusBatyrBuilder
     private readonly HashSet<Assembly> _projectionAssemblies = [];
     private readonly HashSet<Type> _views = [];
     private readonly List<Projection> _fluentProjections = [];
-    private readonly Dictionary<Type, FactKind> _fluentKinds = [];
+    private readonly List<(Type Type, Func<FactKind> Build)> _fluentKinds = [];
 
     internal FocusBatyrBuilder() { }
 
@@ -37,14 +37,7 @@ public sealed class FocusBatyrBuilder
     {
         var builder = new KindBuilder<T>();
         declare(builder);
-        var type = typeof(T);
-        var kind = builder.Build();
-        if (_fluentKinds.TryGetValue(type, out var previous) && previous != kind)
-        {
-            throw new FocusConfigurationException($"Fact kind {type} has conflicting fluent declarations.");
-        }
-
-        _fluentKinds[type] = kind;
+        _fluentKinds.Add((typeof(T), builder.Build));
         return this;
     }
 
@@ -87,7 +80,24 @@ public sealed class FocusBatyrBuilder
         return this;
     }
 
-    internal FocusConfiguration Build()
+    internal IEnumerable<AttributedServiceMethod> GetAssemblyMethods()
+    {
+        foreach (var assembly in _providerAssemblies.Union(_projectionAssemblies))
+        {
+            foreach (var type in assembly.GetTypes().Where(type => !type.ContainsGenericParameters))
+            {
+                foreach (var method in AttributedServiceMethod.On(type))
+                {
+                    if (method.IsProjection ? _projectionAssemblies.Contains(assembly) : _providerAssemblies.Contains(assembly))
+                    {
+                        yield return method;
+                    }
+                }
+            }
+        }
+    }
+
+    internal FocusConfiguration Build(ServiceDiscovery discovery)
     {
         var parents = _floors.ToDictionary(floor => floor, ParentOf);
         foreach (var (floor, parent) in parents)
@@ -112,11 +122,23 @@ public sealed class FocusBatyrBuilder
             }
         }
 
+        var fluentKinds = new Dictionary<Type, FactKind>();
+        foreach (var (type, build) in _fluentKinds)
+        {
+            var kind = build();
+            if (fluentKinds.TryGetValue(type, out var previous) && previous != kind)
+            {
+                throw new FocusConfigurationException($"Fact kind {type} has conflicting fluent declarations.");
+            }
+
+            fluentKinds[type] = kind;
+        }
+
         var kinds = new Dictionary<Type, FactKind>();
-        foreach (var type in _attributedKinds.Union(_fluentKinds.Keys))
+        foreach (var type in _attributedKinds.Union(fluentKinds.Keys))
         {
             var attributed = ReadKind(type);
-            var fluent = _fluentKinds.GetValueOrDefault(type);
+            var fluent = fluentKinds.GetValueOrDefault(type);
             if (attributed is not null && fluent is not null && attributed != fluent)
             {
                 throw new FocusConfigurationException(
@@ -147,16 +169,18 @@ public sealed class FocusBatyrBuilder
             }
         }
 
-        var views = BuildViews(kinds, out var projectionServices);
-        var providers = BuildProviders(kinds, views);
-        return new(parents, kinds, providers, views, projectionServices.Union(providers.Values.Select(p => p.ServiceType)));
+        var methods = discovery.Find().ToArray();
+        var viewTypes = _views.Union(_fluentProjections.Select(projection => projection.View))
+            .Union(methods.Select(item => item.Declaration.View).OfType<Type>());
+        var views = viewTypes.ToDictionary(view => view, view => new ViewProjections(view));
+        BuildProjections(kinds, views, methods);
+        var providers = BuildProviders(kinds, views, methods);
+        return new(parents, kinds, providers, views);
     }
 
-    private Dictionary<Type, ViewProjections> BuildViews(IReadOnlyDictionary<Type, FactKind> kinds,
-        out HashSet<Type> services)
+    private void BuildProjections(IReadOnlyDictionary<Type, FactKind> kinds,
+        IReadOnlyDictionary<Type, ViewProjections> views, IEnumerable<RegisteredServiceMethod> methods)
     {
-        var views = _views.ToDictionary(view => view, view => new ViewProjections(view));
-        services = [];
         foreach (var projection in _fluentProjections)
         {
             if (!kinds.ContainsKey(projection.Fact))
@@ -164,42 +188,30 @@ public sealed class FocusBatyrBuilder
                 throw new FocusConfigurationException($"Projection {projection.Name} uses unregistered kind {projection.Fact}.");
             }
 
-            RequireView(views, projection.View).Add(projection);
+            views[projection.View].Add(projection);
         }
 
         var nullability = new NullabilityInfoContext();
-        foreach (var method in Methods(_projectionAssemblies))
+        foreach (var (declaration, resolve) in methods.Where(item => item.Declaration.IsProjection))
         {
-            foreach (var attribute in method.GetCustomAttributesData()
-                .Where(attribute => IsGeneric(attribute.AttributeType, typeof(ProjectsAttribute<>))))
-            {
-                var view = attribute.AttributeType.GetGenericArguments()[0];
-                var order = (int?)attribute.NamedArguments
-                    .FirstOrDefault(argument => argument.MemberName == nameof(ProjectsAttribute<IView>.Order)).TypedValue.Value ?? 0;
-                RequireView(views, view).Add(Projection.FromMethod(view, order, method, kinds, nullability));
-                services.Add(method.DeclaringType!);
-            }
+            var view = declaration.View!;
+            var order = (int?)declaration.Attribute.NamedArguments
+                .FirstOrDefault(argument => argument.MemberName == nameof(ProjectsAttribute<IView>.Order)).TypedValue.Value ?? 0;
+            views[view].Add(Projection.FromMethod(view, order, declaration.Method, resolve, kinds, nullability));
         }
-
-        return views;
     }
 
     private Dictionary<Type, FactProvider> BuildProviders(
-        IReadOnlyDictionary<Type, FactKind> kinds, IReadOnlyDictionary<Type, ViewProjections> views)
+        IReadOnlyDictionary<Type, FactKind> kinds, IReadOnlyDictionary<Type, ViewProjections> views,
+        IEnumerable<RegisteredServiceMethod> methods)
     {
         var providers = new Dictionary<Type, FactProvider>();
         var nullability = new NullabilityInfoContext();
-        foreach (var method in Methods(_providerAssemblies))
+        foreach (var group in methods.Where(item => !item.Declaration.IsProjection).GroupBy(item => item.Declaration.Method))
         {
-            var attributes = method.GetCustomAttributesData().Select(attribute => attribute.AttributeType)
-                .Where(type => type == typeof(ProvidesAttribute) || IsGeneric(type, typeof(ProvidesAttribute<>))).ToArray();
-            if (attributes.Length == 0)
-            {
-                continue;
-            }
-
+            var method = group.Key;
             var service = method.DeclaringType!;
-            if (attributes.Length != 1)
+            if (group.Count() != 1)
             {
                 throw new FocusConfigurationException($"Provider {service}.{method.Name} must declare a single Provides attribute.");
             }
@@ -218,14 +230,15 @@ public sealed class FocusBatyrBuilder
                     $"Provider {service}.{method.Name} cannot produce accumulating fact kind {output}.");
             }
 
-            var view = attributes[0].IsGenericType ? attributes[0].GetGenericArguments()[0] : null;
+            var (declaration, resolve) = group.Single();
+            var view = declaration.View;
             var projections = view is null ? null : RequireView(views, view);
             var parameters = method.GetParameters()
                 .Select(parameter => ProviderParameter.Bind(parameter, output, kinds, nullability, view, projections)).ToArray();
             var factory = view is null ? null : typeof(FocusBatyrBuilder)
                 .GetMethod(nameof(CreateViewFacts), BindingFlags.Static | BindingFlags.NonPublic)!
                 .MakeGenericMethod(view).CreateDelegate<Func<FactOperation, ProviderCall, object>>();
-            var provider = new FactProvider(new ServiceMethod(method, output), output, parameters, view, factory);
+            var provider = new FactProvider(new ServiceMethod(method, output, resolve), output, parameters, view, factory);
             if (providers.TryGetValue(output, out var previous))
             {
                 throw new FocusConfigurationException($"Providers {previous.Name} and {provider.Name} both produce {output}.");
@@ -239,13 +252,6 @@ public sealed class FocusBatyrBuilder
 
     private static object CreateViewFacts<TView>(FactOperation operation, ProviderCall call) where TView : IView =>
         new ViewFacts<TView>(operation, call);
-
-    private static IEnumerable<MethodInfo> Methods(IEnumerable<Assembly> assemblies)
-    {
-        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic |
-            BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-        return assemblies.SelectMany(assembly => assembly.GetTypes()).SelectMany(type => type.GetMethods(flags));
-    }
 
     internal static ViewProjections RequireView(IReadOnlyDictionary<Type, ViewProjections> views, Type view) =>
         views.TryGetValue(view, out var projections) ? projections :
@@ -301,5 +307,4 @@ internal sealed record FocusConfiguration(
     IReadOnlyDictionary<Type, Type?> Parents,
     IReadOnlyDictionary<Type, FactKind> Kinds,
     IReadOnlyDictionary<Type, FactProvider> Providers,
-    IReadOnlyDictionary<Type, ViewProjections> Views,
-    IEnumerable<Type> ServiceTypes);
+    IReadOnlyDictionary<Type, ViewProjections> Views);

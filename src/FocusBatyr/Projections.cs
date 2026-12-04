@@ -12,7 +12,7 @@ internal sealed record Projection(
         new(view, fact, fact, 0, nameof(FocusBatyrBuilder.AllowAsIs), (_, _, value, _) => ValueTask.FromResult<object?>(value));
 
     internal static Projection FromMethod(
-        Type view, int order, MethodInfo method, IReadOnlyDictionary<Type, FactKind> kinds,
+        Type view, int order, MethodInfo method, Func<IServiceProvider, object> resolve, IReadOnlyDictionary<Type, FactKind> kinds,
         NullabilityInfoContext nullability)
     {
         var parameters = method.GetParameters();
@@ -33,7 +33,7 @@ internal sealed record Projection(
         }
 
         var fact = factParameters[0].ParameterType;
-        var serviceMethod = new ServiceMethod(method, shown);
+        var serviceMethod = new ServiceMethod(method, shown, resolve);
         return new(view, fact, shown, order, serviceMethod.Name, (services, chain, value, ct) =>
         {
             var arguments = parameters.Select(parameter => parameter == factParameters[0] ? value :

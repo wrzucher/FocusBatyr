@@ -30,7 +30,7 @@ public sealed class KindRequirements
         await exhibit.SetAsync(new ConservationStatus("Reviewed"), "registrar", Ct);
         await exhibit.SetAsync(inventory, "registrar", Ct);
         var missing = Assert.Throws<FocusConfigurationException>(() =>
-            MuseumFixture.BuildServices(builder => builder.Kind<Archive.Inventory>(kind => kind.Accumulates())));
+            MuseumFixture.ResolveStore(builder => builder.Kind<Archive.Inventory>(kind => kind.Accumulates())));
         (Action<FocusBatyrBuilder> Configure, string Kind)[] invalidDeclarations =
         [
             (builder => builder.Kind<ConservationStatus>(kind => kind.LivesOn<Museum>().StaleAfter(staleness).Cascade()),
@@ -60,7 +60,7 @@ public sealed class KindRequirements
         Assert.Contains(typeof(Archive.Inventory).FullName!, missing.Message);
         foreach (var (configure, kind) in invalidDeclarations)
         {
-            var error = Assert.Throws<FocusConfigurationException>(() => MuseumFixture.BuildServices(configure));
+            var error = Assert.Throws<FocusConfigurationException>(() => MuseumFixture.ResolveStore(configure));
             Assert.Contains(kind, error.Message);
         }
 
@@ -79,10 +79,12 @@ public sealed class KindRequirements
         var services = new ServiceCollection();
 
         // The museum attempts to register both inventories.
-        var error = Assert.Throws<FocusConfigurationException>(() => services.AddFocusBatyr(builder => builder
+        services.AddFocusBatyr(builder => builder
             .FloorsFromAssemblyOf<Museum>()
             .Kind<Archive.Inventory>(kind => kind.LivesOn<Museum>())
-            .Kind<Gallery.Inventory>(kind => kind.LivesOn<Exhibit>())));
+            .Kind<Gallery.Inventory>(kind => kind.LivesOn<Exhibit>()));
+        using var provider = services.BuildServiceProvider();
+        var error = Assert.Throws<FocusConfigurationException>(() => provider.GetRequiredService<ScopeStore>());
 
         // The error identifies both inventory formats.
         Assert.Contains(typeof(Archive.Inventory).FullName!, error.Message);
@@ -214,6 +216,6 @@ public sealed class KindRequirements
 
         var scan = typeof(FocusBatyrBuilder).GetMethod(nameof(FocusBatyrBuilder.FactsFromAssemblyOf))!
             .MakeGenericMethod(log.CreateType());
-        using var services = MuseumFixture.BuildServices(builder => scan.Invoke(builder, null));
+        MuseumFixture.ResolveStore(builder => scan.Invoke(builder, null));
     }
 }

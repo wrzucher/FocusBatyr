@@ -28,6 +28,7 @@ public sealed class Turn : IFloor<Case>;
 
 public sealed class Consultant : IView;
 public sealed class ManagerScreen : IView;
+public sealed class Classifier : IView;
 
 [LivesOn<Prototype>] public sealed record ConsultantGuide(string Text);
 [LivesOn<Company>] public sealed record DealerPromo(string Banner);
@@ -37,6 +38,7 @@ public sealed class ManagerScreen : IView;
 [LivesOn<Case>, StaleBehavior(StaleBehavior.Cascade)]
 public sealed record ConfirmedPhone(string Number);
 [LivesOn<Case>] public sealed record DealStage(string Summary);
+[LivesOn<Company>] public sealed record CompanyTopic(string Name);
 [LivesOn<Case>] public sealed record ClientQuery(string Car);
 [LivesOn<Case>, StaleBehavior(StaleBehavior.Cascade)]
 public sealed record StockReport(string Car, bool InStock, decimal Price);
@@ -112,17 +114,34 @@ public sealed class ConsultantModel(MyChatClient chat)
 }
 ```
 
+Generic providers can serve several fact kinds by registering a closed service for each kind.
+
+```csharp
+public sealed class BookClassifier<TFact>(IAiClient ai) where TFact : class
+{
+    [Provides<Classifier>]
+    public Task<TFact> ClassifyAsync(IFacts<Classifier> facts, Key<Turn> turn, CancellationToken ct) =>
+        ai.ClassifyAsync<TFact>(facts, turn, ct);
+}
+```
+
 ### 4. Wire up and run a turn
+
+`AddFocusBatyr` discovers attributed methods on registered services and learns their views from the attributes and fluent declarations. The first resolution of `ScopeStore` uses the final service collection and validates the configuration. Assembly scanning remains available through the `…FromAssemblyOf` methods.
 
 ```csharp
 services.AddFocusBatyr(focus => focus
     .FloorsFromAssemblyOf<Prototype>()
-    .ViewsFromAssemblyOf<Consultant>()
     .FactsFromAssemblyOf<Reply>()
-    .ProvidersFromAssemblyOf<ConsultantModel>()
-    .ProjectionsFromAssemblyOf<DealerProjections>()
     .AllowAsIs<Consultant, ConsultantGuide>()
     .AllowAsIs<Consultant, ConfirmedPhone>());
+
+services.AddScoped<ContactGate>();
+services.AddScoped<Warehouse>();
+services.AddScoped<ConsultantModel>();
+services.AddScoped<DealerProjections>();
+services.AddScoped<BookClassifier<CompanyTopic>>();
+services.AddScoped<BookClassifier<DealStage>>();
 ```
 
 ```csharp

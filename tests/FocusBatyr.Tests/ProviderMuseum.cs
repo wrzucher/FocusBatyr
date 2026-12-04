@@ -230,7 +230,7 @@ internal static class ProviderMuseum
 
         var method = typeof(FocusBatyrBuilder).GetMethod(scanner)!
             .MakeGenericMethod(marker!);
-        using var services = MuseumFixture.BuildServices(builder =>
+        MuseumFixture.ResolveStore(builder =>
         {
             ConfigureViews(builder);
             method.Invoke(builder, null);

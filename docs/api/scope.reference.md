@@ -300,6 +300,7 @@ Gets a single value, computing it when needed.
 
 **Requirements**
 
+- D2. A closed service registered in `IServiceCollection` whose implementation type declares `[Provides]`, `[Provides<TView>]`, or `[Projects<TView>]` methods takes part as a provider or projection without `ProvidersFromAssemblyOf` or `ProjectionsFromAssemblyOf`, including a closed generic type, and is resolved by its registered service type. — [Source](../../tests/FocusBatyr.Tests/DiscoveryRequirements.cs)
 - P3. A required parameter (`T`) whose fact cannot be obtained stops the provider: the provider does not run, and its kind is not produced. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
 - P4. An optional parameter (`T?`) whose fact is absent arrives as `null`, and the provider runs. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
 - P6. Inside the computation of kind `T`, reading `T` (as parameter `T?`, via `IFacts`, or through a projection) returns the previous version stored on its home floor (or `null` on first computation) without invoking `T`'s provider; declaring own kind `T` as a required non-nullable parameter fails at registration. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
@@ -385,6 +386,7 @@ Reads the current chain through the specified view's projections.
 
 **Requirements**
 
+- D5. Every view named by `[Provides<TView>]`, `[Projects<TView>]`, `.AllowAsIs<TView, TFact>()`, or `.Project<TView, TFact, TShown>()` is known without `ViewsFromAssemblyOf`. — [Source](../../tests/FocusBatyr.Tests/DiscoveryRequirements.cs)
 - V1. `[Provides<TView>]` and `scope.As<TView>()` read every fact through `TView`'s projections; there are no global viewless projections — every projection names an explicit `TView` (a single method may carry multiple `[Projects<...>]` attributes to share logic across views). Raw `[Provides]` receives raw facts and fails at registration if it requests `Text` or `Text<TFact>`. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
 - V4. Requesting a parameter (`TFact`, `TShown`, or `Text<TFact>`) in `[Provides<TView>]` when `TView` has no matching projection fails at registration (and throws `FocusConfigurationException` when called on `As<TView>()`). Duplicate projections for `(TView, TFact, TShown)` or two projections producing the same custom `TShown` for `TView` fail at registration. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
 - E2. Every `[Provides<TView>]` execution and every computing `As<TView>().Get*Async` call records an `Episode`: the view type, each projected input (both explicit parameters and every item in `IReadOnlyList<Text>`), its source `EntryId`, the projection used, and any `Text` value produced; a computed fact links to that `EpisodeId`. Passive `As<TView>().Read*Async` calls (`ReadAsync`, `ReadEntryAsync`, `ReadAllAsync`, `ReadTextsAsync`) are read-only and record no episode. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)

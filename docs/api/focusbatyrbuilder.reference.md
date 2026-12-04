@@ -69,6 +69,7 @@ Registers providers declared in the assembly containing T.
 
 **Requirements**
 
+- D3. An implementation type found through several registrations, or through a registration and `…FromAssemblyOf`, takes part once. — [Source](../../tests/FocusBatyr.Tests/DiscoveryRequirements.cs)
 - P1. A method marked `[Provides]` or `[Provides<TView>]` computes the kind of its return type (`T`, `T?`, `Task<T>`, `Task<T?>`, `ValueTask<T>`, `ValueTask<T?>`); two providers for the same kind fail at registration, naming both. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
 - P7. Service parameters `CancellationToken`, `Key<TFloor>`, `Key<TFloor>?`, and `IFacts` (on `[Provides]`) or `IFacts<TView>` (on `[Provides<TView>]`) are supplied by the library; any unregistered parameter type fails at registration. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
 

@@ -6,4 +6,4 @@ Registers FocusBatyr services in a dependency injection container.
 
 ## Operations
 
-- [AddFocusBatyr](focusbatyrservicecollectionextensions.reference.md#type-focusbatyr-focusbatyrservicecollectionextensions-addfocusbatyr) — Validates the declarations and registers a singleton FocusBatyr.ScopeStore.
+- [AddFocusBatyr](focusbatyrservicecollectionextensions.reference.md#type-focusbatyr-focusbatyrservicecollectionextensions-addfocusbatyr) — Registers a singleton FocusBatyr.ScopeStore that discovers services and validates declarations when first resolved.

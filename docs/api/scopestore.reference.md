@@ -28,6 +28,11 @@ Opens a registered root floor, reusing it when the type and key match.
 
 **Returns:** Scope
 
+**Requirements**
+
+- D1. The configuration is built and validated when `ScopeStore` is first resolved, from the final `IServiceCollection`; a service registered before or after `AddFocusBatyr` takes part, and declaration errors are thrown at that resolution. — [Source](../../tests/FocusBatyr.Tests/DiscoveryRequirements.cs)
+- D4. Open generic and keyed registrations are ignored unless their implementation type declares `[Provides]`, `[Provides<TView>]`, or `[Projects<TView>]`, in which case building the configuration fails, naming the registration; building also fails, naming both registrations, when every registration of such an implementation is shadowed by a later registration of the same service type with a different implementation. — [Source](../../tests/FocusBatyr.Tests/DiscoveryRequirements.cs)
+
 <a id="type-focusbatyr-scopestore-getentryasync"></a>
 
 #### GetEntryAsync&lt;T&gt;

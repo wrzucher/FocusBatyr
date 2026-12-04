@@ -16,7 +16,7 @@ Registers FocusBatyr services in a dependency injection container.
 
 #### AddFocusBatyr
 
-Validates the declarations and registers a singleton FocusBatyr.ScopeStore.
+Registers a singleton FocusBatyr.ScopeStore that discovers services and validates declarations when first resolved.
 
 [Source](../../src/FocusBatyr/FocusBatyrServiceCollectionExtensions.cs)
 
