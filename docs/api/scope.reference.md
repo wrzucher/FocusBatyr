@@ -132,7 +132,7 @@ Marks the current floor's active entry stale.
 
 **Requirements**
 
-- A3. `scope.StaleAsync<T>(author)` and `scope.StaleAsync<T>(author, because)` mark the active entry on `scope`'s floor stale with author and optional cause `EntryId` (`ReadAsync<T>()` still returns its value, while the next `GetAsync<T>()` recomputes it); when `scope`'s floor has no active entry, `StaleAsync` is a no-op on `T`'s home floor and throws an error on any other floor. — [Source](../../tests/FocusBatyr.Tests/StalenessRequirements.cs)
+- A3. `scope.StaleAsync<T>(author)` and `scope.StaleAsync<T>(author, because)` mark the active entry on `scope`'s floor stale with author and optional cause `EntryId` (`ReadAsync<T>()` still returns its value, while the next `GetAsync<T>()` handles it as A2 handles an expired entry, on any floor); when `scope`'s floor has no active entry, `StaleAsync` is a no-op on `T`'s home floor and throws an error on any other floor. — [Source](../../tests/FocusBatyr.Tests/StalenessRequirements.cs)
 
 <a id="type-focusbatyr-scope-staleasync-06b663c8"></a>
 
@@ -154,7 +154,7 @@ Marks the current floor's active entry stale and records the cause.
 
 **Requirements**
 
-- A3. `scope.StaleAsync<T>(author)` and `scope.StaleAsync<T>(author, because)` mark the active entry on `scope`'s floor stale with author and optional cause `EntryId` (`ReadAsync<T>()` still returns its value, while the next `GetAsync<T>()` recomputes it); when `scope`'s floor has no active entry, `StaleAsync` is a no-op on `T`'s home floor and throws an error on any other floor. — [Source](../../tests/FocusBatyr.Tests/StalenessRequirements.cs)
+- A3. `scope.StaleAsync<T>(author)` and `scope.StaleAsync<T>(author, because)` mark the active entry on `scope`'s floor stale with author and optional cause `EntryId` (`ReadAsync<T>()` still returns its value, while the next `GetAsync<T>()` handles it as A2 handles an expired entry, on any floor); when `scope`'s floor has no active entry, `StaleAsync` is a no-op on `T`'s home floor and throws an error on any other floor. — [Source](../../tests/FocusBatyr.Tests/StalenessRequirements.cs)
 
 <a id="type-focusbatyr-scope-confirmasync"></a>
 

@@ -1869,7 +1869,7 @@
               "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StalenessRequirements.Staling_targets_the_current_floor_and_refreshes_only_at_home",
                 "name": "Staling_targets_the_current_floor_and_refreshes_only_at_home",
-                "summary": "A3. `scope.StaleAsync<T>(author)` and `scope.StaleAsync<T>(author, because)` mark the active entry on `scope`'s floor stale with author and optional cause `EntryId` (`ReadAsync<T>()` still returns its value, while the next `GetAsync<T>()` recomputes it); when `scope`'s floor has no active entry, `StaleAsync` is a no-op on `T`'s home floor and throws an error on any other floor.",
+                "summary": "A3. `scope.StaleAsync<T>(author)` and `scope.StaleAsync<T>(author, because)` mark the active entry on `scope`'s floor stale with author and optional cause `EntryId` (`ReadAsync<T>()` still returns its value, while the next `GetAsync<T>()` handles it as A2 handles an expired entry, on any floor); when `scope`'s floor has no active entry, `StaleAsync` is a no-op on `T`'s home floor and throws an error on any other floor.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/StalenessRequirements.cs"
               }
@@ -1926,7 +1926,7 @@
               "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StalenessRequirements.Staling_targets_the_current_floor_and_refreshes_only_at_home",
                 "name": "Staling_targets_the_current_floor_and_refreshes_only_at_home",
-                "summary": "A3. `scope.StaleAsync<T>(author)` and `scope.StaleAsync<T>(author, because)` mark the active entry on `scope`'s floor stale with author and optional cause `EntryId` (`ReadAsync<T>()` still returns its value, while the next `GetAsync<T>()` recomputes it); when `scope`'s floor has no active entry, `StaleAsync` is a no-op on `T`'s home floor and throws an error on any other floor.",
+                "summary": "A3. `scope.StaleAsync<T>(author)` and `scope.StaleAsync<T>(author, because)` mark the active entry on `scope`'s floor stale with author and optional cause `EntryId` (`ReadAsync<T>()` still returns its value, while the next `GetAsync<T>()` handles it as A2 handles an expired entry, on any floor); when `scope`'s floor has no active entry, `StaleAsync` is a no-op on `T`'s home floor and throws an error on any other floor.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/StalenessRequirements.cs"
               }
