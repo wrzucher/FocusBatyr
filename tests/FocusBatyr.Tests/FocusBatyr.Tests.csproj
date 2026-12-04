@@ -7,8 +7,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" Version="4.0.3" />
-    <PackageReference Include="ControlBatyr.Requirements" Version="0.1.0-preview.13" />
-    <PackageReference Include="ControlBatyr.Inspection" Version="0.1.0-preview.13" />
+    <PackageReference Include="ControlBatyr.Requirements" Version="0.1.0-preview.14" />
+    <PackageReference Include="ControlBatyr.Inspection" Version="0.1.0-preview.14" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
     <ProjectReference Include="../../src/FocusBatyr/FocusBatyr.csproj" />
   </ItemGroup>

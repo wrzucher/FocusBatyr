@@ -1,4 +1,4 @@
-# IFacts reference
+# IFacts&lt;TView&gt; reference
 
 [Library API](index.md) · [Overview](ifacts-dd9494ef.md)
 
@@ -124,7 +124,7 @@ Projects text from stored facts, including stale facts.
 
 **Requirements**
 
-- V9. Elements in `IReadOnlyList&lt;Text&gt;` are ordered deterministically regardless of assembly reflection order: from root floor to leaf floor by each kind's home floor, then by the projection's `Order` (default `0`), then by `FactType.Name` (`StringComparer.Ordinal`). — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
+- V9. Elements in `IReadOnlyList<Text>` are ordered deterministically regardless of assembly reflection order: from root floor to leaf floor by each kind's home floor, then by the projection's `Order` (default `0`), then by `FactType.Name` (`StringComparer.Ordinal`). — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
 
 <a id="type-focusbatyr-ifacts-1-gettextsasync"></a>
 
@@ -142,5 +142,5 @@ Computes missing or stale facts as needed and projects their text.
 
 **Requirements**
 
-- V7. `As&lt;TView&gt;().GetTextsAsync()` resolves (via `GetAsync`, invoking providers for missing or stale kinds) and projects all kinds with a `Text&lt;TFact&gt;` projection for `TView`; `As&lt;TView&gt;().ReadTextsAsync()` projects only facts already stored in the chain without invoking any fact provider. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
-- V8. For an `[Accumulates]` kind projected to `Text&lt;TFact&gt;`, `IReadOnlyList&lt;Text&lt;TFact&gt;&gt;` (and `IReadOnlyList&lt;Text&gt;` when not requested separately) yields one `Text&lt;TFact&gt;` per active entry in chronological order. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
+- V7. `As<TView>().GetTextsAsync()` resolves (via `GetAsync`, invoking providers for missing or stale kinds) and projects all kinds with a `Text<TFact>` projection for `TView`; `As<TView>().ReadTextsAsync()` projects only facts already stored in the chain without invoking any fact provider. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
+- V8. For an `[Accumulates]` kind projected to `Text<TFact>`, `IReadOnlyList<Text<TFact>>` (and `IReadOnlyList<Text>` when not requested separately) yields one `Text<TFact>` per active entry in chronological order. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)

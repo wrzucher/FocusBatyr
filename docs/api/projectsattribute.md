@@ -1,4 +1,4 @@
-# ProjectsAttribute
+# ProjectsAttribute&lt;TView&gt;
 
 Marks a service method as a projection for TView.
 

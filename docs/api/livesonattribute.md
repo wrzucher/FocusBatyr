@@ -1,4 +1,4 @@
-# LivesOnAttribute
+# LivesOnAttribute&lt;TFloor&gt;
 
 Declares the home floor for a fact kind.
 

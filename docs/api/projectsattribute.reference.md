@@ -1,4 +1,4 @@
-# ProjectsAttribute reference
+# ProjectsAttribute&lt;TView&gt; reference
 
 [Library API](index.md) · [Overview](projectsattribute.md)
 

@@ -1,4 +1,4 @@
-# Entry
+# Entry&lt;T&gt;
 
 A stored version of a fact and its write metadata.
 

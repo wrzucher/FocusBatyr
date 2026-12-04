@@ -1,4 +1,4 @@
-# KindBuilder reference
+# KindBuilder&lt;T&gt; reference
 
 [Library API](index.md) · [Overview](kindbuilder.md)
 

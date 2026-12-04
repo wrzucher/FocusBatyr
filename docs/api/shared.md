@@ -31,3 +31,7 @@ Identifies the key of a floor in a provider's current chain.
 | Name | Type | Description |
 | --- | --- | --- |
 | Value | string | Gets the string key of the floor. |
+
+**Requirements for `Value`**
+
+- F7. `Key<TFloor>` supplies the string key of `TFloor` from the current chain (or `null` when requested as `Key<TFloor>?` and `TFloor` is not in the chain); requesting required `Key<TFloor>` when `TFloor` is not in the chain throws an error. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
