@@ -21,3 +21,9 @@ Collects floor and fact-kind declarations for a FocusBatyr store.
 - [AllowAsIs&lt;TView, TFact&gt;](focusbatyrbuilder.reference.md#type-focusbatyr-focusbatyrbuilder-allowasis) — Allows the view to read the specified fact kind unchanged.
 
 - [Project&lt;TView, TFact, TShown&gt;](focusbatyrbuilder.reference.md#type-focusbatyr-focusbatyrbuilder-project) — Registers a function that projects the specified fact for the view.
+
+- [Provide&lt;TView, TFloor, TFact&gt;](focusbatyrbuilder.reference.md#type-focusbatyr-focusbatyrbuilder-provide) — Registers a function that computes the fact for the view.
+
+## Models
+
+- [Key&lt;TFloor&gt;](focusbatyrbuilder.reference.md#type-focusbatyr-key-1) — Identifies the key of a floor in a provider's current chain.

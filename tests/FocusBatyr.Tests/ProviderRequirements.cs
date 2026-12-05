@@ -1,4 +1,5 @@
 using ControlBatyr.Requirements;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace FocusBatyr.Tests;
@@ -49,6 +50,15 @@ public sealed class ProviderRequirements
             nameof(FocusBatyrBuilder.ProvidersFromAssemblyOf), typeof(Label), [],
             ("RawLabelDesk", typeof(ProvidesAttribute)), ("ViewLabelDesk", typeof(ProvidesAttribute<VisitorView>))));
 
+        var collection = new ServiceCollection();
+        collection.AddSingleton<DeskLog>();
+        collection.AddScoped<MuseumDesk>();
+        collection.AddFocusBatyr(builder => builder.FloorsFromAssemblyOf<Museum>()
+            .FactsFromAssemblyOf<Label>()
+            .Provide<VisitorView, Turn, DeskStamp>(WriteStampAsync));
+        using var duplicateServices = collection.BuildServiceProvider();
+        var fluentDuplicate = Assert.Throws<FocusConfigurationException>(() => duplicateServices.GetRequiredService<ScopeStore>());
+
         // Each desk result has its declared kind and both duplicate writers are identified.
         Assert.NotNull(await exhibit.GetAsync<RoomSummary>(Ct));
         Assert.Null(await exhibit.GetAsync<ClosedTour>(Ct));
@@ -66,6 +76,8 @@ public sealed class ProviderRequirements
         Assert.Equal(1, revision.Number);
         Assert.Contains("FirstLabelDesk", duplicate.Message);
         Assert.Contains("SecondLabelDesk", duplicate.Message);
+        Assert.Contains($"{nameof(MuseumDesk)}.{nameof(MuseumDesk.Stamp)}", fluentDuplicate.Message);
+        Assert.Contains($"{nameof(ProviderRequirements)}.{nameof(WriteStampAsync)}", fluentDuplicate.Message);
     }
 
     /// <summary>P2. Providers are resolved from DI within the current operation's service scope; the author recorded on a computed entry is the provider class's type name.</summary>
@@ -415,4 +427,58 @@ public sealed class ProviderRequirements
         Assert.Equal(new VisitorCard("CER-42: 1"), first);
         Assert.Equal(new VisitorCard("CER-42: 2"), next);
     }
+
+    /// <summary>P15. `.Provide&lt;TView, TFloor, TFact&gt;(provide)` registers `provide` as a provider of `TFact` for `TView` that follows the rules of `[Provides&lt;TView&gt;]`. It receives the operation's service scope, `IFacts&lt;TView&gt;`, `Key&lt;TFloor&gt;` and the `CancellationToken`, and records the delegate method's declaring type as author. A `TFloor` other than `TFact`'s home floor fails at registration.</summary>
+    [Fact]
+    [Requirement<FocusBatyrBuilder>(nameof(FocusBatyrBuilder.Provide))]
+    public async Task A_delegate_provider_receives_the_operation_context_and_requires_its_home_floor()
+    {
+        // The placard writer shares a stamp desk with the catalog and reads its stamp through the visitor view.
+        var collection = new ServiceCollection();
+        collection.AddSingleton<DeskLog>();
+        collection.AddScoped<MuseumDesk>();
+        collection.AddFocusBatyr(builder => builder.FloorsFromAssemblyOf<Museum>()
+            .FactsFromAssemblyOf<Label>()
+            .Kind<StampedPlacard>(kind => kind.LivesOn<Turn>())
+            .Project<VisitorView, DeskStamp, Text<DeskStamp>>(stamp => new($"Stamp {stamp.Desk}"))
+            .Provide<VisitorView, Turn, StampedPlacard>(WritePlacardAsync));
+        await using var services = collection.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        var store = services.GetRequiredService<ScopeStore>();
+        var visit = ProviderMuseum.Open(services).Then<Turn>("morning");
+
+        // A visit requests a placard, while another catalog registers the writer on the exhibit floor.
+        var placard = await visit.GetRequiredEntryAsync<StampedPlacard>(Ct);
+        var stamp = await visit.ReadEntryAsync<DeskStamp>(Ct);
+        var wrongFloor = Assert.Throws<FocusConfigurationException>(() => MuseumFixture.ResolveStore(builder => builder
+            .Kind<StampedPlacard>(kind => kind.LivesOn<Turn>())
+            .Provide<VisitorView, Exhibit, StampedPlacard>((_, _, _, _) => Task.FromResult<StampedPlacard?>(null))));
+
+        // The visit keeps the placard with the desk's projected stamp and the writer's attribution.
+        Assert.NotNull(stamp);
+        Assert.Equal(new StampedPlacard("morning", $"Stamp {stamp.Value.Desk}", stamp.Value.Desk, Ct), placard.Value);
+        Assert.Equal(placard.Id, (await visit.ReadEntryAsync<StampedPlacard>(Ct))?.Id);
+        Assert.Equal(nameof(ProviderRequirements), placard.Author);
+        var episode = Assert.Single(store.Episodes);
+        Assert.Equal(typeof(VisitorView), episode.View);
+        var input = Assert.Single(episode.Inputs);
+        Assert.Equal(stamp.Id, input.Source);
+        Assert.Equal(placard.Value.ShownStamp, input.Text);
+        Assert.Contains(episode.Id.Value.ToString(), await store.ExplainAsync(placard.Id, Ct));
+        Assert.Contains(nameof(StampedPlacard), wrongFloor.Message);
+        Assert.Contains(nameof(Turn), wrongFloor.Message);
+        Assert.Contains(nameof(Exhibit), wrongFloor.Message);
+    }
+
+    private static Task<DeskStamp?> WriteStampAsync(
+        IServiceProvider services, IFacts<VisitorView> facts, Key<Turn> key, CancellationToken ct) =>
+        Task.FromResult<DeskStamp?>(services.GetRequiredService<MuseumDesk>().Stamp());
+
+    private static async Task<StampedPlacard?> WritePlacardAsync(
+        IServiceProvider services, IFacts<VisitorView> facts, Key<Turn> key, CancellationToken ct)
+    {
+        var stamp = await facts.GetRequiredAsync<Text<DeskStamp>>(ct);
+        return new(key.Value, stamp.Value, services.GetRequiredService<MuseumDesk>().Stamp().Desk, ct);
+    }
+
+    private sealed record StampedPlacard(string Visit, string ShownStamp, Guid Desk, CancellationToken Token);
 }

@@ -79,6 +79,8 @@ public sealed class DealerProjections(TemplateStore templates)
 }
 ```
 
+Register projections in code with `.Project<TView, TFact, TShown>()` and view providers with `.Provide<TView, TFloor, TFact>()`. A provider delegate receives the operation's `IServiceProvider`, `IFacts<TView>`, the fact's home floor `Key<TFloor>`, and a `CancellationToken`.
+
 ### 3. Write fact providers (`[Provides]` and `[Provides<TView>]`)
 
 Code providers (`[Provides]`) receive raw facts. View providers (`[Provides<TView>]`) receive every input through `TView`'s projections — taking known inputs as typed parameters and any remaining text-projected facts as `IReadOnlyList<Text>`:

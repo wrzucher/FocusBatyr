@@ -53,5 +53,3 @@
 ## Models
 
 - [EntryId](shared.md#type-focusbatyr-entryid) — Identifies a fact entry, including a replaced version.
-
-- [Key&lt;TFloor&gt;](shared.md#type-focusbatyr-key-1) — Identifies the key of a floor in a provider's current chain.
