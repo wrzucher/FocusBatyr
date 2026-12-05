@@ -127,3 +127,43 @@ Registers a function that projects the specified fact for the view.
 | order | int |
 
 **Returns:** FocusBatyrBuilder
+
+<a id="type-focusbatyr-focusbatyrbuilder-provide"></a>
+
+#### Provide&lt;TView, TFloor, TFact&gt;
+
+Registers a function that computes the fact for the view.
+
+[Source](../../src/FocusBatyr/FocusBatyrBuilder.cs)
+
+**Parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| provide | Func&lt;IServiceProvider, IFacts&lt;TView&gt;, [Key](#type-focusbatyr-key-1)&lt;TFloor&gt;, CancellationToken, Task&lt;TFact?&gt;&gt; | Receives the operation's service scope, view facts, home floor key, and cancellation token. |
+
+**Returns:** FocusBatyrBuilder
+
+**Requirements**
+
+- P15. `.Provide<TView, TFloor, TFact>(provide)` registers `provide` as a provider of `TFact` for `TView` that follows the rules of `[Provides<TView>]`. It receives the operation's service scope, `IFacts<TView>`, `Key<TFloor>` and the `CancellationToken`, and records the delegate method's declaring type as author. A `TFloor` other than `TFact`'s home floor fails at registration. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
+
+## Models
+
+<a id="type-focusbatyr-key-1"></a>
+
+### Key&lt;TFloor&gt;
+
+[Source](../../src/FocusBatyr/Providers.cs)
+
+Identifies the key of a floor in a provider's current chain.
+
+#### Data
+
+| Name | Type | Description |
+| --- | --- | --- |
+| Value | string | Gets the string key of the floor. |
+
+**Requirements for `Value`**
+
+- F7. `Key<TFloor>` supplies the string key of `TFloor` from the current chain (or `null` when requested as `Key<TFloor>?` and `TFloor` is not in the chain); requesting required `Key<TFloor>` when `TFloor` is not in the chain throws an error. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)

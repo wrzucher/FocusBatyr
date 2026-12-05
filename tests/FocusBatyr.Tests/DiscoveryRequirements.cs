@@ -138,18 +138,19 @@ public sealed class DiscoveryRequirements
         Assert.Equal(new Label("Glazed vessels"), await museum.GetRequiredAsync<Label>(Ct));
     }
 
-    /// <summary>D5. Every view named by `[Provides&lt;TView&gt;]`, `[Projects&lt;TView&gt;]`, `.AllowAsIs&lt;TView, TFact&gt;()`, or `.Project&lt;TView, TFact, TShown&gt;()` is known without `ViewsFromAssemblyOf`.</summary>
+    /// <summary>D5. Every view named by `[Provides&lt;TView&gt;]`, `[Projects&lt;TView&gt;]`, `.AllowAsIs&lt;TView, TFact&gt;()`, `.Project&lt;TView, TFact, TShown&gt;()`, or `.Provide&lt;TView, TFloor, TFact&gt;()` is known without `ViewsFromAssemblyOf`.</summary>
     [Fact]
     [Requirement<Scope>(nameof(Scope.As))]
     public async Task Each_provider_projection_or_fluent_declaration_makes_its_view_known()
     {
-        // The museum introduces four views, each named in one declaration.
+        // The museum introduces five views, each named in one declaration.
         var collection = new ServiceCollection();
         collection.AddScoped<VisitorDesk<Label>>();
         collection.AddSingleton(new CatalogRenderer<Label>("Title"));
         collection.AddFocusBatyr(builder => builder.FloorsFromAssemblyOf<Museum>().FactsFromAssemblyOf<Label>()
             .AllowAsIs<OriginalView, Label>()
-            .Project<CardView, Label, GalleryTitle>(label => new(label.Text)));
+            .Project<CardView, Label, GalleryTitle>(label => new(label.Text))
+            .Provide<AdmissionView, Exhibit, Admission>((_, _, _, _) => Task.FromResult<Admission?>(null)));
         using var services = collection.BuildServiceProvider();
         var museum = services.GetRequiredService<ScopeStore>().Open<Museum>("local");
         var label = new Label("Glazed vessels");
@@ -161,13 +162,15 @@ public sealed class DiscoveryRequirements
         var rendered = await museum.As<RendererView>().ReadAsync<Text<Label>>(Ct);
         var original = await museum.As<OriginalView>().ReadAsync<Label>(Ct);
         var card = await museum.As<CardView>().ReadAsync<GalleryTitle>(Ct);
+        var admission = await museum.As<AdmissionView>().ReadTextsAsync(Ct);
 
-        // The desk view is empty, and the other views show their declared representations.
+        // The provider views are empty, and the other views show their declared representations.
         Assert.Equal(new RoomSummary("Welcome"), summary);
         Assert.Empty(desk);
         Assert.Equal("Title: Glazed vessels", rendered?.Value);
         Assert.Same(label, original);
         Assert.Equal(new GalleryTitle(label.Text), card);
+        Assert.Empty(admission);
     }
 
     private static void AddCatalog(IServiceCollection collection) =>
@@ -208,4 +211,5 @@ public sealed class DiscoveryRequirements
     private sealed class RendererView : IView;
     private sealed class OriginalView : IView;
     private sealed class CardView : IView;
+    private sealed class AdmissionView : IView;
 }

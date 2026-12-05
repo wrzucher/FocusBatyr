@@ -9,7 +9,7 @@ Words used below:
 - **floor** — a level of the scope hierarchy: a root type implementing `IFloor` or a child type implementing `IFloor<TParent>`;
 - **chain** — the opened floors from the root floor down to the current floor (`Scope`);
 - **fact** — an immutable value of a declared **kind** (its CLR type);
-- **provider** — a method marked `[Provides]` or `[Provides<TView>]` on a DI-registered service that computes one kind of fact;
+- **provider** — a method marked `[Provides]` or `[Provides<TView>]` on a DI-registered service, or a function registered with `.Provide<TView, TFloor, TFact>()`, that computes one kind of fact;
 - **view** — a marker type implementing `IView` whose access and formatting of facts are defined by projections;
 - **projection** — a method marked `[Projects<TView>]` on a DI-registered service (or `.AllowAsIs<TView, TFact>()`) translating one existing `TFact` for `TView`;
 - **operation** — one top-level read or compute call on `Scope` or `IFacts<TView>` (`GetAsync`, `GetRequiredAsync`, `GetRequiredEntryAsync`, `GetAllAsync`, `GetTextsAsync`, `ReadAsync`, `ReadEntryAsync`, `ReadAllAsync`, `ReadTextsAsync`), owning one DI service scope and cycle/null-result tracking across nested calls.
@@ -50,6 +50,7 @@ Words used below:
 - **P12.** Providers forming a dependency cycle fail with `FocusCycleException` naming the cycle instead of hanging.
 - **P13.** An exception thrown by a provider or projection is wrapped in `FocusException` naming the service and fact kind, preserving the inner exception.
 - **P14.** `GetAsync<T>()` computes the fact and its missing or stale dependencies on demand and returns `null` when unavailable; `GetRequiredAsync<T>()` and `GetRequiredEntryAsync<T>()` throw `FocusMissingFactException` with the `Explain` trace of why the fact could not be produced.
+- **P15.** `.Provide<TView, TFloor, TFact>(provide)` registers `provide` as a provider of `TFact` for `TView` that follows the rules of `[Provides<TView>]`. It receives the operation's service scope, `IFacts<TView>`, `Key<TFloor>` and the `CancellationToken`, and records the delegate method's declaring type as author. A `TFloor` other than `TFact`'s home floor fails at registration.
 
 ## A. Staleness, confirmation, and retraction
 
@@ -85,4 +86,4 @@ Words used below:
 - **D2.** A closed service registered in `IServiceCollection` whose implementation type declares `[Provides]`, `[Provides<TView>]`, or `[Projects<TView>]` methods takes part as a provider or projection without `ProvidersFromAssemblyOf` or `ProjectionsFromAssemblyOf`, including a closed generic type, and is resolved by its registered service type.
 - **D3.** An implementation type found through several registrations, or through a registration and `…FromAssemblyOf`, takes part once.
 - **D4.** Open generic and keyed registrations are ignored unless their implementation type declares `[Provides]`, `[Provides<TView>]`, or `[Projects<TView>]`, in which case building the configuration fails, naming the registration; building also fails, naming both registrations, when every registration of such an implementation is shadowed by a later registration of the same service type with a different implementation.
-- **D5.** Every view named by `[Provides<TView>]`, `[Projects<TView>]`, `.AllowAsIs<TView, TFact>()`, or `.Project<TView, TFact, TShown>()` is known without `ViewsFromAssemblyOf`.
+- **D5.** Every view named by `[Provides<TView>]`, `[Projects<TView>]`, `.AllowAsIs<TView, TFact>()`, `.Project<TView, TFact, TShown>()`, or `.Provide<TView, TFloor, TFact>()` is known without `ViewsFromAssemblyOf`.

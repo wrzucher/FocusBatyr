@@ -87,21 +87,23 @@ internal sealed record FactProvider(
     ServiceMethod Method, Type Kind, IReadOnlyList<ProviderParameter> Parameters, Type? View,
     Func<FactOperation, ProviderCall, object>? ViewFacts)
 {
-    internal Type ServiceType => Method.ServiceType;
+    internal string Author => Method.Author;
     internal string Name => Method.Name;
 }
 
-internal sealed class ServiceMethod(MethodInfo method, Type output, Func<IServiceProvider, object> resolve)
+internal sealed class ServiceMethod(MethodInfo method, Func<IServiceProvider, object> resolve,
+    Func<object, object?[], ValueTask<object?>> invoke)
 {
-    private readonly Func<object?, ValueTask<object?>> _unwrap = CreateUnwrap(method.ReturnType, output);
+    internal ServiceMethod(MethodInfo method, Type output, Func<IServiceProvider, object> resolve)
+        : this(method, resolve, CreateInvoker(method, output)) { }
 
-    internal Type ServiceType => method.DeclaringType!;
-    internal string Name => $"{ServiceType}.{method.Name}";
+    internal string Author => method.DeclaringType?.Name ?? method.Name;
+    internal string Name => method.DeclaringType is { } type ? $"{type}.{method.Name}" : method.Name;
 
     internal object Resolve(IServiceProvider services) => resolve(services);
 
     internal ValueTask<object?> Invoke(object service, object?[] arguments) =>
-        _unwrap(method.Invoke(service, BindingFlags.DoNotWrapExceptions, null, arguments, null));
+        invoke(service, arguments);
 
     internal static bool IsInstanceMethod(MethodInfo method) =>
         method.DeclaringType is { IsClass: true, IsAbstract: false } && !method.IsStatic && !method.ContainsGenericParameters;
@@ -118,6 +120,12 @@ internal sealed class ServiceMethod(MethodInfo method, Type output, Func<IServic
         }
 
         return type;
+    }
+
+    private static Func<object, object?[], ValueTask<object?>> CreateInvoker(MethodInfo method, Type output)
+    {
+        var unwrap = CreateUnwrap(method.ReturnType, output);
+        return (service, arguments) => unwrap(method.Invoke(service, BindingFlags.DoNotWrapExceptions, null, arguments, null));
     }
 
     private static Func<object?, ValueTask<object?>> CreateUnwrap(Type returnType, Type output)

@@ -464,6 +464,89 @@
           "returns": "",
           "requirements": [],
           "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.FocusBatyrBuilder.Provide``3(System.Func{System.IServiceProvider,FocusBatyr.IFacts{``0},FocusBatyr.Key{``1},System.Threading.CancellationToken,System.Threading.Tasks.Task{``2}})",
+            "name": "Provide&lt;TView, TFloor, TFact&gt;",
+            "summary": "Registers a function that computes the fact for the view.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/FocusBatyrBuilder.cs"
+          },
+          "parameters": [
+            {
+              "name": "provide",
+              "type": {
+                "name": "Func",
+                "arguments": [
+                  {
+                    "name": "IServiceProvider",
+                    "arguments": [],
+                    "suffix": ""
+                  },
+                  {
+                    "name": "IFacts",
+                    "arguments": [
+                      {
+                        "name": "TView",
+                        "arguments": [],
+                        "suffix": ""
+                      }
+                    ],
+                    "suffix": ""
+                  },
+                  {
+                    "name": "Key",
+                    "modelId": "A:FocusBatyr|T:FocusBatyr.Key`1",
+                    "arguments": [
+                      {
+                        "name": "TFloor",
+                        "arguments": [],
+                        "suffix": ""
+                      }
+                    ],
+                    "suffix": ""
+                  },
+                  {
+                    "name": "CancellationToken",
+                    "arguments": [],
+                    "suffix": ""
+                  },
+                  {
+                    "name": "Task",
+                    "arguments": [
+                      {
+                        "name": "TFact",
+                        "arguments": [],
+                        "suffix": "?"
+                      }
+                    ],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": "Receives the operation's service scope, view facts, home floor key, and cancellation token."
+            }
+          ],
+          "returnType": {
+            "name": "FocusBatyrBuilder",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ProviderRequirements.A_delegate_provider_receives_the_operation_context_and_requires_its_home_floor",
+                "name": "A_delegate_provider_receives_the_operation_context_and_requires_its_home_floor",
+                "summary": "P15. `.Provide<TView, TFloor, TFact>(provide)` registers `provide` as a provider of `TFact` for `TView` that follows the rules of `[Provides<TView>]`. It receives the operation's service scope, `IFacts<TView>`, `Key<TFloor>` and the `CancellationToken`, and records the delegate method's declaring type as author. A `TFloor` other than `TFact`'s home floor fails at registration.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ProviderRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
         }
       ],
       "publishers": [],
@@ -2590,7 +2673,7 @@
               "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DiscoveryRequirements.Each_provider_projection_or_fluent_declaration_makes_its_view_known",
                 "name": "Each_provider_projection_or_fluent_declaration_makes_its_view_known",
-                "summary": "D5. Every view named by `[Provides<TView>]`, `[Projects<TView>]`, `.AllowAsIs<TView, TFact>()`, or `.Project<TView, TFact, TShown>()` is known without `ViewsFromAssemblyOf`.",
+                "summary": "D5. Every view named by `[Provides<TView>]`, `[Projects<TView>]`, `.AllowAsIs<TView, TFact>()`, `.Project<TView, TFact, TShown>()`, or `.Provide<TView, TFloor, TFact>()` is known without `ViewsFromAssemblyOf`.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/DiscoveryRequirements.cs"
               }

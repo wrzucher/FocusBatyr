@@ -10,6 +10,7 @@ public sealed class FocusBatyrBuilder
     private readonly HashSet<Assembly> _providerAssemblies = [];
     private readonly HashSet<Assembly> _projectionAssemblies = [];
     private readonly HashSet<Type> _views = [];
+    private readonly List<(FactProvider Provider, Type Floor)> _fluentProviders = [];
     private readonly List<Projection> _fluentProjections = [];
     private readonly List<(Type Type, Func<FactKind> Build)> _fluentKinds = [];
 
@@ -77,6 +78,26 @@ public sealed class FocusBatyrBuilder
         _fluentProjections.Add(new(typeof(TView), typeof(TFact), typeof(TShown), order,
             $"{project.Method.DeclaringType}.{project.Method.Name}",
             (_, _, value, _) => ValueTask.FromResult<object?>(project((TFact)value))));
+        return this;
+    }
+
+    /// <summary>Registers a function that computes the fact for the view.</summary>
+    /// <param name="provide">Receives the operation's service scope, view facts, home floor key, and cancellation token.</param>
+    /// <exception cref="FocusConfigurationException">The specified floor differs from the fact's home floor when the store configuration is built.</exception>
+    public FocusBatyrBuilder Provide<TView, TFloor, TFact>(
+        Func<IServiceProvider, IFacts<TView>, Key<TFloor>, CancellationToken, Task<TFact?>> provide)
+        where TView : IView where TFloor : IFloor where TFact : class
+    {
+        var method = new ServiceMethod(provide.Method, services => services,
+            async (services, args) => await provide((IServiceProvider)services, (IFacts<TView>)args[0]!,
+                (Key<TFloor>)args[1]!, (CancellationToken)args[2]!));
+        ProviderParameter[] parameters =
+        [
+            new(ParameterSource.Facts, typeof(IFacts<TView>)),
+            new(ParameterSource.Key, typeof(Key<TFloor>)),
+            new(ParameterSource.Cancellation, typeof(CancellationToken))
+        ];
+        _fluentProviders.Add((new(method, typeof(TFact), parameters, typeof(TView), CreateViewFacts<TView>), typeof(TFloor)));
         return this;
     }
 
@@ -171,6 +192,7 @@ public sealed class FocusBatyrBuilder
 
         var methods = discovery.Find().ToArray();
         var viewTypes = _views.Union(_fluentProjections.Select(projection => projection.View))
+            .Union(_fluentProviders.Select(item => item.Provider.View).OfType<Type>())
             .Union(methods.Select(item => item.Declaration.View).OfType<Type>());
         var views = viewTypes.ToDictionary(view => view, view => new ViewProjections(view));
         BuildProjections(kinds, views, methods);
@@ -238,16 +260,41 @@ public sealed class FocusBatyrBuilder
             var factory = view is null ? null : typeof(FocusBatyrBuilder)
                 .GetMethod(nameof(CreateViewFacts), BindingFlags.Static | BindingFlags.NonPublic)!
                 .MakeGenericMethod(view).CreateDelegate<Func<FactOperation, ProviderCall, object>>();
-            var provider = new FactProvider(new ServiceMethod(method, output, resolve), output, parameters, view, factory);
-            if (providers.TryGetValue(output, out var previous))
+            AddProvider(new(new ServiceMethod(method, output, resolve), output, parameters, view, factory));
+        }
+
+        foreach (var (provider, floor) in _fluentProviders)
+        {
+            if (!kinds.TryGetValue(provider.Kind, out var kind))
             {
-                throw new FocusConfigurationException($"Providers {previous.Name} and {provider.Name} both produce {output}.");
+                throw new FocusConfigurationException($"Provider {provider.Name} must return a registered fact kind: {provider.Kind}.");
             }
 
-            providers.Add(output, provider);
+            if (kind.Accumulates)
+            {
+                throw new FocusConfigurationException($"Provider {provider.Name} cannot produce accumulating fact kind {provider.Kind}.");
+            }
+
+            if (floor != kind.HomeFloor)
+            {
+                throw new FocusConfigurationException(
+                    $"Provider {provider.Name} uses floor {floor}, but fact kind {provider.Kind} lives on {kind.HomeFloor}.");
+            }
+
+            AddProvider(provider);
         }
 
         return providers;
+
+        void AddProvider(FactProvider provider)
+        {
+            if (providers.TryGetValue(provider.Kind, out var previous))
+            {
+                throw new FocusConfigurationException($"Providers {previous.Name} and {provider.Name} both produce {provider.Kind}.");
+            }
+
+            providers.Add(provider.Kind, provider);
+        }
     }
 
     private static object CreateViewFacts<TView>(FactOperation operation, ProviderCall call) where TView : IView =>

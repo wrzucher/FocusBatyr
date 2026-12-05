@@ -300,7 +300,7 @@ internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceP
             return FactResolution.Absent(missing);
         }
 
-        var computed = store.Append(home, provider.Kind, value, provider.ServiceType.Name,
+        var computed = store.Append(home, provider.Kind, value, provider.Author,
             execution: execution);
         return FactResolution.Single(computed);
     }
@@ -309,7 +309,7 @@ internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceP
     {
         if (entry is not null && entry.Floor.Active(entry.Kind).Contains(entry))
         {
-            store.Change(entry, EntryChangeKind.Retract, provider.ServiceType.Name, because: null);
+            store.Change(entry, EntryChangeKind.Retract, provider.Author, because: null);
         }
     }
 
