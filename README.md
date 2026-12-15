@@ -16,7 +16,33 @@ No model client, template engine, storage, or orchestration inside: those stay i
 dotnet add package FocusBatyr --prerelease
 ```
 
-## Example
+## Run the dealership sample
+
+From a checkout with the .NET 10 SDK, run the [dealership example](samples/Dealership/Program.cs).
+The example uses local data and deterministic decisions. It needs no model key or database.
+
+```powershell
+dotnet run --project samples/Dealership
+```
+
+In [Decisions.cs](samples/Dealership/Decisions.cs), the warehouse recommends an alternative to a car that has sold.
+The consultant adds an unsupported financing claim. The promotion is confirmed just before review.
+The supervisor rejects the claim because the first draft could not have relied on that confirmation.
+Only the second attempt sees the promotion and the feedback.
+
+Run `dotnet run --project samples/Dealership -- --no-warehouse` to remove the warehouse registration.
+The consultant receives no offer card and says that availability is unknown.
+
+Two details matter when adapting the example.
+
+- **Keep the evidence with the draft.** The application stores the cards it received with each answer.
+  Reading the view again can show newer information. Use `ExplainAsync` for human-readable diagnostics.
+- **Give each attempt its own scope.** The application passes feedback to the next attempt explicitly.
+  The two attempts share the inquiry but cannot read local facts from a sibling attempt.
+
+## Integrating with your own services
+
+The snippets below assume your application supplies the database, template and model clients.
 
 ### 1. Declare floors, views, and facts
 
@@ -160,7 +186,7 @@ await deal.SetAsync(new ClientQuery("Toyota Camry"), author: "parser", ct);
 await deal.StaleAsync<DealStage>(author: "chat", ct); // no-op on home floor when DealStage is absent
 
 var turn = await deal.NextAsync<Turn>(ct);
-Entry<Reply> reply = await turn.GetRequiredEntryAsync<Reply>(ct);
+Entry<Reply> reply = await turn.ResolveRequiredEntryAsync<Reply>(ct);
 
 // Passive reading for UI without triggering providers or LLMs:
 IFacts<ManagerScreen> screen = turn.As<ManagerScreen>();
@@ -169,6 +195,24 @@ IReadOnlyList<Text> cards = await screen.ReadTextsAsync(ct);
 // Full causal trace and shown projections:
 Console.WriteLine(await store.ExplainAsync(reply.Id, ct));
 ```
+
+## Reading and resolving facts
+
+Use `ReadAsync<T>()` or `ReadTextsAsync()` to inspect stored facts. Reads can return stale data.
+Use `ResolveAsync<T>()` or `ResolveTextsAsync()` when missing or stale facts should trigger their providers.
+A fresh fact is reused. `ResolveRequiredAsync<T>()` and `ResolveRequiredEntryAsync<T>()` throw when the fact is unavailable.
+
+Accumulating kinds have no provider. Both `ReadAllAsync<T>()` and `GetAllAsync<T>()` read stored entries.
+On a view, `GetAllAsync<T>()` also records the projected inputs in an episode.
+
+### Migrating from earlier previews
+
+| Previous call | Current call |
+| --- | --- |
+| `GetAsync<T>()` | `ResolveAsync<T>()` |
+| `GetRequiredAsync<T>()` | `ResolveRequiredAsync<T>()` |
+| `GetRequiredEntryAsync<T>()` | `ResolveRequiredEntryAsync<T>()` |
+| `GetTextsAsync()` | `ResolveTextsAsync()` |
 
 ## Status
 

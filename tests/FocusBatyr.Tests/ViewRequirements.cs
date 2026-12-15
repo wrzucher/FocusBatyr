@@ -21,7 +21,7 @@ public sealed class ViewRequirements
         // Both visitors and curators read the label. The visitor desk requests the gallery title.
         var visitor = await exhibit.As<VisitorView>().ReadAsync<Text<Label>>(Ct);
         var curator = await exhibit.As<CuratorView>().ReadAsync<Text<Label>>(Ct);
-        var summary = await exhibit.GetRequiredAsync<RoomSummary>(Ct);
+        var summary = await exhibit.ResolveRequiredAsync<RoomSummary>(Ct);
         await Assert.ThrowsAsync<FocusConfigurationException>(() => exhibit.As<CuratorView>().ReadAsync<GalleryTitle>(Ct));
 
         // The shared label looks the same in both views, and the desk receives the visitor rendering.
@@ -49,7 +49,7 @@ public sealed class ViewRequirements
         // A missing label skips the projection. Hanging it allows the desk to render with the visit key.
         Assert.Null(await view.ReadAsync<GalleryTitle>(Ct));
         Assert.False(log.Token.CanBeCanceled);
-        Assert.Null(await view.GetAsync<GalleryTitle>(Ct));
+        Assert.Null(await view.ResolveAsync<GalleryTitle>(Ct));
         var id = await visit.SetAsync(new Label("Glazed vessels"), "registrar", Ct);
         var title = await view.ReadEntryAsync<GalleryTitle>(Ct);
 
@@ -81,7 +81,7 @@ public sealed class ViewRequirements
             .ViewsFromAssemblyOf<VisitorView>().Project<VisitorView, Label, GalleryTitle>(label => new(label.Text), order: 3));
         var museum = fluentServices.GetRequiredService<ScopeStore>().Open<Museum>("local");
         await museum.SetAsync(new Label("Porcelain"), "registrar", Ct);
-        Assert.Equal(new GalleryTitle("Porcelain"), await museum.As<VisitorView>().GetRequiredAsync<GalleryTitle>(Ct));
+        Assert.Equal(new GalleryTitle("Porcelain"), await museum.As<VisitorView>().ResolveRequiredAsync<GalleryTitle>(Ct));
     }
 
     /// <summary>V3. `.AllowAsIs&lt;TView, TFact&gt;()` permits `TView` to read `TFact` unchanged without a `[Projects&lt;TView&gt;]` method.</summary>
@@ -97,7 +97,7 @@ public sealed class ViewRequirements
         await museum.SetAsync(label, "registrar", Ct);
 
         // The visitor reads the label through the view.
-        var shown = await museum.As<VisitorView>().GetRequiredAsync<Label>(Ct);
+        var shown = await museum.As<VisitorView>().ResolveRequiredAsync<Label>(Ct);
 
         // The visitor receives the label itself.
         Assert.Same(label, shown);
@@ -120,9 +120,9 @@ public sealed class ViewRequirements
                 ("HiddenInputDesk", typeof(ProvidesAttribute<VisitorView>))));
         }
 
-        await Assert.ThrowsAsync<FocusConfigurationException>(() => exhibit.As<VisitorView>().GetAsync<Label>(Ct));
+        await Assert.ThrowsAsync<FocusConfigurationException>(() => exhibit.As<VisitorView>().ResolveAsync<Label>(Ct));
         await Assert.ThrowsAsync<FocusConfigurationException>(() => exhibit.As<VisitorView>().ReadAsync<Uri>(Ct));
-        await Assert.ThrowsAsync<FocusConfigurationException>(() => exhibit.As<VisitorView>().GetAsync<Text<CollectionCode>>(Ct));
+        await Assert.ThrowsAsync<FocusConfigurationException>(() => exhibit.As<VisitorView>().ResolveAsync<Text<CollectionCode>>(Ct));
 
         // Two renderers cannot claim the same text or custom title, even from different facts.
         Assert.Throws<FocusConfigurationException>(() => MuseumFixture.ResolveStore(builder => builder
@@ -146,9 +146,9 @@ public sealed class ViewRequirements
         Assert.Equal(typeof(Label), text.FactType);
     }
 
-    /// <summary>V6. An `IReadOnlyList&lt;Text&gt;` parameter on `[Provides&lt;TView&gt;]` resolves (via `GetAsync`, invoking providers for missing or stale kinds) every kind that has a `Text&lt;TFact&gt;` projection for `TView` except kinds requested by other parameters of the same method, projects all resulting non-`null` facts, and omits absent ones.</summary>
+    /// <summary>V6. An `IReadOnlyList&lt;Text&gt;` parameter on `[Provides&lt;TView&gt;]` resolves (via `ResolveAsync`, invoking providers for missing or stale kinds) every kind that has a `Text&lt;TFact&gt;` projection for `TView` except kinds requested by other parameters of the same method, projects all resulting non-`null` facts, and omits absent ones.</summary>
     [Fact]
-    [Requirement<Scope>(nameof(Scope.GetAsync))]
+    [Requirement<Scope>(nameof(Scope.ResolveAsync))]
     public async Task Remaining_texts_compute_inputs_and_exclude_each_explicit_kind()
     {
         // The gallery has a title, a note, and a catalog code that can supply the feature.
@@ -161,16 +161,16 @@ public sealed class ViewRequirements
         await exhibit.SetAsync(new CollectionCode("CER-42"), "registrar", Ct);
 
         // The exhibit desk prints a summary from the exhibit's chain.
-        var summary = await visit.GetRequiredAsync<RoomSummary>(Ct);
+        var summary = await visit.ResolveRequiredAsync<RoomSummary>(Ct);
 
         // The label and notes appear only through explicit parameters, and the absent admission is omitted.
         Assert.Equal("local/permanent: Permanent label; Title: Permanent label; New case; Feature: CER-42", summary.Value);
         Assert.Equal(new Featured("Feature: CER-42"), await exhibit.ReadAsync<Featured>(Ct));
     }
 
-    /// <summary>V7. `As&lt;TView&gt;().GetTextsAsync()` resolves (via `GetAsync`, invoking providers for missing or stale kinds) and projects all kinds with a `Text&lt;TFact&gt;` projection for `TView`; `As&lt;TView&gt;().ReadTextsAsync()` projects only facts already stored in the chain without invoking any fact provider.</summary>
+    /// <summary>V7. `As&lt;TView&gt;().ResolveTextsAsync()` resolves (via `ResolveAsync`, invoking providers for missing or stale kinds) and projects all kinds with a `Text&lt;TFact&gt;` projection for `TView`; `As&lt;TView&gt;().ReadTextsAsync()` projects only facts already stored in the chain without invoking any fact provider.</summary>
     [Fact]
-    [Requirement<IFacts<VisitorView>>(nameof(IFacts<VisitorView>.GetTextsAsync))]
+    [Requirement<IFacts<VisitorView>>(nameof(IFacts<VisitorView>.ResolveTextsAsync))]
     public async Task Passive_text_reads_skip_providers_and_computing_reads_refresh_sources()
     {
         // The gallery catalog has a feature code and a stale welcome poster.
@@ -183,19 +183,19 @@ public sealed class ViewRequirements
         // The screen first reads its stored cards, then asks for current cards.
         var stored = await view.ReadTextsAsync(Ct);
         Assert.Null(await exhibit.ReadAsync<Featured>(Ct));
-        var current = await view.GetTextsAsync(Ct);
+        var current = await view.ResolveTextsAsync(Ct);
 
         // Only the computing read obtains the missing feature and omits the expired poster.
         Assert.Equal("Old welcome", Assert.Single(stored).Value);
         Assert.Equal("Feature: CER-42", Assert.Single(current).Value);
         await exhibit.SetAsync(new CollectionCode("CER-43"), "registrar", Ct);
         await exhibit.StaleAsync<Featured>("registrar", Ct);
-        Assert.Equal("Feature: CER-43", Assert.Single(await view.GetTextsAsync(Ct)).Value);
+        Assert.Equal("Feature: CER-43", Assert.Single(await view.ResolveTextsAsync(Ct)).Value);
     }
 
     /// <summary>V8. For an `[Accumulates]` kind projected to `Text&lt;TFact&gt;`, `IReadOnlyList&lt;Text&lt;TFact&gt;&gt;` (and `IReadOnlyList&lt;Text&gt;` when not requested separately) yields one `Text&lt;TFact&gt;` per active entry in chronological order.</summary>
     [Fact]
-    [Requirement<IFacts<VisitorView>>(nameof(IFacts<VisitorView>.GetTextsAsync))]
+    [Requirement<IFacts<VisitorView>>(nameof(IFacts<VisitorView>.ResolveTextsAsync))]
     public async Task Accumulating_texts_keep_floor_and_append_order_in_typed_and_open_lists()
     {
         // The museum, exhibit and visit each contribute notes.
@@ -208,8 +208,8 @@ public sealed class ViewRequirements
         var fourth = await visit.SetAsync(new CatalogNote("Visited"), "visit desk", Ct);
 
         // The exhibit takes notes explicitly, and the tour asks for the open list.
-        var room = await visit.GetRequiredAsync<RoomSummary>(Ct);
-        var tour = await visit.GetRequiredAsync<TourSummary>(Ct);
+        var room = await visit.ResolveRequiredAsync<RoomSummary>(Ct);
+        var tour = await visit.ResolveRequiredAsync<TourSummary>(Ct);
         var notes = await visit.As<NoteView>().GetAllAsync<Text<CatalogNote>>(Ct);
 
         // Both lists keep every note in chain order, and entries retain the original IDs.
@@ -242,7 +242,7 @@ public sealed class ViewRequirements
             texts.Select(text => text.Value));
     }
 
-    /// <summary>E2. Every `[Provides&lt;TView&gt;]` execution and every computing `As&lt;TView&gt;().Get*Async` call records an `Episode`: the view type, each projected input (both explicit parameters and every item in `IReadOnlyList&lt;Text&gt;`), its source `EntryId`, the projection used, and any `Text` value produced; a computed fact links to that `EpisodeId`. Passive `As&lt;TView&gt;().Read*Async` calls (`ReadAsync`, `ReadEntryAsync`, `ReadAllAsync`, `ReadTextsAsync`) are read-only and record no episode.</summary>
+    /// <summary>E2. Every `[Provides&lt;TView&gt;]` execution and every `As&lt;TView&gt;().Resolve*Async` or `As&lt;TView&gt;().GetAllAsync` call records an `Episode`: the view type, each projected input (both explicit parameters and every item in `IReadOnlyList&lt;Text&gt;`), its source `EntryId`, the projection used, and any `Text` value produced; a computed fact links to that `EpisodeId`. Passive `As&lt;TView&gt;().Read*Async` calls (`ReadAsync`, `ReadEntryAsync`, `ReadAllAsync`, `ReadTextsAsync`) are read-only and record no episode.</summary>
     [Fact]
     [Requirement<Scope>(nameof(Scope.As))]
     public async Task Provider_and_computing_view_reads_record_exact_shown_inputs()
@@ -262,13 +262,13 @@ public sealed class ViewRequirements
         await view.ReadAllAsync<Text<CatalogNote>>(Ct);
         await view.ReadTextsAsync(Ct);
         Assert.Empty(store.Episodes);
-        var summary = await exhibit.GetRequiredEntryAsync<RoomSummary>(Ct);
+        var summary = await exhibit.ResolveRequiredEntryAsync<RoomSummary>(Ct);
         var desk = Assert.Single(store.Episodes);
-        await view.GetAsync<GalleryTitle>(Ct);
-        await view.GetRequiredAsync<Text<Label>>(Ct);
-        await view.GetRequiredEntryAsync<Text<Admission>>(Ct);
+        await view.ResolveAsync<GalleryTitle>(Ct);
+        await view.ResolveRequiredAsync<Text<Label>>(Ct);
+        await view.ResolveRequiredEntryAsync<Text<Admission>>(Ct);
         await view.GetAllAsync<Text<CatalogNote>>(Ct);
-        await view.GetTextsAsync(Ct);
+        await view.ResolveTextsAsync(Ct);
 
         // The desk episode links to the summary with every source and shown text, and each screen request has an episode.
         Assert.Equal(typeof(VisitorView), desk.View);
@@ -294,14 +294,14 @@ public sealed class ViewRequirements
         var exhibit = ProviderMuseum.Open(services);
         var label = await exhibit.SetAsync(new Label("Porcelain"), "installer", Ct);
         var code = await exhibit.SetAsync(new CollectionCode("CER-42"), "registrar", Ct);
-        var summary = await exhibit.GetRequiredEntryAsync<RoomSummary>(Ct);
+        var summary = await exhibit.ResolveRequiredEntryAsync<RoomSummary>(Ct);
         await exhibit.StaleAsync<RoomSummary>("curator", code, Ct);
         await exhibit.ConfirmAsync<RoomSummary>("reviewer", Ct);
         await exhibit.RetractAsync<RoomSummary>("director", label, Ct);
 
         // The archivist retrieves the retired summary's trace and asks about a tour that could not run.
         var trace = await store.ExplainAsync(summary.Id, Ct);
-        var missing = await Assert.ThrowsAsync<FocusMissingFactException>(() => exhibit.GetRequiredAsync<MissingTour>(Ct));
+        var missing = await Assert.ThrowsAsync<FocusMissingFactException>(() => exhibit.ResolveRequiredAsync<MissingTour>(Ct));
 
         // The archive shows the causal inputs, the words seen by the desk, and the later decisions.
         foreach (var fragment in new[]

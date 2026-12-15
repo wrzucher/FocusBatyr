@@ -32,11 +32,11 @@ A handle to the chain of floors ending at the current floor.
 
 - [ReadAllAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-readallasync) — Reads stored accumulating entries in floor and append order.
 
-- [GetAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-getasync) — Gets a single value, computing it when needed.
+- [ResolveAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-resolveasync) — Resolves a single value, invoking its provider when needed.
 
-- [GetRequiredAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-getrequiredasync) — Gets a single value, computing it when needed, or throws if it is unavailable.
+- [ResolveRequiredAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-resolverequiredasync) — Resolves a single value, invoking its provider when needed, or throws if it is unavailable.
 
-- [GetRequiredEntryAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-getrequiredentryasync) — Gets a single entry, computing it when needed, or throws if it is unavailable.
+- [ResolveRequiredEntryAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-resolverequiredentryasync) — Resolves a single entry, invoking its provider when needed, or throws if it is unavailable.
 
 - [GetAllAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-getallasync) — Gets stored accumulating entries in floor and append order.
 

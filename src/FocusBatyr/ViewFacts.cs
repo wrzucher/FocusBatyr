@@ -20,13 +20,13 @@ internal sealed class ViewFacts<TView> : IFacts<TView> where TView : IView
     public Task<IReadOnlyList<Entry<T>>> ReadAllAsync<T>(CancellationToken ct) where T : class =>
         AllAsync<T>(compute: false, ct);
 
-    public async Task<T?> GetAsync<T>(CancellationToken ct) where T : class =>
+    public async Task<T?> ResolveAsync<T>(CancellationToken ct) where T : class =>
         (await SingleAsync<T>(compute: true, required: false, ct))?.Value;
 
-    public async Task<T> GetRequiredAsync<T>(CancellationToken ct) where T : class =>
-        (await GetRequiredEntryAsync<T>(ct)).Value;
+    public async Task<T> ResolveRequiredAsync<T>(CancellationToken ct) where T : class =>
+        (await ResolveRequiredEntryAsync<T>(ct)).Value;
 
-    public async Task<Entry<T>> GetRequiredEntryAsync<T>(CancellationToken ct) where T : class =>
+    public async Task<Entry<T>> ResolveRequiredEntryAsync<T>(CancellationToken ct) where T : class =>
         (await SingleAsync<T>(compute: true, required: true, ct))!;
 
     public Task<IReadOnlyList<Entry<T>>> GetAllAsync<T>(CancellationToken ct) where T : class =>
@@ -34,7 +34,7 @@ internal sealed class ViewFacts<TView> : IFacts<TView> where TView : IView
 
     public Task<IReadOnlyList<Text>> ReadTextsAsync(CancellationToken ct) => TextsAsync(compute: false, ct);
 
-    public Task<IReadOnlyList<Text>> GetTextsAsync(CancellationToken ct) => TextsAsync(compute: true, ct);
+    public Task<IReadOnlyList<Text>> ResolveTextsAsync(CancellationToken ct) => TextsAsync(compute: true, ct);
 
     private Task<Entry<T>?> SingleAsync<T>(bool compute, bool required, CancellationToken ct) where T : class =>
         RunAsync<Entry<T>?>(compute, ct, async (operation, episode, token) =>

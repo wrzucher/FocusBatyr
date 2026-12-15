@@ -97,7 +97,7 @@ internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceP
         {
             throw new InvalidOperationException(kind.Accumulates
                 ? $"Fact kind {type} accumulates. Read it with ReadAllAsync or GetAllAsync."
-                : $"Fact kind {type} is single-value. Read it with ReadAsync or GetAsync.");
+                : $"Fact kind {type} is single-value. Read it with ReadAsync or ResolveAsync.");
         }
 
         var leaf = caller?.Home ?? chain;

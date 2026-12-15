@@ -18,8 +18,8 @@ public sealed class ProviderRequirements
         var visit = ProviderMuseum.Open(services).Then<Turn>("morning");
 
         // The desk looks up the exhibit, then asks for the archive without a fallback.
-        var keys = await visit.GetRequiredAsync<VisitKeys>(Ct);
-        var missing = await Assert.ThrowsAsync<FocusException>(() => visit.GetAsync<ArchiveKey>(Ct));
+        var keys = await visit.ResolveRequiredAsync<VisitKeys>(Ct);
+        var missing = await Assert.ThrowsAsync<FocusException>(() => visit.ResolveAsync<ArchiveKey>(Ct));
 
         // The visit carries the exhibit key and cannot supply the archive key.
         Assert.Equal(new VisitKeys("local", "ceramics", null, true), keys);
@@ -37,12 +37,12 @@ public sealed class ProviderRequirements
         var visit = exhibit.Then<Turn>("morning");
 
         // The visit asks for each return shape, and a second catalog declares two writers for the same label.
-        var ticket = await exhibit.GetRequiredAsync<ExhibitTicket>(Ct);
-        var closed = await exhibit.GetAsync<ClosedDisplay>(Ct);
-        var report = await visit.GetRequiredAsync<DeskReport>(Ct);
-        var optional = await exhibit.GetRequiredAsync<OptionalPlacard>(Ct);
-        var digest = await visit.GetRequiredAsync<NoteDigest>(Ct);
-        var revision = await exhibit.GetRequiredAsync<Revision>(Ct);
+        var ticket = await exhibit.ResolveRequiredAsync<ExhibitTicket>(Ct);
+        var closed = await exhibit.ResolveAsync<ClosedDisplay>(Ct);
+        var report = await visit.ResolveRequiredAsync<DeskReport>(Ct);
+        var optional = await exhibit.ResolveRequiredAsync<OptionalPlacard>(Ct);
+        var digest = await visit.ResolveRequiredAsync<NoteDigest>(Ct);
+        var revision = await exhibit.ResolveRequiredAsync<Revision>(Ct);
         var duplicate = Assert.Throws<FocusConfigurationException>(() =>
             ProviderMuseum.RegisterCatalog(typeof(Label), [], "FirstLabelDesk", "SecondLabelDesk"));
 
@@ -60,12 +60,12 @@ public sealed class ProviderRequirements
         var fluentDuplicate = Assert.Throws<FocusConfigurationException>(() => duplicateServices.GetRequiredService<ScopeStore>());
 
         // Each desk result has its declared kind and both duplicate writers are identified.
-        Assert.NotNull(await exhibit.GetAsync<RoomSummary>(Ct));
-        Assert.Null(await exhibit.GetAsync<ClosedTour>(Ct));
-        Assert.NotNull(await visit.GetAsync<TourSummary>(Ct));
-        Assert.NotNull(await exhibit.GetAsync<OptionalTour>(Ct));
-        Assert.NotNull(await exhibit.GetAsync<GuidedTour>(Ct));
-        Assert.NotNull(await exhibit.GetAsync<ViewRevision>(Ct));
+        Assert.NotNull(await exhibit.ResolveAsync<RoomSummary>(Ct));
+        Assert.Null(await exhibit.ResolveAsync<ClosedTour>(Ct));
+        Assert.NotNull(await visit.ResolveAsync<TourSummary>(Ct));
+        Assert.NotNull(await exhibit.ResolveAsync<OptionalTour>(Ct));
+        Assert.NotNull(await exhibit.ResolveAsync<GuidedTour>(Ct));
+        Assert.NotNull(await exhibit.ResolveAsync<ViewRevision>(Ct));
         Assert.Contains("RawLabelDesk", mixedDuplicate.Message);
         Assert.Contains("ViewLabelDesk", mixedDuplicate.Message);
         Assert.NotEqual(Guid.Empty, ticket.Number);
@@ -82,7 +82,7 @@ public sealed class ProviderRequirements
 
     /// <summary>P2. Providers are resolved from DI within the current operation's service scope; the author recorded on a computed entry is the provider class's type name.</summary>
     [Fact]
-    [Requirement<Scope>(nameof(Scope.GetRequiredEntryAsync))]
+    [Requirement<Scope>(nameof(Scope.ResolveRequiredEntryAsync))]
     public async Task Nested_providers_share_one_operation_scope_and_record_the_provider_class_as_author()
     {
         // The museum tracks desk instances and also has a site that keeps one desk for all visits.
@@ -94,10 +94,10 @@ public sealed class ProviderRequirements
         var sharedVisit = ProviderMuseum.Open(sharedServices).Then<Turn>("morning");
 
         // The report asks the same desk for a stamp, then a separate operation requests a spare report.
-        var report = await visit.GetRequiredEntryAsync<DeskReport>(Ct);
-        var spare = await visit.GetRequiredAsync<SpareReport>(Ct);
-        var sharedReport = await sharedVisit.GetRequiredAsync<DeskReport>(Ct);
-        var sharedSpare = await sharedVisit.GetRequiredAsync<SpareReport>(Ct);
+        var report = await visit.ResolveRequiredEntryAsync<DeskReport>(Ct);
+        var spare = await visit.ResolveRequiredAsync<SpareReport>(Ct);
+        var sharedReport = await sharedVisit.ResolveRequiredAsync<DeskReport>(Ct);
+        var sharedSpare = await sharedVisit.ResolveRequiredAsync<SpareReport>(Ct);
 
         // The report and stamp share a desk, while a new operation opens and disposes its own desk.
         Assert.Equal(report.Value.Desk, report.Value.Stamp);
@@ -110,7 +110,7 @@ public sealed class ProviderRequirements
 
     /// <summary>P3. A required parameter (`T`) whose fact cannot be obtained stops the provider: the provider does not run, and its kind is not produced.</summary>
     [Fact]
-    [Requirement<Scope>(nameof(Scope.GetAsync))]
+    [Requirement<Scope>(nameof(Scope.ResolveAsync))]
     public async Task A_missing_required_input_prevents_the_provider_from_running()
     {
         // The exhibit has no collection code.
@@ -119,7 +119,7 @@ public sealed class ProviderRequirements
         var exhibit = ProviderMuseum.Open(services);
 
         // The desk is asked to write a placard that requires the code.
-        var placard = await exhibit.GetAsync<RequiredPlacard>(Ct);
+        var placard = await exhibit.ResolveAsync<RequiredPlacard>(Ct);
 
         // No placard was written.
         Assert.Null(placard);
@@ -129,7 +129,7 @@ public sealed class ProviderRequirements
 
     /// <summary>P4. An optional parameter (`T?`) whose fact is absent arrives as `null`, and the provider runs.</summary>
     [Fact]
-    [Requirement<Scope>(nameof(Scope.GetAsync))]
+    [Requirement<Scope>(nameof(Scope.ResolveAsync))]
     public async Task An_absent_optional_input_arrives_as_null()
     {
         // The exhibit has no collection code.
@@ -137,7 +137,7 @@ public sealed class ProviderRequirements
         var exhibit = ProviderMuseum.Open(services);
 
         // The desk writes a placard that permits an absent code.
-        var placard = await exhibit.GetAsync<OptionalPlacard>(Ct);
+        var placard = await exhibit.ResolveAsync<OptionalPlacard>(Ct);
 
         // The desk printed its wording for an uncatalogued exhibit.
         Assert.Equal(new OptionalPlacard("Uncatalogued"), placard);
@@ -154,14 +154,14 @@ public sealed class ProviderRequirements
         var museum = exhibit.At<Museum>();
         var empty = exhibit.Then<Turn>("empty");
         var visit = exhibit.Then<Turn>("morning");
-        var emptyDigest = await empty.GetRequiredAsync<NoteDigest>(Ct);
+        var emptyDigest = await empty.ResolveRequiredAsync<NoteDigest>(Ct);
         await visit.SetAsync(new CatalogNote("Visit"), "desk", Ct);
         await exhibit.SetAsync(new CatalogNote("Inspection"), "registrar", Ct);
         await museum.SetAsync(new CatalogNote("Opening"), "desk", Ct);
         await exhibit.SetAsync(new CatalogNote("Ready"), "registrar", Ct);
 
         // The desk summarizes the visit's stored notes.
-        var digest = await visit.GetRequiredAsync<NoteDigest>(Ct);
+        var digest = await visit.ResolveRequiredAsync<NoteDigest>(Ct);
 
         // The summary follows the chain's note order.
         Assert.Empty(emptyDigest.Value);
@@ -170,7 +170,7 @@ public sealed class ProviderRequirements
 
     /// <summary>P6. Inside the computation of kind `T`, reading `T` (as parameter `T?`, via `IFacts`, or through a projection) returns the previous version stored on its home floor (or `null` on first computation) without invoking `T`'s provider; declaring own kind `T` as a required non-nullable parameter fails at registration.</summary>
     [Fact]
-    [Requirement<Scope>(nameof(Scope.GetAsync))]
+    [Requirement<Scope>(nameof(Scope.ResolveAsync))]
     public async Task A_provider_reads_its_previous_home_version_and_cannot_require_its_own_kind()
     {
         // A visit starts before the exhibit has a revision.
@@ -180,18 +180,18 @@ public sealed class ProviderRequirements
         await exhibit.At<Museum>().SetAsync(new Revision(90), "front desk", Ct);
 
         // The desk generates the first revision, then revises it after an expired visit override.
-        var first = await visit.GetRequiredEntryAsync<Revision>(Ct);
+        var first = await visit.ResolveRequiredEntryAsync<Revision>(Ct);
         await visit.SetAsync(new Revision(100), "visit desk", TimeSpan.Zero, Ct);
         await exhibit.StaleAsync<Revision>("registrar", Ct);
-        var second = await visit.GetRequiredEntryAsync<Revision>(Ct);
+        var second = await visit.ResolveRequiredEntryAsync<Revision>(Ct);
         var invalid = Assert.Throws<FocusConfigurationException>(() =>
             ProviderMuseum.RegisterCatalog(typeof(Revision), [typeof(Revision)], "RevisionDesk"));
 
         await exhibit.At<Museum>().SetAsync(new ViewRevision(90), "front desk", Ct);
-        var projectedFirst = await visit.GetRequiredEntryAsync<ViewRevision>(Ct);
+        var projectedFirst = await visit.ResolveRequiredEntryAsync<ViewRevision>(Ct);
         await visit.SetAsync(new ViewRevision(100), "visit desk", TimeSpan.Zero, Ct);
         await exhibit.StaleAsync<ViewRevision>("registrar", Ct);
-        var projectedSecond = await visit.GetRequiredEntryAsync<ViewRevision>(Ct);
+        var projectedSecond = await visit.ResolveRequiredEntryAsync<ViewRevision>(Ct);
         var invalidProjection = Assert.Throws<FocusConfigurationException>(() => ProviderMuseum.RegisterMethods(
             nameof(FocusBatyrBuilder.ProvidersFromAssemblyOf), typeof(ViewRevision), [typeof(Text<ViewRevision>)],
             ("CuratorRevisionDesk", typeof(ProvidesAttribute<CuratorView>))));
@@ -220,14 +220,14 @@ public sealed class ProviderRequirements
         var visit = ProviderMuseum.Open(services).Then<Turn>("morning");
 
         // The visit supplies its token and a separate catalog tries an undeclared input.
-        await visit.GetRequiredAsync<VisitKeys>(Ct);
-        var checks = await visit.GetRequiredAsync<EmptyDisplayChecks>(Ct);
+        await visit.ResolveRequiredAsync<VisitKeys>(Ct);
+        var checks = await visit.ResolveRequiredAsync<EmptyDisplayChecks>(Ct);
         var invalid = Assert.Throws<FocusConfigurationException>(() =>
             ProviderMuseum.RegisterCatalog(typeof(Label), [typeof(Uri)], "AddressDesk"));
 
         await visit.SetAsync(new Label("Temporary label"), "visit desk", Ct);
         await visit.At<Exhibit>().SetAsync(new Label("Permanent label"), "registrar", Ct);
-        var viewKeys = await visit.GetRequiredAsync<GalleryKeys>(Ct);
+        var viewKeys = await visit.ResolveRequiredAsync<GalleryKeys>(Ct);
         var invalidView = Assert.Throws<FocusConfigurationException>(() => ProviderMuseum.RegisterMethods(
             nameof(FocusBatyrBuilder.ProvidersFromAssemblyOf), typeof(GalleryKeys), [typeof(IFacts<VisitorView>)],
             ("WrongViewDesk", typeof(ProvidesAttribute<CuratorView>))));
@@ -244,7 +244,7 @@ public sealed class ProviderRequirements
 
     /// <summary>P8. A provider returning `null` writes no fact and is not invoked again on that floor within the same operation.</summary>
     [Fact]
-    [Requirement<Scope>(nameof(Scope.GetAsync))]
+    [Requirement<Scope>(nameof(Scope.ResolveAsync))]
     public async Task A_null_provider_result_is_reused_only_within_the_current_operation()
     {
         // One exhibit desk counts its checks of a closed display.
@@ -253,9 +253,9 @@ public sealed class ProviderRequirements
         var exhibit = ProviderMuseum.Open(services);
 
         // One computation asks twice, followed by a separate display lookup.
-        var checks = await exhibit.GetRequiredAsync<EmptyDisplayChecks>(Ct);
+        var checks = await exhibit.ResolveRequiredAsync<EmptyDisplayChecks>(Ct);
         Assert.Equal(1, log.ClosedDisplays);
-        var next = await exhibit.GetAsync<ClosedDisplay>(Ct);
+        var next = await exhibit.ResolveAsync<ClosedDisplay>(Ct);
 
         // Both checks saw absence, and a new operation can check the display again.
         Assert.True(checks.BothAbsent);
@@ -266,7 +266,7 @@ public sealed class ProviderRequirements
 
     /// <summary>P9. A computed fact is written to its kind's declared home floor (`[LivesOn&lt;TFloor&gt;]`): a `Case` fact is computed once and reused by subsequent turns, while a `Turn` fact lives only on that turn.</summary>
     [Fact]
-    [Requirement<Scope>(nameof(Scope.GetAsync))]
+    [Requirement<Scope>(nameof(Scope.ResolveAsync))]
     public async Task Computations_are_written_to_the_home_floor_and_reused_there()
     {
         // Each visit posts its own label beside the exhibit's permanent label.
@@ -283,11 +283,11 @@ public sealed class ProviderRequirements
         Assert.Null(await first.ReadAsync<ExhibitTicket>(Ct));
         Assert.Null(await first.ReadEntryAsync<ExhibitTicket>(Ct));
         Assert.Empty(await first.ReadAllAsync<CatalogNote>(Ct));
-        var firstVisitTicket = await first.GetRequiredEntryAsync<VisitTicket>(Ct);
-        var exhibitTicket = await first.GetRequiredEntryAsync<ExhibitTicket>(Ct);
-        var sharedTicket = await second.GetRequiredEntryAsync<ExhibitTicket>(Ct);
+        var firstVisitTicket = await first.ResolveRequiredEntryAsync<VisitTicket>(Ct);
+        var exhibitTicket = await first.ResolveRequiredEntryAsync<ExhibitTicket>(Ct);
+        var sharedTicket = await second.ResolveRequiredEntryAsync<ExhibitTicket>(Ct);
         Assert.Null(await second.ReadEntryAsync<VisitTicket>(Ct));
-        var secondVisitTicket = await second.GetRequiredEntryAsync<VisitTicket>(Ct);
+        var secondVisitTicket = await second.ResolveRequiredEntryAsync<VisitTicket>(Ct);
 
         // Both visits share the ticket written from the exhibit's own label.
         Assert.Equal(1, log.ExhibitTickets);
@@ -304,7 +304,7 @@ public sealed class ProviderRequirements
 
     /// <summary>P10. An active fact set on a floor below the kind's home floor overrides the provider (the provider does not run); a fact set above the home floor does not prevent the provider from computing on its home floor (and serves as fallback if the provider does not produce a value).</summary>
     [Fact]
-    [Requirement<Scope>(nameof(Scope.GetAsync))]
+    [Requirement<Scope>(nameof(Scope.ResolveAsync))]
     public async Task A_lower_override_wins_and_a_higher_entry_is_a_fallback()
     {
         // The museum sets default tickets and the visit posts its own exhibit ticket.
@@ -318,10 +318,10 @@ public sealed class ProviderRequirements
         var fallback = await museum.SetAsync(new ClosedDisplay(), "front desk", Ct);
 
         // The visit, exhibit and closed display each look up their own ticket.
-        Assert.Equal(local, (await visit.GetRequiredEntryAsync<ExhibitTicket>(Ct)).Id);
+        Assert.Equal(local, (await visit.ResolveRequiredEntryAsync<ExhibitTicket>(Ct)).Id);
         Assert.Equal(0, log.ExhibitTickets);
-        var computed = await exhibit.GetRequiredEntryAsync<ExhibitTicket>(Ct);
-        var closed = await visit.GetRequiredEntryAsync<ClosedDisplay>(Ct);
+        var computed = await exhibit.ResolveRequiredEntryAsync<ExhibitTicket>(Ct);
+        var closed = await visit.ResolveRequiredEntryAsync<ClosedDisplay>(Ct);
 
         // The exhibit computes under the higher default, while a null result leaves the higher fallback visible.
         Assert.NotEqual(higher, computed.Id);
@@ -332,7 +332,7 @@ public sealed class ProviderRequirements
 
     /// <summary>P11. When a kind's home floor is not in the chain, its provider does not run; the kind is only read from floors present in the chain.</summary>
     [Fact]
-    [Requirement<Scope>(nameof(Scope.GetAsync))]
+    [Requirement<Scope>(nameof(Scope.ResolveAsync))]
     public async Task A_provider_does_not_run_when_its_home_floor_is_absent()
     {
         // The archive is outside the ticket provider's exhibit chain.
@@ -342,9 +342,9 @@ public sealed class ProviderRequirements
         var archive = museum.Then<ArchiveRoom>("reserve");
 
         // The archive asks for a ticket without an exhibit and then reads the museum's default.
-        var missing = await archive.GetAsync<ExhibitTicket>(Ct);
+        var missing = await archive.ResolveAsync<ExhibitTicket>(Ct);
         var fallback = await museum.SetAsync(new ExhibitTicket(Guid.NewGuid()), "front desk", Ct);
-        var present = await archive.GetRequiredEntryAsync<ExhibitTicket>(Ct);
+        var present = await archive.ResolveRequiredEntryAsync<ExhibitTicket>(Ct);
 
         // The archive only uses the stored ticket in its chain.
         Assert.Null(missing);
@@ -354,7 +354,7 @@ public sealed class ProviderRequirements
 
     /// <summary>P12. Providers forming a dependency cycle fail with `FocusCycleException` naming the cycle instead of hanging.</summary>
     [Fact]
-    [Requirement<Scope>(nameof(Scope.GetAsync))]
+    [Requirement<Scope>(nameof(Scope.ResolveAsync))]
     public async Task A_cycle_through_a_parameter_and_dynamic_read_names_the_whole_cycle()
     {
         // Two routing desks ask for one another's directions.
@@ -362,7 +362,7 @@ public sealed class ProviderRequirements
         var exhibit = ProviderMuseum.Open(services);
 
         // The exhibit asks for the first route.
-        var error = await Assert.ThrowsAsync<FocusCycleException>(() => exhibit.GetAsync<LoopA>(Ct));
+        var error = await Assert.ThrowsAsync<FocusCycleException>(() => exhibit.ResolveAsync<LoopA>(Ct));
 
         // The route expresses the complete loop.
         Assert.Contains("LoopA -> LoopB -> LoopA", error.Message);
@@ -370,7 +370,7 @@ public sealed class ProviderRequirements
 
     /// <summary>P13. An exception thrown by a provider or projection is wrapped in `FocusException` naming the service and fact kind, preserving the inner exception.</summary>
     [Fact]
-    [Requirement<Scope>(nameof(Scope.GetAsync))]
+    [Requirement<Scope>(nameof(Scope.ResolveAsync))]
     public async Task Provider_and_projection_failures_name_the_service_and_kind_and_preserve_the_error()
     {
         // The museum desk has a malformed display catalog.
@@ -379,13 +379,13 @@ public sealed class ProviderRequirements
         var exhibit = ProviderMuseum.Open(services);
 
         // The exhibit checks the catalog through its provider.
-        var error = await Assert.ThrowsAsync<FocusException>(() => exhibit.GetAsync<BrokenDisplay>(Ct));
+        var error = await Assert.ThrowsAsync<FocusException>(() => exhibit.ResolveAsync<BrokenDisplay>(Ct));
 
         await exhibit.SetAsync(new BrokenDisplay(), "registrar", Ct);
         var projectionError = await Assert.ThrowsAsync<FocusException>(() =>
             exhibit.As<CuratorView>().ReadAsync<Text<BrokenDisplay>>(Ct));
 
-        var viewError = await Assert.ThrowsAsync<FocusException>(() => exhibit.GetAsync<BrokenTour>(Ct));
+        var viewError = await Assert.ThrowsAsync<FocusException>(() => exhibit.ResolveAsync<BrokenTour>(Ct));
 
         // All failures identify the service and kind and carry the catalog failure.
         Assert.Contains(nameof(ViewDesk), viewError.Message);
@@ -399,9 +399,9 @@ public sealed class ProviderRequirements
         Assert.Same(log.Failure, error.InnerException);
     }
 
-    /// <summary>P14. `GetAsync&lt;T&gt;()` computes the fact and its missing or stale dependencies on demand and returns `null` when unavailable; `GetRequiredAsync&lt;T&gt;()` and `GetRequiredEntryAsync&lt;T&gt;()` throw `FocusMissingFactException` with the `Explain` trace of why the fact could not be produced.</summary>
+    /// <summary>P14. `ResolveAsync&lt;T&gt;()` computes the fact and its missing or stale dependencies on demand and returns `null` when unavailable; `ResolveRequiredAsync&lt;T&gt;()` and `ResolveRequiredEntryAsync&lt;T&gt;()` throw `FocusMissingFactException` with the `Explain` trace of why the fact could not be produced.</summary>
     [Fact]
-    [Requirement<Scope>(nameof(Scope.GetRequiredAsync))]
+    [Requirement<Scope>(nameof(Scope.ResolveRequiredAsync))]
     public async Task Computing_reads_resolve_missing_and_stale_inputs_and_explain_unavailability()
     {
         // The desk starts without a collection code.
@@ -411,13 +411,13 @@ public sealed class ProviderRequirements
         var morning = exhibit.Then<Turn>("morning");
 
         // The desk tries a card without the code, and then prints cards as the attendance count expires.
-        Assert.Null(await morning.GetAsync<VisitorCard>(Ct));
-        var missingValue = await Assert.ThrowsAsync<FocusMissingFactException>(() => morning.GetRequiredAsync<VisitorCard>(Ct));
-        var missingEntry = await Assert.ThrowsAsync<FocusMissingFactException>(() => morning.GetRequiredEntryAsync<VisitorCard>(Ct));
+        Assert.Null(await morning.ResolveAsync<VisitorCard>(Ct));
+        var missingValue = await Assert.ThrowsAsync<FocusMissingFactException>(() => morning.ResolveRequiredAsync<VisitorCard>(Ct));
+        var missingEntry = await Assert.ThrowsAsync<FocusMissingFactException>(() => morning.ResolveRequiredEntryAsync<VisitorCard>(Ct));
         await exhibit.SetAsync(new CollectionCode("CER-42"), "registrar", Ct);
-        var first = await morning.GetAsync<VisitorCard>(Ct);
+        var first = await morning.ResolveAsync<VisitorCard>(Ct);
         clock.Now += TimeSpan.FromSeconds(10);
-        var next = await exhibit.Then<Turn>("afternoon").GetRequiredAsync<VisitorCard>(Ct);
+        var next = await exhibit.Then<Turn>("afternoon").ResolveRequiredAsync<VisitorCard>(Ct);
 
         // Failures trace through both desks to the code, and later cards use a refreshed count.
         Assert.Equal(missingValue.Explain, missingEntry.Explain);
@@ -447,7 +447,7 @@ public sealed class ProviderRequirements
         var visit = ProviderMuseum.Open(services).Then<Turn>("morning");
 
         // A visit requests a placard, while another catalog registers the writer on the exhibit floor.
-        var placard = await visit.GetRequiredEntryAsync<StampedPlacard>(Ct);
+        var placard = await visit.ResolveRequiredEntryAsync<StampedPlacard>(Ct);
         var stamp = await visit.ReadEntryAsync<DeskStamp>(Ct);
         var wrongFloor = Assert.Throws<FocusConfigurationException>(() => MuseumFixture.ResolveStore(builder => builder
             .Kind<StampedPlacard>(kind => kind.LivesOn<Turn>())
@@ -476,7 +476,7 @@ public sealed class ProviderRequirements
     private static async Task<StampedPlacard?> WritePlacardAsync(
         IServiceProvider services, IFacts<VisitorView> facts, Key<Turn> key, CancellationToken ct)
     {
-        var stamp = await facts.GetRequiredAsync<Text<DeskStamp>>(ct);
+        var stamp = await facts.ResolveRequiredAsync<Text<DeskStamp>>(ct);
         return new(key.Value, stamp.Value, services.GetRequiredService<MuseumDesk>().Stamp().Desk, ct);
     }
 

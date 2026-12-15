@@ -52,11 +52,11 @@ Reads stored accumulating entries in floor and append order.
 
 **Returns:** Task&lt;IReadOnlyList&lt;Entry&lt;T&gt;&gt;&gt;
 
-<a id="type-focusbatyr-ifacts-getasync"></a>
+<a id="type-focusbatyr-ifacts-resolveasync"></a>
 
-#### GetAsync&lt;T&gt;
+#### ResolveAsync&lt;T&gt;
 
-Gets a single value, computing it when needed.
+Resolves a single value, invoking its provider when needed.
 
 **Parameters**
 
@@ -66,11 +66,11 @@ Gets a single value, computing it when needed.
 
 **Returns:** Task&lt;T?&gt;
 
-<a id="type-focusbatyr-ifacts-getrequiredasync"></a>
+<a id="type-focusbatyr-ifacts-resolverequiredasync"></a>
 
-#### GetRequiredAsync&lt;T&gt;
+#### ResolveRequiredAsync&lt;T&gt;
 
-Gets a single value, computing it when needed, or throws if it is unavailable.
+Resolves a single value, invoking its provider when needed, or throws if it is unavailable.
 
 **Parameters**
 
@@ -80,11 +80,11 @@ Gets a single value, computing it when needed, or throws if it is unavailable.
 
 **Returns:** Task&lt;T&gt;
 
-<a id="type-focusbatyr-ifacts-getrequiredentryasync"></a>
+<a id="type-focusbatyr-ifacts-resolverequiredentryasync"></a>
 
-#### GetRequiredEntryAsync&lt;T&gt;
+#### ResolveRequiredEntryAsync&lt;T&gt;
 
-Gets a single entry, computing it when needed, or throws if it is unavailable.
+Resolves a single entry, invoking its provider when needed, or throws if it is unavailable.
 
 **Parameters**
 

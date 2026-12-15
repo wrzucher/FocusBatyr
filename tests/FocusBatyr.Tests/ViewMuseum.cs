@@ -69,7 +69,7 @@ internal sealed class ViewDesk(DeskLog log)
     public async ValueTask<ViewRevision?> Revise(Text<ViewRevision>? previous, IFacts<CuratorView> facts)
     {
         var passive = await facts.ReadAsync<Text<ViewRevision>>();
-        var computing = await facts.GetAsync<Text<ViewRevision>>();
+        var computing = await facts.ResolveAsync<Text<ViewRevision>>();
         if (previous?.Value != passive?.Value || previous?.Value != computing?.Value)
         {
             throw new InvalidOperationException("The curators received different revisions.");
@@ -95,7 +95,7 @@ internal sealed class ViewDesk(DeskLog log)
         Key<Exhibit> exhibit, Key<ArchiveRoom>? archive, IFacts<CuratorView> facts, CancellationToken ct)
     {
         log.Token = ct;
-        var title = await facts.GetRequiredAsync<Text<Label>>();
+        var title = await facts.ResolveRequiredAsync<Text<Label>>();
         return new($"{exhibit.Value}/{archive?.Value ?? "no archive"}: {title.Value}");
     }
 

@@ -81,7 +81,7 @@ internal sealed class MuseumDesk(DeskLog log) : IAsyncDisposable
     public async ValueTask<Revision?> Revise(Revision? previous, IFacts facts)
     {
         var read = await facts.ReadAsync<Revision>();
-        var get = await facts.GetAsync<Revision>();
+        var get = await facts.ResolveAsync<Revision>();
         if (previous != read || previous != get)
         {
             throw new InvalidOperationException("The desk received inconsistent revisions.");
@@ -108,14 +108,14 @@ internal sealed class MuseumDesk(DeskLog log) : IAsyncDisposable
 
     [Provides]
     public async Task<EmptyDisplayChecks> CheckClosed(ClosedDisplay? first, IFacts facts) =>
-        new(first is null && await facts.GetAsync<ClosedDisplay>() is null);
+        new(first is null && await facts.ResolveAsync<ClosedDisplay>() is null);
 
     [Provides]
     public async Task<ExhibitTicket> IssueExhibitTicket(Label? label, IFacts facts, Key<Turn>? visit)
     {
         log.ExhibitTickets++;
         var storedLabel = await facts.ReadAsync<Label>();
-        var visitTicket = await facts.GetAsync<VisitTicket>();
+        var visitTicket = await facts.ResolveAsync<VisitTicket>();
         return new(Guid.NewGuid(), label?.Text, storedLabel?.Text, visit?.Value, visitTicket);
     }
 
@@ -128,7 +128,7 @@ internal sealed class MuseumDesk(DeskLog log) : IAsyncDisposable
     [Provides]
     public async Task<LoopB> RouteB(IFacts facts)
     {
-        await facts.GetAsync<LoopA>();
+        await facts.ResolveAsync<LoopA>();
         return new();
     }
 
@@ -161,13 +161,13 @@ internal sealed class MuseumDesk(DeskLog log) : IAsyncDisposable
     public LoanPlacard? Loan(LoanCode code) => log.HasLoanPlacard ? new(code.Value) : null;
 
     [Provides]
-    public async Task<LoanCard> RegisterLoan(IFacts facts) => new((await facts.GetRequiredAsync<LoanCode>()).Value);
+    public async Task<LoanCard> RegisterLoan(IFacts facts) => new((await facts.ResolveRequiredAsync<LoanCode>()).Value);
 
     [Provides]
     public async Task<AuditCard> Audit(Label label, IReadOnlyList<CatalogNote> notes, IFacts facts)
     {
         var entry = await facts.ReadEntryAsync<CollectionCode>();
-        var ticket = await facts.GetRequiredAsync<VisitTicket>();
+        var ticket = await facts.ResolveRequiredAsync<VisitTicket>();
         return new($"{label.Text}, {notes.Count}, {entry?.Value.Value}, {ticket.Number}");
     }
 

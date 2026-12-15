@@ -31,14 +31,14 @@ public sealed class DiscoveryRequirements
 
         // Both desks supply their facts, and the undeclared kind surfaces at the first store request.
         Assert.Same(store, services.GetRequiredService<ScopeStore>());
-        Assert.Equal(new Label("Glazed vessels"), await museum.GetRequiredAsync<Label>(Ct));
-        Assert.Equal(new ConservationStatus("Reviewed"), await museum.Then<Exhibit>("ceramics").GetRequiredAsync<ConservationStatus>(Ct));
+        Assert.Equal(new Label("Glazed vessels"), await museum.ResolveRequiredAsync<Label>(Ct));
+        Assert.Equal(new ConservationStatus("Reviewed"), await museum.Then<Exhibit>("ceramics").ResolveRequiredAsync<ConservationStatus>(Ct));
         Assert.Contains(typeof(CatalogDesk<string>).ToString(), error.Message);
     }
 
     /// <summary>D2. A closed service registered in `IServiceCollection` whose implementation type declares `[Provides]`, `[Provides&lt;TView&gt;]`, or `[Projects&lt;TView&gt;]` methods takes part as a provider or projection without `ProvidersFromAssemblyOf` or `ProjectionsFromAssemblyOf`, including a closed generic type, and is resolved by its registered service type.</summary>
     [Fact]
-    [Requirement<Scope>(nameof(Scope.GetAsync))]
+    [Requirement<Scope>(nameof(Scope.ResolveAsync))]
     public async Task Closed_generic_desks_and_renderers_use_their_registered_service_type()
     {
         // Two desks and the title renderer register under their own service contracts.
@@ -53,8 +53,8 @@ public sealed class DiscoveryRequirements
         var museum = services.GetRequiredService<ScopeStore>().Open<Museum>("local");
 
         // The visitor requests the title, and the curator requests the conservation status.
-        var title = await museum.As<RendererView>().GetRequiredAsync<Text<Label>>(Ct);
-        var status = await museum.Then<Exhibit>("ceramics").GetRequiredAsync<ConservationStatus>(Ct);
+        var title = await museum.As<RendererView>().ResolveRequiredAsync<Text<Label>>(Ct);
+        var status = await museum.Then<Exhibit>("ceramics").ResolveRequiredAsync<ConservationStatus>(Ct);
 
         // Each desk supplies its own fact, and the renderer supplies its wording.
         Assert.Equal("Title: Glazed vessels", title.Value);
@@ -82,7 +82,7 @@ public sealed class DiscoveryRequirements
         await exhibit.SetAsync(new Label("Glazed vessels"), "registrar", Ct);
 
         // The exhibit requests a ticket and the visitor reads its label.
-        var ticket = await exhibit.GetRequiredAsync<ExhibitTicket>(Ct);
+        var ticket = await exhibit.ResolveRequiredAsync<ExhibitTicket>(Ct);
         var title = await exhibit.As<VisitorView>().ReadAsync<Text<Label>>(Ct);
 
         // The desk wrote one ticket, and the visitor has one title for the label.
@@ -135,7 +135,7 @@ public sealed class DiscoveryRequirements
         Assert.Contains(typeof(CatalogDesk<Label>).ToString(), shadowed.Message);
         Assert.Contains(typeof(PlainDesk<Label>).ToString(), shadowed.Message);
         var museum = selfRegisteredServices.GetRequiredService<ScopeStore>().Open<Museum>("local");
-        Assert.Equal(new Label("Glazed vessels"), await museum.GetRequiredAsync<Label>(Ct));
+        Assert.Equal(new Label("Glazed vessels"), await museum.ResolveRequiredAsync<Label>(Ct));
     }
 
     /// <summary>D5. Every view named by `[Provides&lt;TView&gt;]`, `[Projects&lt;TView&gt;]`, `.AllowAsIs&lt;TView, TFact&gt;()`, `.Project&lt;TView, TFact, TShown&gt;()`, or `.Provide&lt;TView, TFloor, TFact&gt;()` is known without `ViewsFromAssemblyOf`.</summary>
@@ -157,7 +157,7 @@ public sealed class DiscoveryRequirements
         await museum.SetAsync(label, "registrar", Ct);
 
         // The desk prints its summary and each reader opens its view.
-        var summary = await museum.Then<Exhibit>("ceramics").GetRequiredAsync<RoomSummary>(Ct);
+        var summary = await museum.Then<Exhibit>("ceramics").ResolveRequiredAsync<RoomSummary>(Ct);
         var desk = await museum.As<DeskView>().ReadTextsAsync(Ct);
         var rendered = await museum.As<RendererView>().ReadAsync<Text<Label>>(Ct);
         var original = await museum.As<OriginalView>().ReadAsync<Label>(Ct);

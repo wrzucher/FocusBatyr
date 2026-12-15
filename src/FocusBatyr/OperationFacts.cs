@@ -11,13 +11,13 @@ internal sealed class OperationFacts(FactOperation operation, ProviderCall? call
     public async Task<IReadOnlyList<Entry<T>>> ReadAllAsync<T>(CancellationToken ct) where T : class =>
         Array.AsReadOnly((await Read<T>(all: true, compute: false, ct)).Entries.Select(operation.Entry<T>).ToArray());
 
-    public async Task<T?> GetAsync<T>(CancellationToken ct) where T : class =>
+    public async Task<T?> ResolveAsync<T>(CancellationToken ct) where T : class =>
         (T?)(await Read<T>(all: false, compute: true, ct)).Entries.FirstOrDefault()?.Value;
 
-    public async Task<T> GetRequiredAsync<T>(CancellationToken ct) where T : class =>
-        (await GetRequiredEntryAsync<T>(ct)).Value;
+    public async Task<T> ResolveRequiredAsync<T>(CancellationToken ct) where T : class =>
+        (await ResolveRequiredEntryAsync<T>(ct)).Value;
 
-    public async Task<Entry<T>> GetRequiredEntryAsync<T>(CancellationToken ct) where T : class
+    public async Task<Entry<T>> ResolveRequiredEntryAsync<T>(CancellationToken ct) where T : class
     {
         var result = await Read<T>(all: false, compute: true, ct);
         return Wrap<T>(result.Entries.FirstOrDefault()) ?? throw operation.Missing(typeof(T), result.Missing!);

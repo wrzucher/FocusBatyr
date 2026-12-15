@@ -64,7 +64,7 @@ Gets whether this entry is stale on its floor.
 
 **Requirements**
 
-- A2. A fact with `[StaleAfter]` (or `staleAfter` on `SetAsync`) becomes stale after that period measured by `TimeProvider`. `ReadAsync<T>()` and `ReadEntryAsync<T>()` still return the expired entry, marked stale; `GetAsync<T>()` recomputes it on the kind's home floor when the kind has a provider, and otherwise treats the expired entry as absent: it reads further up the chain or from the home floor's provider, and returns `null` when neither yields a value. — [Source](../../tests/FocusBatyr.Tests/StalenessRequirements.cs)
+- A2. A fact with `[StaleAfter]` (or `staleAfter` on `SetAsync`) becomes stale after that period measured by `TimeProvider`. `ReadAsync<T>()` and `ReadEntryAsync<T>()` still return the expired entry, marked stale; `ResolveAsync<T>()` recomputes it on the kind's home floor when the kind has a provider, and otherwise treats the expired entry as absent: it reads further up the chain or from the home floor's provider, and returns `null` when neither yields a value. — [Source](../../tests/FocusBatyr.Tests/StalenessRequirements.cs)
 
 <a id="type-focusbatyr-entry-1-inputids"></a>
 
