@@ -106,11 +106,11 @@ public sealed class Supervisor
     {
         var draft = await facts.ReadEntryAsync<Draft>()
             ?? throw new InvalidOperationException("There is no draft to review.");
-        var desk = draft.Desk
-            ?? throw new InvalidOperationException("This draft has no recorded desk.");
+        var shown = draft.ShownCards
+            ?? throw new InvalidOperationException("The original consultant cards were not recorded.");
 
         var claimed = draft.Value.Answer.Contains(Promotion.ZeroInterest, StringComparison.Ordinal);
-        var supported = desk.Cards.Any(card =>
+        var supported = shown.Any(card =>
             card.FactType == typeof(Promotion) && card.Text == Promotion.ZeroInterest);
 
         return claimed && !supported

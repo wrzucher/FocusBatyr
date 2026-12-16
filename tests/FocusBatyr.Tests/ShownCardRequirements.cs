@@ -4,13 +4,13 @@ using Xunit;
 
 namespace FocusBatyr.Tests;
 
-public sealed class DeskRequirements
+public sealed class ShownCardRequirements
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    /// <summary>E4. A raw `Entry&lt;T&gt;` produced through a view exposes that version's `Desk`. Its read-only `Cards` preserve each text, source `EntryId` and fact type in projection order. Reading an old desk runs no providers or projections.</summary>
+    /// <summary>E4. A raw `Entry&lt;T&gt;` produced through a view exposes that version's text projections in `ShownCards`. Each card preserves its original text, source `EntryId` and fact type in projection order. Reading the cards runs no providers or projections.</summary>
     [Fact]
-    [Requirement<Entry<Notice>>(nameof(Entry<Notice>.Desk))]
+    [Requirement<Entry<Notice>>(nameof(Entry<Notice>.ShownCards))]
     public async Task Equal_notices_keep_the_cards_of_their_own_version()
     {
         // The museum announces free admission before the ticket office confirms it.
@@ -33,19 +33,21 @@ public sealed class DeskRequirements
         // Only the later notice had support. A typed title adds no extra text card.
         Assert.Equal(older.Value, newer.Value);
         Assert.NotEqual(older.Id, newer.Id);
-        var cards = Assert.IsType<Desk>(newer.Desk).Cards;
+        var cards = newer.ShownCards;
+        Assert.NotNull(cards);
         Assert.Equal([label, ticket], cards.Select(card => card.Source));
         Assert.Equal([typeof(Label), typeof(Admission)], cards.Select(card => card.FactType));
         Assert.Equal(["Exhibit: Porcelain", "Admission: Free"], cards.Select(card => card.Text));
-        Assert.Equal(label, Assert.Single(Assert.IsType<Desk>(older.Desk).Cards).Source);
-        Assert.Same(first.Desk, older.Desk);
+        Assert.NotNull(older.ShownCards);
+        Assert.Equal(label, Assert.Single(older.ShownCards).Source);
+        Assert.Same(first.ShownCards, older.ShownCards);
         Assert.Equal(calls, (board.Publications, board.Renderings, store.Episodes.Count));
     }
 
-    /// <summary>E5. A view result with no text cards has an empty desk. Entries written directly, computed without a view or read through a projection have a null `Desk`.</summary>
+    /// <summary>E5. A view result with no text cards has an empty `ShownCards` list. Entries written directly, computed without a view or read through a projection have null `ShownCards`.</summary>
     [Fact]
-    [Requirement<Entry<Notice>>(nameof(Entry<Notice>.Desk))]
-    public async Task Only_raw_view_results_expose_a_desk_even_if_empty()
+    [Requirement<Entry<Notice>>(nameof(Entry<Notice>.ShownCards))]
+    public async Task A_public_projection_does_not_expose_the_cards_shown_to_the_editor()
     {
         // An editor starts with an empty board, then receives a private admission card.
         await using var services = Build();
@@ -61,14 +63,17 @@ public sealed class DeskRequirements
         await exhibit.SetAsync(new Notice("Closed"), "archivist", Ct);
         var manual = await exhibit.ReadEntryAsync<Notice>(Ct);
 
-        Assert.Empty(Assert.IsType<Desk>(empty.Desk).Cards);
-        Assert.Single(Assert.IsType<Desk>(published.Desk).Cards);
+        Assert.NotNull(empty.ShownCards);
+        Assert.Empty(empty.ShownCards);
+        Assert.NotNull(published.ShownCards);
+        Assert.Equal("Admission: Members only", Assert.Single(published.ShownCards).Text);
         Assert.NotNull(visitor);
         Assert.Equal(published.Id, visitor.Id);
-        Assert.Null(visitor.Desk);
-        Assert.Null(copy.Desk);
+        Assert.Equal("Free entry", visitor.Value.Value);
+        Assert.Null(visitor.ShownCards);
+        Assert.Null(copy.ShownCards);
         Assert.NotNull(manual);
-        Assert.Null(manual.Desk);
+        Assert.Null(manual.ShownCards);
     }
 
     private static ServiceProvider Build()

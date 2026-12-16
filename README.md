@@ -16,7 +16,7 @@ Your application supplies the model client, templates, persistent storage and or
 dotnet add package FocusBatyr --prerelease
 ```
 
-The sample uses `[Local]`, `Entry<T>.Desk` and the `Resolve…` method names from this checkout. The `0.2.0-preview.4` package uses `Get…` for active requests and predates both features.
+The sample uses `[Local]`, `Entry<T>.ShownCards` and the `Resolve…` method names from this checkout. The `0.2.0-preview.4` package uses `Get…` for active requests and predates both features.
 
 ## Run the dealership sample
 
@@ -57,16 +57,18 @@ For an older version, use its ID.
 
 ```csharp
 var draft = await store.GetEntryAsync<Draft>(draftId);
-var desk = draft.Desk ?? throw new InvalidOperationException("No recorded desk.");
-foreach (var card in desk.Cards)
+var shown = draft.ShownCards ?? throw new InvalidOperationException("Missing original cards.");
+foreach (var card in shown)
     Console.WriteLine($"{card.FactType.Name} [{card.Source.Value}] {card.Text}");
 ```
 
-- A raw entry from a view provider has a desk even when it received zero text cards.
-  `InputIds` also tracks typed inputs. A direct write, a provider without a view or an entry
-  read through a projection has a null desk.
-- Reading a desk never invokes a provider or projection. It reports the text supplied to the
-  provider. If a client filters cards before sending them to a model, record that request separately.
+- `draft.InputIds` identifies the exact fact versions the provider received or read, including typed inputs.
+- `draft.ShownCards` contains the text cards supplied to the provider in projection order.
+  Reading them runs no providers or projections. A view provider that saw no text has an empty list.
+  Direct writes, providers without a view and entries read through a projection have null `ShownCards`.
+- `scope.As<TView>().ReadTextsAsync()` renders the facts currently available to another view.
+  It cannot reconstruct the earlier display. If a client filters cards before sending them
+  to a model, record that request separately.
 - The application opens a separate attempt for the correction and passes the feedback explicitly.
   The supervisor can still check the first attempt against the cards it had at the time.
 

@@ -70,7 +70,7 @@ static bool HasPromotion(Entry<Draft> draft) =>
     Cards(draft).Any(card => card.FactType == typeof(Promotion));
 
 static IReadOnlyList<ShownCard> Cards(Entry<Draft> draft) =>
-    draft.Desk?.Cards ?? throw new InvalidOperationException("Missing consultant desk.");
+    draft.ShownCards ?? throw new InvalidOperationException("Missing original consultant cards.");
 
 static void ShowDraft(int number, Entry<Draft> draft)
 {

@@ -33,45 +33,6 @@
       "recordEvents": []
     },
     {
-      "name": "Desk",
-      "node": {
-        "id": "A:FocusBatyr|T:FocusBatyr.Desk",
-        "name": "Desk",
-        "summary": "The text cards supplied to a view provider for one result version.",
-        "remarks": "",
-        "sourceFile": "../../src/FocusBatyr/Desk.cs"
-      },
-      "operations": [
-        {
-          "node": {
-            "id": "A:FocusBatyr|P:FocusBatyr.Desk.Cards",
-            "name": "Cards",
-            "summary": "Gets the cards in projection order, including repeated displays of the same source.",
-            "remarks": "",
-            "sourceFile": "../../src/FocusBatyr/Desk.cs"
-          },
-          "parameters": [],
-          "returnType": {
-            "name": "IReadOnlyList",
-            "arguments": [
-              {
-                "name": "ShownCard",
-                "modelId": "A:FocusBatyr|T:FocusBatyr.ShownCard",
-                "arguments": [],
-                "suffix": ""
-              }
-            ],
-            "suffix": ""
-          },
-          "returns": "",
-          "requirements": [],
-          "raises": []
-        }
-      ],
-      "publishers": [],
-      "recordEvents": []
-    },
-    {
       "name": "Entry&lt;T&gt;",
       "node": {
         "id": "A:FocusBatyr|T:FocusBatyr.Entry`1",
@@ -228,36 +189,43 @@
         },
         {
           "node": {
-            "id": "A:FocusBatyr|P:FocusBatyr.Entry`1.Desk",
-            "name": "Desk",
-            "summary": "Gets the original text cards for this result. Null for projected entries, direct writes and providers without a view. Reading the desk runs no computations.",
+            "id": "A:FocusBatyr|P:FocusBatyr.Entry`1.ShownCards",
+            "name": "ShownCards",
+            "summary": "Gets the original text cards for this result. Null for projected entries, direct writes and providers without a view. Reading these cards runs no providers or projections.",
             "remarks": "",
             "sourceFile": "../../src/FocusBatyr/Entry.cs"
           },
           "parameters": [],
           "returnType": {
-            "name": "Desk",
-            "arguments": [],
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "ShownCard",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.ShownCard",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
             "suffix": "?"
           },
           "returns": "",
           "requirements": [
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskRequirements.Equal_notices_keep_the_cards_of_their_own_version",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ShownCardRequirements.Equal_notices_keep_the_cards_of_their_own_version",
                 "name": "Equal_notices_keep_the_cards_of_their_own_version",
-                "summary": "E4. A raw `Entry<T>` produced through a view exposes that version's `Desk`. Its read-only `Cards` preserve each text, source `EntryId` and fact type in projection order. Reading an old desk runs no providers or projections.",
+                "summary": "E4. A raw `Entry<T>` produced through a view exposes that version's text projections in `ShownCards`. Each card preserves its original text, source `EntryId` and fact type in projection order. Reading the cards runs no providers or projections.",
                 "remarks": "",
-                "sourceFile": "../../tests/FocusBatyr.Tests/DeskRequirements.cs"
+                "sourceFile": "../../tests/FocusBatyr.Tests/ShownCardRequirements.cs"
               }
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskRequirements.Only_raw_view_results_expose_a_desk_even_if_empty",
-                "name": "Only_raw_view_results_expose_a_desk_even_if_empty",
-                "summary": "E5. A view result with no text cards has an empty desk. Entries written directly, computed without a view or read through a projection have a null `Desk`.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ShownCardRequirements.A_public_projection_does_not_expose_the_cards_shown_to_the_editor",
+                "name": "A_public_projection_does_not_expose_the_cards_shown_to_the_editor",
+                "summary": "E5. A view result with no text cards has an empty `ShownCards` list. Entries written directly, computed without a view or read through a projection have null `ShownCards`.",
                 "remarks": "",
-                "sourceFile": "../../tests/FocusBatyr.Tests/DeskRequirements.cs"
+                "sourceFile": "../../tests/FocusBatyr.Tests/ShownCardRequirements.cs"
               }
             }
           ],
@@ -3324,7 +3292,7 @@
         "name": "ShownCard",
         "summary": "A rendered text and the exact fact version it came from.",
         "remarks": "",
-        "sourceFile": "../../src/FocusBatyr/Desk.cs"
+        "sourceFile": "../../src/FocusBatyr/ShownCard.cs"
       },
       "isEnum": false,
       "properties": [
@@ -3334,7 +3302,7 @@
             "name": "Source",
             "summary": "Gets the source version for retrieval by ID.",
             "remarks": "",
-            "sourceFile": "../../src/FocusBatyr/Desk.cs"
+            "sourceFile": "../../src/FocusBatyr/ShownCard.cs"
           },
           "type": {
             "name": "EntryId",
@@ -3350,7 +3318,7 @@
             "name": "FactType",
             "summary": "Gets the kind of the source fact.",
             "remarks": "",
-            "sourceFile": "../../src/FocusBatyr/Desk.cs"
+            "sourceFile": "../../src/FocusBatyr/ShownCard.cs"
           },
           "type": {
             "name": "Type",
@@ -3365,7 +3333,7 @@
             "name": "Text",
             "summary": "Gets the original rendered text.",
             "remarks": "",
-            "sourceFile": "../../src/FocusBatyr/Desk.cs"
+            "sourceFile": "../../src/FocusBatyr/ShownCard.cs"
           },
           "type": {
             "name": "string",

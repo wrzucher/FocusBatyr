@@ -18,4 +18,8 @@ A stored version of a fact and its write metadata.
 
 - [InputIds](entry.reference.md#type-focusbatyr-entry-1-inputids) — Gets the IDs of entries received or read by the computation.
 
-- [Desk](entry.reference.md#type-focusbatyr-entry-1-desk) — Gets the original text cards for this result. Null for projected entries, direct writes and providers without a view. Reading the desk runs no computations.
+- [ShownCards](entry.reference.md#type-focusbatyr-entry-1-showncards) — Gets the original text cards for this result. Null for projected entries, direct writes and providers without a view. Reading these cards runs no providers or projections.
+
+## Models
+
+- [ShownCard](entry.reference.md#type-focusbatyr-showncard) — A rendered text and the exact fact version it came from.

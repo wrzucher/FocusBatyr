@@ -80,8 +80,8 @@ Words used below:
 - **E1.** Every `[Provides]` execution records the exact `EntryId`s of the facts it received or read.
 - **E2.** Every `[Provides<TView>]` execution and every `As<TView>().Resolve*Async` or `As<TView>().GetAllAsync` call records an `Episode`: the view type, each projected input (both explicit parameters and every item in `IReadOnlyList<Text>`), its source `EntryId`, the projection used, and any `Text` value produced; a computed fact links to that `EpisodeId`. Passive `As<TView>().Read*Async` calls (`ReadAsync`, `ReadEntryAsync`, `ReadAllAsync`, `ReadTextsAsync`) are read-only and record no episode.
 - **E3.** `ExplainAsync(entryId)` formats the causal tree down to external givens: providers, episodes and shown texts, staleness causes (`because`), confirmations, and retractions.
-- **E4.** A raw `Entry<T>` produced through a view exposes that version's `Desk`. Its read-only `Cards` preserve each text, source `EntryId` and fact type in projection order. Reading an old desk runs no providers or projections.
-- **E5.** A view result with no text cards has an empty desk. Entries written directly, computed without a view or read through a projection have a null `Desk`.
+- **E4.** A raw `Entry<T>` produced through a view exposes that version's text projections in `ShownCards`. Each card preserves its original text, source `EntryId` and fact type in projection order. Reading the cards runs no providers or projections.
+- **E5.** A view result with no text cards has an empty `ShownCards` list. Entries written directly, computed without a view or read through a projection have null `ShownCards`.
 
 ## D. Discovery from service registrations
 
