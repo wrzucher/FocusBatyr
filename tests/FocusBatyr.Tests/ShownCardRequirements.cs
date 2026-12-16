@@ -30,14 +30,15 @@ public sealed class ShownCardRequirements
         var newer = await store.GetEntryAsync<Notice>(second.Id, Ct);
         var older = await store.GetEntryAsync<Notice>(first.Id, Ct);
 
-        // Only the later notice had support. A typed title adds no extra text card.
+        // The editor reread the heading after seeing the price. The typed title adds no card.
         Assert.Equal(older.Value, newer.Value);
         Assert.NotEqual(older.Id, newer.Id);
+        Assert.Equivalent(new[] { label, ticket }, newer.InputIds, strict: true);
         var cards = newer.ShownCards;
         Assert.NotNull(cards);
-        Assert.Equal([label, ticket], cards.Select(card => card.Source));
-        Assert.Equal([typeof(Label), typeof(Admission)], cards.Select(card => card.FactType));
-        Assert.Equal(["Exhibit: Porcelain", "Admission: Free"], cards.Select(card => card.Text));
+        Assert.Equal([label, ticket, label], cards.Select(card => card.Source));
+        Assert.Equal([typeof(Label), typeof(Admission), typeof(Label)], cards.Select(card => card.FactType));
+        Assert.Equal(["Exhibit: Porcelain", "Admission: Free", "Exhibit: Porcelain"], cards.Select(card => card.Text));
         Assert.NotNull(older.ShownCards);
         Assert.Equal(label, Assert.Single(older.ShownCards).Source);
         Assert.Same(first.ShownCards, older.ShownCards);
@@ -112,9 +113,17 @@ internal sealed class NoticeBoard : IView
     }
 
     [Provides<NoticeBoard>]
-    public Notice Publish(GalleryTitle? title, Text<Label>? heading, IReadOnlyList<Text> rest)
+    public async Task<Notice> Publish(
+        GalleryTitle? title,
+        Text<Label>? heading,
+        IReadOnlyList<Text> rest,
+        IFacts<NoticeBoard> facts,
+        CancellationToken ct)
     {
         Publications++;
+        if (heading is not null && rest.Count > 0)
+            await facts.ReadAsync<Text<Label>>(ct);
+
         return new("Free entry");
     }
 

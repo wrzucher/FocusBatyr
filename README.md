@@ -62,8 +62,9 @@ foreach (var card in shown)
     Console.WriteLine($"{card.FactType.Name} [{card.Source.Value}] {card.Text}");
 ```
 
-- `draft.InputIds` identifies the exact fact versions the provider received or read, including typed inputs.
-- `draft.ShownCards` contains the text cards supplied to the provider in projection order.
+- `draft.InputIds` lists each fact version ID once, including typed inputs and facts the provider read repeatedly.
+- `draft.ShownCards` preserves every text card in the order the provider received it during that call,
+  including repeated cards. The calling client tracks which cards belong to each attempt.
   Reading them runs no providers or projections. A view provider that saw no text has an empty list.
   Direct writes, providers without a view and entries read through a projection have null `ShownCards`.
 - `scope.As<TView>().ReadTextsAsync()` renders the facts currently available to another view.
