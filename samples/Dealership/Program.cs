@@ -18,11 +18,17 @@ var store = provider.GetRequiredService<ScopeStore>();
 var inquiry = store.Open<Inquiry>("riverside-autos");
 await inquiry.SetAsync(new Question("Is the blue sedan you offered yesterday still available?"), "customer");
 await inquiry.SetAsync(new PreviousOffer("Blue Sedan"), "sales");
-await inquiry.SetAsync(new Inventory(["Silver Hatch"]), "lot");
+await inquiry.SetAsync(new Inventory([
+    new Car("Blue Sedan", Available: false),
+    new Car("Silver Hatch", Available: true),
+    new Car("White Estate", Available: true)
+]), "lot");
 
 var first = await inquiry.NextAsync<Attempt>();
 var draft = await first.ResolveRequiredEntryAsync<Draft>();
 ShowDraft(1, draft.Value);
+if (await first.ReadAsync<Candidates>() is not null)
+    throw new InvalidOperationException("The warehouse exposed its private candidates.");
 
 // The promotion arrives after the draft. A fresh view would now support the claim.
 await inquiry.SetAsync(new Promotion(Promotion.ZeroInterest), "finance");

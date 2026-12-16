@@ -5,16 +5,18 @@ Scoped facts, lazy providers, and typed view projections for AI agents.
 An agent answering a user works with facts of different lifetimes: prototype defaults, company guides, deal state, turn-specific answers. Different parts of the system — a consultant model, a supervisor model, a manager's UI screen — look at the same chain of facts through different projections. FocusBatyr manages three things:
 
 - **Scopes.** Nested floors declared as types (`Prototype → Company → Case → Turn`). Mutations target the scope's floor; reads walk up the chain, nearest floor wins.
-- **Facts and providers.** DI providers (`[Provides]`) compute missing or stale facts on their home floor, track causal inputs, and support expiration, explicit staleness, per-kind cascade staleness (`StaleBehavior.Cascade`), confirmation, and retraction.
+- **Facts and providers.** DI providers (`[Provides]`) compute facts for a floor (`[LivesOn<TFloor>]`) or a requesting call (`[Local]`). FocusBatyr records the inputs to each result. Floor facts support expiration, explicit staleness, cascade staleness (`StaleBehavior.Cascade`), confirmation, and retraction.
 - **Views and projections.** A view (`IView`) sees only the facts projected for it via `[Projects<TView>]` methods in DI (or `.AllowAsIs`). Providers with `[Provides<TView>]` combine known typed parameters with an open `IReadOnlyList<Text>` for `0..N` remaining text-projected facts — recording every shown input in an episode.
 
-No model client, template engine, storage, or orchestration inside: those stay in your product.
+Your application supplies the model client, templates, persistent storage and orchestration.
 
 ## Install
 
 ```powershell
 dotnet add package FocusBatyr --prerelease
 ```
+
+The sample uses `[Local]` and the `Resolve…` method names from this checkout. The `0.2.0-preview.4` package uses `Get…` for active requests and has no `[Local]` attribute.
 
 ## Run the dealership sample
 
@@ -33,9 +35,24 @@ Only the second attempt sees the promotion and the feedback.
 Run `dotnet run --project samples/Dealership -- --no-warehouse` to remove the warehouse registration.
 The consultant receives no offer card and says that availability is unknown.
 
-Two details matter when adapting the example.
+### Private inputs to a decision
+
+The sample warehouse filters inventory into `[Local] Candidates`. Its `Recommend` method receives
+those candidates as a parameter and returns an `Offer` on the inquiry. The consultant sees
+one suggestion through the offer projection. Look for `Warehouse.Find` in the printed trace.
+
+- Use `[Local]` for a single value that belongs to the requesting call. Parameters and `IFacts`
+  can reuse it within that call and its nested local calls. A direct `ResolveAsync` returns
+  the value for one operation. A later `ReadAsync` cannot retrieve it.
+- Use `[LivesOn<TFloor>]` for a result that should remain available on a floor. Its provider
+  starts with that floor's data and its own local area.
+- `Cascade` on `Offer` follows its private inputs back to the inventory. Updating inventory
+  invalidates the offer. Old entries remain available by ID for explanations.
+
+### Checking an earlier decision
 
 - **Keep the evidence with the draft.** The application stores the cards it received with each answer.
+  If a model client filters the cards after receiving them, record what it sends separately.
   Reading the view again can show newer information. Use `ExplainAsync` for human-readable diagnostics.
 - **Give each attempt its own scope.** The application passes feedback to the next attempt explicitly.
   The two attempts share the inquiry but cannot read local facts from a sibling attempt.

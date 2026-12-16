@@ -10,8 +10,13 @@ public sealed record Question(string Message);
 [LivesOn<Inquiry>]
 public sealed record PreviousOffer(string Model);
 
+public sealed record Car(string Model, bool Available);
+
 [LivesOn<Inquiry>]
-public sealed record Inventory(IReadOnlyList<string> Models);
+public sealed record Inventory(IReadOnlyList<Car> Cars);
+
+[Local]
+public sealed record Candidates(IReadOnlyList<string> Models);
 
 [LivesOn<Inquiry>]
 public sealed record Promotion(string Terms)
@@ -19,8 +24,8 @@ public sealed record Promotion(string Terms)
     public const string ZeroInterest = "Interest-free financing is available.";
 }
 
-[LivesOn<Attempt>]
-public sealed record Offer(string Previous, string? Available);
+[LivesOn<Inquiry>, StaleBehavior(StaleBehavior.Cascade)]
+public sealed record Offer(string Previous, IReadOnlyList<string> Recommendations);
 
 [LivesOn<Attempt>]
 public sealed record Feedback(string Instruction);
@@ -34,13 +39,18 @@ public sealed record Review(Feedback? Remark);
 public sealed class Warehouse
 {
     [Provides]
-    public Offer Select(PreviousOffer previous, Inventory inventory)
-    {
-        var available = inventory.Models.Contains(previous.Model)
-            ? previous.Model
-            : inventory.Models.FirstOrDefault();
+    public Candidates Find(Inventory inventory) =>
+        new(inventory.Cars.Where(car => car.Available).Select(car => car.Model).ToArray());
 
-        return new Offer(previous.Model, available);
+    [Provides]
+    public Offer Recommend(PreviousOffer previous, Candidates candidates)
+    {
+        var picks = candidates.Models
+            .OrderByDescending(model => model == previous.Model)
+            .Take(5)
+            .ToArray();
+
+        return new Offer(previous.Model, picks);
     }
 }
 
@@ -52,12 +62,14 @@ public sealed class ConsultantCards
     [Projects<Consultant>]
     public Text<Offer> Show(Offer offer)
     {
-        if (offer.Available == offer.Previous)
+        // The consultant sees one suggestion even when the warehouse found several.
+        var first = offer.Recommendations.FirstOrDefault();
+        if (first == offer.Previous)
             return new($"{offer.Previous} is still available.");
 
-        var alternative = offer.Available is null
+        var alternative = first is null
             ? "There are no alternatives today."
-            : $"We can offer {offer.Available} instead.";
+            : $"We can offer {first} instead.";
 
         return new($"{offer.Previous} is no longer available. {alternative}");
     }

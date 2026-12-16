@@ -142,5 +142,6 @@ Computes missing or stale facts as needed and projects their text.
 
 **Requirements**
 
+- L8. Open text lists place local projections after floor projections. The episode records the exact shown text and the local source entry. Passive reads after the call show only stored floor facts. — [Source](../../tests/FocusBatyr.Tests/LocalRequirements.cs)
 - V7. `As<TView>().ResolveTextsAsync()` resolves (via `ResolveAsync`, invoking providers for missing or stale kinds) and projects all kinds with a `Text<TFact>` projection for `TView`; `As<TView>().ReadTextsAsync()` projects only facts already stored in the chain without invoking any fact provider. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
 - V8. For an `[Accumulates]` kind projected to `Text<TFact>`, `IReadOnlyList<Text<TFact>>` (and `IReadOnlyList<Text>` when not requested separately) yields one `Text<TFact>` per active entry in chronological order. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)

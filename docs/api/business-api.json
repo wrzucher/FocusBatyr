@@ -168,6 +168,15 @@
           "requirements": [
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.LocalRequirements.Cascade_follows_local_inputs_down_to_the_floor_entries",
+                "name": "Cascade_follows_local_inputs_down_to_the_floor_entries",
+                "summary": "L5. `StaleBehavior.Cascade` follows local inputs to the first floor entries. Repeated resolutions reuse the result until a floor input changes, then recompute it once. `InputIds` still refer to the original direct inputs.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/LocalRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StalenessRequirements.A_computed_entry_records_exact_parameter_and_dynamic_read_entry_ids",
                 "name": "A_computed_entry_records_exact_parameter_and_dynamic_read_entry_ids",
                 "summary": "E1. Every `[Provides]` execution records the exact `EntryId`s of the facts it received or read.",
@@ -280,7 +289,7 @@
               "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.KindRequirements.A_kind_needs_a_home_and_matching_options_when_declared_twice",
                 "name": "A_kind_needs_a_home_and_matching_options_when_declared_twice",
-                "summary": "K1. Every fact kind declares its home floor and options (`[LivesOn<TFloor>]`, `[Accumulates]`, `[StaleAfter]`, `[StaleBehavior]`) via attributes, fluent `Kind<T>(...)`, or both when identical; a kind without a home floor or with conflicting declarations fails at registration.",
+                "summary": "K1. Every non-local fact kind declares its home floor and options (`[LivesOn<TFloor>]`, `[Accumulates]`, `[StaleAfter]`, `[StaleBehavior]`) via attributes, fluent `Kind<T>(...)`, or both when identical; a non-local kind without a home floor or with conflicting declarations fails at registration.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/KindRequirements.cs"
               }
@@ -1324,6 +1333,15 @@
           "requirements": [
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.LocalRequirements.An_open_list_records_the_local_card_after_the_floor_card",
+                "name": "An_open_list_records_the_local_card_after_the_floor_card",
+                "summary": "L8. Open text lists place local projections after floor projections. The episode records the exact shown text and the local source entry. Passive reads after the call show only stored floor facts.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/LocalRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ViewRequirements.Passive_text_reads_skip_providers_and_computing_reads_refresh_sources",
                 "name": "Passive_text_reads_skip_providers_and_computing_reads_refresh_sources",
                 "summary": "V7. `As<TView>().ResolveTextsAsync()` resolves (via `ResolveAsync`, invoking providers for missing or stale kinds) and projects all kinds with a `Text<TFact>` projection for `TView`; `As<TView>().ReadTextsAsync()` projects only facts already stored in the chain without invoking any fact provider.",
@@ -1529,6 +1547,48 @@
           },
           "returns": "",
           "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "LocalAttribute",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.LocalAttribute",
+        "name": "LocalAttribute",
+        "summary": "Declares that a fact kind lives in the calling provider's local area instead of on a floor.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/FactKinds.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.LocalAttribute.#ctor",
+            "name": "LocalAttribute",
+            "summary": "Declares the fact kind as call-local: it has no home floor.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/FactKinds.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.LocalRequirements.A_local_kind_has_no_home_floor_and_floor_kinds_keep_theirs",
+                "name": "A_local_kind_has_no_home_floor_and_floor_kinds_keep_theirs",
+                "summary": "L1. A `[Local]` kind has no home floor. Combining `[Local]` with `[LivesOn<TFloor>]`, `[Accumulates]`, `[StaleAfter]`, `[StaleBehavior]`, a fluent home floor or a floor-bound `Provide` fails at registration. Setting, confirming, retracting or marking a local kind stale on a floor fails.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/LocalRequirements.cs"
+              }
+            }
+          ],
           "raises": []
         }
       ],
@@ -2388,6 +2448,42 @@
             },
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.LocalRequirements.A_call_keeps_local_facts_for_itself_and_the_providers_it_calls",
+                "name": "A_call_keeps_local_facts_for_itself_and_the_providers_it_calls",
+                "summary": "L2. Each provider call has a local area before parameter binding. Typed parameters and `IFacts` look there first, then in the calling local chain up to the first floor provider. A newly computed local result belongs to the requesting call.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/LocalRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.LocalRequirements.A_floor_fact_ignores_the_local_facts_of_the_call_that_requested_it",
+                "name": "A_floor_fact_ignores_the_local_facts_of_the_call_that_requested_it",
+                "summary": "L4. A floor provider sees its own local results and reads floor facts from its home. It cannot inherit the caller's local results.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/LocalRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.LocalRequirements.A_local_cycle_is_named_and_a_floor_call_may_compute_the_same_kind_again",
+                "name": "A_local_cycle_is_named_and_a_floor_call_may_compute_the_same_kind_again",
+                "summary": "L6. A cycle of local providers throws `FocusCycleException` with the cycle. An intervening floor provider starts its own local chain.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/LocalRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.LocalRequirements.A_missing_local_note_is_checked_once_per_requesting_call",
+                "name": "A_missing_local_note_is_checked_once_per_requesting_call",
+                "summary": "L7. A local provider reading its own kind receives no previous version. A null result suppresses repeat computation in the same requesting call only.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/LocalRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ProviderRequirements.A_missing_required_input_prevents_the_provider_from_running",
                 "name": "A_missing_required_input_prevents_the_provider_from_running",
                 "summary": "P3. A required parameter (`T`) whose fact cannot be obtained stops the provider: the provider does not run, and its kind is not produced.",
@@ -2861,6 +2957,15 @@
           },
           "returns": "",
           "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.LocalRequirements.Returned_local_entries_remain_reachable_only_by_entry_id",
+                "name": "Returned_local_entries_remain_reachable_only_by_entry_id",
+                "summary": "L3. After a call returns, its private entries remain reachable by `EntryId` and in `ExplainAsync`. Ordinary reads and sibling calls cannot see them. Resolving a local kind directly from a scope returns it for that operation only.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/LocalRequirements.cs"
+              }
+            },
             {
               "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ViewRequirements.Explanations_follow_providers_episodes_and_entry_changes_to_given_facts",

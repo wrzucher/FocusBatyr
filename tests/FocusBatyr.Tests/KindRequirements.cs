@@ -10,7 +10,7 @@ public sealed class KindRequirements
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    /// <summary>K1. Every fact kind declares its home floor and options (`[LivesOn&lt;TFloor&gt;]`, `[Accumulates]`, `[StaleAfter]`, `[StaleBehavior]`) via attributes, fluent `Kind&lt;T&gt;(...)`, or both when identical; a kind without a home floor or with conflicting declarations fails at registration.</summary>
+    /// <summary>K1. Every non-local fact kind declares its home floor and options (`[LivesOn&lt;TFloor&gt;]`, `[Accumulates]`, `[StaleAfter]`, `[StaleBehavior]`) via attributes, fluent `Kind&lt;T&gt;(...)`, or both when identical; a non-local kind without a home floor or with conflicting declarations fails at registration.</summary>
     [Fact]
     [Requirement<FocusBatyrBuilder>(nameof(FocusBatyrBuilder.Kind))]
     public async Task A_kind_needs_a_home_and_matching_options_when_declared_twice()

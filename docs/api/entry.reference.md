@@ -78,4 +78,5 @@ Gets the IDs of entries received or read by the computation.
 
 **Requirements**
 
+- L5. `StaleBehavior.Cascade` follows local inputs to the first floor entries. Repeated resolutions reuse the result until a floor input changes, then recompute it once. `InputIds` still refer to the original direct inputs. — [Source](../../tests/FocusBatyr.Tests/LocalRequirements.cs)
 - E1. Every `[Provides]` execution records the exact `EntryId`s of the facts it received or read. — [Source](../../tests/FocusBatyr.Tests/StalenessRequirements.cs)

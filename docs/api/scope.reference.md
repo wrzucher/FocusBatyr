@@ -301,6 +301,10 @@ Resolves a single value, invoking its provider when needed.
 **Requirements**
 
 - D2. A closed service registered in `IServiceCollection` whose implementation type declares `[Provides]`, `[Provides<TView>]`, or `[Projects<TView>]` methods takes part as a provider or projection without `ProvidersFromAssemblyOf` or `ProjectionsFromAssemblyOf`, including a closed generic type, and is resolved by its registered service type. — [Source](../../tests/FocusBatyr.Tests/DiscoveryRequirements.cs)
+- L2. Each provider call has a local area before parameter binding. Typed parameters and `IFacts` look there first, then in the calling local chain up to the first floor provider. A newly computed local result belongs to the requesting call. — [Source](../../tests/FocusBatyr.Tests/LocalRequirements.cs)
+- L4. A floor provider sees its own local results and reads floor facts from its home. It cannot inherit the caller's local results. — [Source](../../tests/FocusBatyr.Tests/LocalRequirements.cs)
+- L6. A cycle of local providers throws `FocusCycleException` with the cycle. An intervening floor provider starts its own local chain. — [Source](../../tests/FocusBatyr.Tests/LocalRequirements.cs)
+- L7. A local provider reading its own kind receives no previous version. A null result suppresses repeat computation in the same requesting call only. — [Source](../../tests/FocusBatyr.Tests/LocalRequirements.cs)
 - P3. A required parameter (`T`) whose fact cannot be obtained stops the provider: the provider does not run, and its kind is not produced. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
 - P4. An optional parameter (`T?`) whose fact is absent arrives as `null`, and the provider runs. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
 - P6. Inside the computation of kind `T`, reading `T` (as parameter `T?`, via `IFacts`, or through a projection) returns the previous version stored on its home floor (or `null` on first computation) without invoking `T`'s provider; declaring own kind `T` as a required non-nullable parameter fails at registration. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)

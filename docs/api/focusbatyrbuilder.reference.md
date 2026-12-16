@@ -54,7 +54,7 @@ Declares the home floor and options for T.
 
 **Requirements**
 
-- K1. Every fact kind declares its home floor and options (`[LivesOn<TFloor>]`, `[Accumulates]`, `[StaleAfter]`, `[StaleBehavior]`) via attributes, fluent `Kind<T>(...)`, or both when identical; a kind without a home floor or with conflicting declarations fails at registration. — [Source](../../tests/FocusBatyr.Tests/KindRequirements.cs)
+- K1. Every non-local fact kind declares its home floor and options (`[LivesOn<TFloor>]`, `[Accumulates]`, `[StaleAfter]`, `[StaleBehavior]`) via attributes, fluent `Kind<T>(...)`, or both when identical; a non-local kind without a home floor or with conflicting declarations fails at registration. — [Source](../../tests/FocusBatyr.Tests/KindRequirements.cs)
 - K2. Two fact kinds sharing the same simple type name across different namespaces fail at registration. — [Source](../../tests/FocusBatyr.Tests/KindRequirements.cs)
 
 <a id="type-focusbatyr-focusbatyrbuilder-providersfromassemblyof"></a>

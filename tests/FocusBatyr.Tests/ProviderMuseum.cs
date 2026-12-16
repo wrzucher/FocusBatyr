@@ -180,11 +180,13 @@ internal sealed class MuseumDesk(DeskLog log) : IAsyncDisposable
 
 internal static class ProviderMuseum
 {
-    internal static ServiceProvider Build(DeskLog? log = null, TimeProvider? clock = null, bool singletonDesk = false)
+    internal static ServiceProvider Build(
+        DeskLog? log = null, TimeProvider? clock = null, bool singletonDesk = false, LocalLog? locals = null)
     {
         var services = new ServiceCollection();
         log ??= new DeskLog();
         services.AddSingleton(log);
+        services.AddSingleton(locals ?? new LocalLog());
         if (clock is not null)
         {
             services.AddSingleton(clock);

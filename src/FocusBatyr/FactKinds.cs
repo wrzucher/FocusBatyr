@@ -1,5 +1,13 @@
 namespace FocusBatyr;
 
+/// <summary>Declares that a fact kind lives in the calling provider's local area instead of on a floor.</summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Interface, Inherited = false)]
+public sealed class LocalAttribute : Attribute
+{
+    /// <summary>Declares the fact kind as call-local: it has no home floor.</summary>
+    public LocalAttribute() { }
+}
+
 /// <summary>Declares the home floor for a fact kind.</summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Interface, Inherited = false)]
 public sealed class LivesOnAttribute<TFloor> : Attribute where TFloor : IFloor
@@ -46,4 +54,7 @@ public sealed class StaleBehaviorAttribute : Attribute
     internal StaleBehavior Behavior { get; }
 }
 
-internal sealed record FactKind(Type HomeFloor, bool Accumulates, TimeSpan? StaleAfter, StaleBehavior StaleBehavior);
+internal sealed record FactKind(Type? HomeFloor, bool Accumulates, TimeSpan? StaleAfter, StaleBehavior StaleBehavior)
+{
+    internal bool Local => HomeFloor is null;
+}

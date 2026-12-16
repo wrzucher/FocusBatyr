@@ -13,6 +13,7 @@ Words used below:
 - **view** — a marker type implementing `IView` whose access and formatting of facts are defined by projections;
 - **projection** — a method marked `[Projects<TView>]` on a DI-registered service (or `.AllowAsIs<TView, TFact>()`) translating one existing `TFact` for `TView`;
 - **operation** — one top-level read or compute call on `Scope` or `IFacts<TView>` (`ResolveAsync`, `ResolveRequiredAsync`, `ResolveRequiredEntryAsync`, `GetAllAsync`, `ResolveTextsAsync`, `ReadAsync`, `ReadEntryAsync`, `ReadAllAsync`, `ReadTextsAsync`), owning one DI service scope and cycle/null-result tracking across nested calls.
+- **local area** — the private single-value entries of one provider call. The call creates it before filling parameters. After the call returns, ordinary reads no longer search it; its entries stay reachable by `EntryId`.
 - **registration** — ends at the first resolution of `ScopeStore`, when the final service collection is used to build and validate the configuration.
 
 ## F. Floors and chains
@@ -27,7 +28,7 @@ Words used below:
 
 ## K. Fact kinds and storage
 
-- **K1.** Every fact kind declares its home floor and options (`[LivesOn<TFloor>]`, `[Accumulates]`, `[StaleAfter]`, `[StaleBehavior]`) via attributes, fluent `Kind<T>(...)`, or both when identical; a kind without a home floor or with conflicting declarations fails at registration.
+- **K1.** Every non-local fact kind declares its home floor and options (`[LivesOn<TFloor>]`, `[Accumulates]`, `[StaleAfter]`, `[StaleBehavior]`) via attributes, fluent `Kind<T>(...)`, or both when identical; a non-local kind without a home floor or with conflicting declarations fails at registration.
 - **K2.** Two fact kinds sharing the same simple type name across different namespaces fail at registration.
 - **K3.** `scope.SetAsync` writes the fact directly to `scope`'s own floor, never mutating a parent floor.
 - **K4.** Setting a single-value kind on a floor again appends a newer version on that floor; reads return the newest version, while older versions remain reachable by `EntryId`.
@@ -87,3 +88,14 @@ Words used below:
 - **D3.** An implementation type found through several registrations, or through a registration and `…FromAssemblyOf`, takes part once.
 - **D4.** Open generic and keyed registrations are ignored unless their implementation type declares `[Provides]`, `[Provides<TView>]`, or `[Projects<TView>]`, in which case building the configuration fails, naming the registration; building also fails, naming both registrations, when every registration of such an implementation is shadowed by a later registration of the same service type with a different implementation.
 - **D5.** Every view named by `[Provides<TView>]`, `[Projects<TView>]`, `.AllowAsIs<TView, TFact>()`, `.Project<TView, TFact, TShown>()`, or `.Provide<TView, TFloor, TFact>()` is known without `ViewsFromAssemblyOf`.
+
+## L. Call-local kinds
+
+- **L1.** A `[Local]` kind has no home floor. Combining `[Local]` with `[LivesOn<TFloor>]`, `[Accumulates]`, `[StaleAfter]`, `[StaleBehavior]`, a fluent home floor or a floor-bound `Provide` fails at registration. Setting, confirming, retracting or marking a local kind stale on a floor fails.
+- **L2.** Each provider call has a local area before parameter binding. Typed parameters and `IFacts` look there first, then in the calling local chain up to the first floor provider. A newly computed local result belongs to the requesting call.
+- **L3.** After a call returns, its private entries remain reachable by `EntryId` and in `ExplainAsync`. Ordinary reads and sibling calls cannot see them. Resolving a local kind directly from a scope returns it for that operation only.
+- **L4.** A floor provider sees its own local results and reads floor facts from its home. It cannot inherit the caller's local results.
+- **L5.** `StaleBehavior.Cascade` follows local inputs to the first floor entries. Repeated resolutions reuse the result until a floor input changes, then recompute it once. `InputIds` still refer to the original direct inputs.
+- **L6.** A cycle of local providers throws `FocusCycleException` with the cycle. An intervening floor provider starts its own local chain.
+- **L7.** A local provider reading its own kind receives no previous version. A null result suppresses repeat computation in the same requesting call only.
+- **L8.** Open text lists place local projections after floor projections. The episode records the exact shown text and the local source entry. Passive reads after the call show only stored floor facts.
