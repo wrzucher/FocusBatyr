@@ -31,7 +31,7 @@ public sealed record Offer(string Previous, IReadOnlyList<string> Recommendation
 public sealed record Feedback(string Instruction);
 
 [LivesOn<Attempt>]
-public sealed record Draft(string Answer, IReadOnlyList<Text> Shown);
+public sealed record Draft(string Answer);
 
 [LivesOn<Attempt>]
 public sealed record Review(Feedback? Remark);
@@ -88,26 +88,30 @@ public sealed class Consultant : IView
     {
         var availability = cards.OfType<Text<Offer>>().SingleOrDefault()?.Value;
         if (availability is null)
-            return new Draft("I can't confirm availability yet.", cards);
+            return new Draft("I can't confirm availability yet.");
 
         // Simulate a model that makes an unsupported claim on the first attempt.
         var answer = cards.OfType<Text<Feedback>>().Any()
             ? availability
             : $"{availability} {Promotion.ZeroInterest}";
 
-        return new Draft(answer, cards);
+        return new Draft(answer);
     }
 }
 
 public sealed class Supervisor
 {
     [Provides]
-    public Review Check(Draft draft)
+    public async Task<Review> Check(IFacts facts)
     {
-        // This example checks just one claim against the promotion card shown with this draft.
-        var claimed = draft.Answer.Contains(Promotion.ZeroInterest, StringComparison.Ordinal);
-        var supported = draft.Shown.OfType<Text<Promotion>>()
-            .Any(card => card.Value == Promotion.ZeroInterest);
+        var draft = await facts.ReadEntryAsync<Draft>()
+            ?? throw new InvalidOperationException("There is no draft to review.");
+        var desk = draft.Desk
+            ?? throw new InvalidOperationException("This draft has no recorded desk.");
+
+        var claimed = draft.Value.Answer.Contains(Promotion.ZeroInterest, StringComparison.Ordinal);
+        var supported = desk.Cards.Any(card =>
+            card.FactType == typeof(Promotion) && card.Text == Promotion.ZeroInterest);
 
         return claimed && !supported
             ? new Review(new Feedback("Financing was not confirmed. Reply about availability only."))

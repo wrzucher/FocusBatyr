@@ -16,7 +16,7 @@ Your application supplies the model client, templates, persistent storage and or
 dotnet add package FocusBatyr --prerelease
 ```
 
-The sample uses `[Local]` and the `Resolve…` method names from this checkout. The `0.2.0-preview.4` package uses `Get…` for active requests and has no `[Local]` attribute.
+The sample uses `[Local]`, `Entry<T>.Desk` and the `Resolve…` method names from this checkout. The `0.2.0-preview.4` package uses `Get…` for active requests and predates both features.
 
 ## Run the dealership sample
 
@@ -51,11 +51,24 @@ one suggestion through the offer projection. Look for `Warehouse.Find` in the pr
 
 ### Checking an earlier decision
 
-- **Keep the evidence with the draft.** The application stores the cards it received with each answer.
-  If a model client filters the cards after receiving them, record what it sends separately.
-  Reading the view again can show newer information. Use `ExplainAsync` for human-readable diagnostics.
-- **Give each attempt its own scope.** The application passes feedback to the next attempt explicitly.
-  The two attempts share the inquiry but cannot read local facts from a sibling attempt.
+A draft contains just the answer. FocusBatyr keeps the original text cards with the result version.
+The supervisor uses `facts.ReadEntryAsync<Draft>()` to check the stored draft without asking for a new answer.
+For an older version, use its ID.
+
+```csharp
+var draft = await store.GetEntryAsync<Draft>(draftId);
+var desk = draft.Desk ?? throw new InvalidOperationException("No recorded desk.");
+foreach (var card in desk.Cards)
+    Console.WriteLine($"{card.FactType.Name} [{card.Source.Value}] {card.Text}");
+```
+
+- A raw entry from a view provider has a desk even when it received zero text cards.
+  `InputIds` also tracks typed inputs. A direct write, a provider without a view or an entry
+  read through a projection has a null desk.
+- Reading a desk never invokes a provider or projection. It reports the text supplied to the
+  provider. If a client filters cards before sending them to a model, record that request separately.
+- The application opens a separate attempt for the correction and passes the feedback explicitly.
+  The supervisor can still check the first attempt against the cards it had at the time.
 
 ## Integrating with your own services
 

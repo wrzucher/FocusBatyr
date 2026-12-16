@@ -17,3 +17,5 @@ A stored version of a fact and its write metadata.
 - [IsStale](entry.reference.md#type-focusbatyr-entry-1-isstale) — Gets whether this entry is stale on its floor.
 
 - [InputIds](entry.reference.md#type-focusbatyr-entry-1-inputids) — Gets the IDs of entries received or read by the computation.
+
+- [Desk](entry.reference.md#type-focusbatyr-entry-1-desk) — Gets the original text cards for this result. Null for projected entries, direct writes and providers without a view. Reading the desk runs no computations.

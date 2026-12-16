@@ -4,6 +4,8 @@
 
 - [AccumulatesAttribute](accumulatesattribute.md) — Declares that a kind keeps all entries active when new facts are appended.
 
+- [Desk](desk.md) — The text cards supplied to a view provider for one result version.
+
 - [Entry&lt;T&gt;](entry.md) — A stored version of a fact and its write metadata.
 
 - [FocusBatyrBuilder](focusbatyrbuilder.md) — Collects floor and fact-kind declarations for a FocusBatyr store.

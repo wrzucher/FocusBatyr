@@ -26,7 +26,7 @@ await inquiry.SetAsync(new Inventory([
 
 var first = await inquiry.NextAsync<Attempt>();
 var draft = await first.ResolveRequiredEntryAsync<Draft>();
-ShowDraft(1, draft.Value);
+ShowDraft(1, draft);
 if (await first.ReadAsync<Candidates>() is not null)
     throw new InvalidOperationException("The warehouse exposed its private candidates.");
 
@@ -50,11 +50,11 @@ Console.WriteLine($"Supervisor: {review.Value.Remark.Instruction}");
 var second = await inquiry.NextAsync<Attempt>();
 await second.SetAsync(review.Value.Remark, "supervisor");
 var revision = await second.ResolveRequiredEntryAsync<Draft>();
-ShowDraft(2, revision.Value);
+ShowDraft(2, revision);
 var final = await second.ResolveRequiredEntryAsync<Review>();
 
-if (draft.Value.Shown.OfType<Text<Promotion>>().Any() ||
-    !revision.Value.Shown.OfType<Text<Promotion>>().Any())
+var original = await store.GetEntryAsync<Draft>(draft.Id);
+if (HasPromotion(original) || !HasPromotion(revision))
     throw new InvalidOperationException("Only the second draft should see the promotion.");
 
 if (final.Value.Remark is not null ||
@@ -66,12 +66,18 @@ Console.WriteLine();
 Console.WriteLine("How the first review was reached");
 Console.WriteLine(await store.ExplainAsync(review.Id));
 
-static void ShowDraft(int number, Draft draft)
+static bool HasPromotion(Entry<Draft> draft) =>
+    Cards(draft).Any(card => card.FactType == typeof(Promotion));
+
+static IReadOnlyList<ShownCard> Cards(Entry<Draft> draft) =>
+    draft.Desk?.Cards ?? throw new InvalidOperationException("Missing consultant desk.");
+
+static void ShowDraft(int number, Entry<Draft> draft)
 {
     Console.WriteLine();
     Console.WriteLine($"Attempt {number}");
-    foreach (var card in draft.Shown)
-        Console.WriteLine($"  {card.FactType.Name}: {card.Value}");
+    foreach (var card in Cards(draft))
+        Console.WriteLine($"  {card.FactType.Name}: {card.Text}");
 
-    Console.WriteLine($"Consultant: {draft.Answer}");
+    Console.WriteLine($"Consultant: {draft.Value.Answer}");
 }

@@ -23,7 +23,9 @@ public sealed class Entry<T> where T : class
         Value = value;
     }
 
-    internal Entry(StoredEntry entry, ScopeStore store) : this(entry, store, (T)entry.Value) { }
+    // Only raw reads carry the provider's desk. Projecting a result must not disclose its inputs.
+    internal Entry(StoredEntry entry, ScopeStore store) : this(entry, store, (T)entry.Value) =>
+        Desk = entry.Desk;
 
     /// <summary>Gets the ID used to retrieve this version from the store.</summary>
     public EntryId Id => _entry.Id;
@@ -42,6 +44,10 @@ public sealed class Entry<T> where T : class
 
     /// <summary>Gets the IDs of entries received or read by the computation.</summary>
     public IReadOnlyList<EntryId> InputIds => _entry.InputIds;
+
+    /// <summary>Gets the original text cards for this result. Null for projected entries,
+    /// direct writes and providers without a view. Reading the desk runs no computations.</summary>
+    public Desk? Desk { get; }
 }
 
 internal enum EntryChangeKind { Stale, Confirm, Retract }
@@ -59,6 +65,7 @@ internal sealed class StoredEntry(
     internal DateTimeOffset CreatedAt { get; } = createdAt;
     internal FloorNode Floor { get; } = floor;
     internal ProviderExecution? Execution { get; } = execution;
+    internal Desk? Desk { get; } = execution?.Episode is { } episode ? new Desk(episode) : null;
     internal EpisodeId? EpisodeId { get; } = execution?.Episode?.Id;
     internal IReadOnlyList<StoredEntry> Inputs => Execution?.Inputs ?? [];
     internal IReadOnlyList<EntryId> InputIds => Execution?.InputIds ?? [];

@@ -33,6 +33,45 @@
       "recordEvents": []
     },
     {
+      "name": "Desk",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.Desk",
+        "name": "Desk",
+        "summary": "The text cards supplied to a view provider for one result version.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/Desk.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Desk.Cards",
+            "name": "Cards",
+            "summary": "Gets the cards in projection order, including repeated displays of the same source.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Desk.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "ShownCard",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.ShownCard",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
       "name": "Entry&lt;T&gt;",
       "node": {
         "id": "A:FocusBatyr|T:FocusBatyr.Entry`1",
@@ -182,6 +221,43 @@
                 "summary": "E1. Every `[Provides]` execution records the exact `EntryId`s of the facts it received or read.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/StalenessRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Entry`1.Desk",
+            "name": "Desk",
+            "summary": "Gets the original text cards for this result. Null for projected entries, direct writes and providers without a view. Reading the desk runs no computations.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Entry.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "Desk",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskRequirements.Equal_notices_keep_the_cards_of_their_own_version",
+                "name": "Equal_notices_keep_the_cards_of_their_own_version",
+                "summary": "E4. A raw `Entry<T>` produced through a view exposes that version's `Desk`. Its read-only `Cards` preserve each text, source `EntryId` and fact type in projection order. Reading an old desk runs no providers or projections.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeskRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskRequirements.Only_raw_view_results_expose_a_desk_even_if_empty",
+                "name": "Only_raw_view_results_expose_a_desk_even_if_empty",
+                "summary": "E5. A view result with no text cards has an empty desk. Entries written directly, computed without a view or read through a projection have a null `Desk`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeskRequirements.cs"
               }
             }
           ],
@@ -3236,6 +3312,67 @@
               }
             }
           ]
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": false
+    },
+    {
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.ShownCard",
+        "name": "ShownCard",
+        "summary": "A rendered text and the exact fact version it came from.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/Desk.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.ShownCard.Source",
+            "name": "Source",
+            "summary": "Gets the source version for retrieval by ID.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Desk.cs"
+          },
+          "type": {
+            "name": "EntryId",
+            "modelId": "A:FocusBatyr|T:FocusBatyr.EntryId",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.ShownCard.FactType",
+            "name": "FactType",
+            "summary": "Gets the kind of the source fact.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Desk.cs"
+          },
+          "type": {
+            "name": "Type",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.ShownCard.Text",
+            "name": "Text",
+            "summary": "Gets the original rendered text.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Desk.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
         }
       ],
       "methods": [],
