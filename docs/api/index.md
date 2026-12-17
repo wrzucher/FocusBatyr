@@ -4,6 +4,8 @@
 
 - [AccumulatesAttribute](accumulatesattribute.md) — Declares that a kind keeps all entries active when new facts are appended.
 
+- [AuthoredScope](authoredscope.md) — A scope handle that supplies the author for named writes.
+
 - [Entry&lt;T&gt;](entry.md) — A stored version of a fact and its write metadata.
 
 - [FocusBatyrBuilder](focusbatyrbuilder.md) — Collects floor and fact-kind declarations for a FocusBatyr store.
@@ -55,3 +57,5 @@
 ## Models
 
 - [EntryId](shared.md#type-focusbatyr-entryid) — Identifies a fact entry, including a replaced version.
+
+- [Fact&lt;T&gt;](shared.md#type-focusbatyr-fact-1) — Identifies a runtime-named fact with a specific value type.

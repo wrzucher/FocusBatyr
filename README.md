@@ -247,6 +247,29 @@ On a view, `GetAllAsync<T>()` also records the projected inputs in an episode.
 | `GetRequiredEntryAsync<T>()` | `ResolveRequiredEntryAsync<T>()` |
 | `GetTextsAsync()` | `ResolveTextsAsync()` |
 
+## Named facts
+
+Use `Fact<T>` when several facts share a CLR value type. A named fact needs no kind or provider registration.
+Names are nonblank and case-sensitive. The first write binds the name to its value type within the store.
+Writes target the current floor, while passive reads select the nearest visible entry. A missing entry returns
+null, and an empty string is present.
+
+```csharp
+var draft = new Fact<string>("Draft");
+var caption = new Fact<string>("Caption");
+
+await turn.SetAsync(caption, "Glazed stoneware", "registrar");
+var editor = turn.WithAuthor("Editor");
+var id = await editor.SetAsync(draft, "A bowl from the ceramics gallery");
+var now = await turn.ReadEntryAsync(draft);
+var original = await store.GetEntryAsync(draft, id);
+```
+
+Each write gets a new `EntryId`, including repeated writes of the same text by the same author.
+Use the fact handle and ID together to retrieve the original value and author after a replacement.
+`WithAuthor` creates a separate write handle and carries its author through `Then`, `NextAsync`, and `At`.
+Read through the original `Scope`.
+
 ## Status
 
 Preview (`0.2.0-preview.*`). The API may change until `1.0`. Guarantees are specified in [docs/requirements.md](docs/requirements.md); each requirement maps 1:1 to an automated test.

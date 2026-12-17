@@ -11,6 +11,7 @@ public sealed class ScopeStore
     private readonly Dictionary<(FloorNode? Parent, Type Floor, string Key), FloorNode> _floors = [];
     private readonly Dictionary<(FloorNode Parent, Type Floor), int> _nextNumber = [];
     private readonly Dictionary<EntryId, StoredEntry> _entries = [];
+    private readonly Dictionary<string, Type> _namedTypes = new(StringComparer.Ordinal);
     // Executions that failed or returned null have no entry to carry their input history.
     private readonly List<ProviderExecution> _executions = [];
     private readonly Dictionary<EpisodeId, Episode> _episodes = [];
@@ -32,13 +33,29 @@ public sealed class ScopeStore
     public Task<Entry<T>> GetEntryAsync<T>(EntryId id, CancellationToken ct = default) where T : class
     {
         ct.ThrowIfCancellationRequested();
+        return Task.FromResult(GetEntry<T>(id));
+    }
+
+    /// <summary>Retrieves the exact version of a named fact by ID, including a version that has been replaced.</summary>
+    /// <exception cref="KeyNotFoundException">The ID does not identify an entry in this store.</exception>
+    /// <exception cref="InvalidCastException">The ID identifies an entry with a different name or value type.</exception>
+    /// <exception cref="InvalidOperationException">The fact handle is the default value.</exception>
+    public Task<Entry<T>> GetEntryAsync<T>(Fact<T> fact, EntryId id, CancellationToken ct = default) where T : class
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(GetEntry<T>(id, fact.Name));
+    }
+
+    private Entry<T> GetEntry<T>(EntryId id, string? name = null) where T : class
+    {
+        var key = new FactKey(typeof(T), name);
         var entry = _entries[id];
-        if (entry.Kind != typeof(T))
+        if (entry.Key != key)
         {
-            throw new InvalidCastException($"Entry {id} is a {entry.Kind}, not a {typeof(T)}.");
+            throw new InvalidCastException($"Entry {id} is a {entry.Key.Description}, not a {key.Description}.");
         }
 
-        return Task.FromResult(new Entry<T>(entry, this));
+        return new Entry<T>(entry, this);
     }
 
     /// <summary>Formats an entry's causal history, including providers, view episodes, and changes.</summary>
@@ -73,7 +90,7 @@ public sealed class ScopeStore
     private Explanation Trace(StoredEntry entry, HashSet<EntryId> path, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var detail = $"{entry.Kind.Name} [{entry.Id.Value}] by {entry.Author} at {entry.CreatedAt:O}";
+        var detail = $"{entry.Key.Name ?? entry.Kind.Name} [{entry.Id.Value}] by {entry.Author} at {entry.CreatedAt:O}";
         if (!path.Add(entry.Id))
         {
             return new(detail + " (already on this path)", []);
@@ -200,15 +217,48 @@ public sealed class ScopeStore
             throw new InvalidOperationException($"Accumulating fact kind {type} cannot expire.");
         }
 
-        var entry = new StoredEntry(type, value, author, _time.GetUtcNow(), staleAfter ?? kind.StaleAfter, floor, execution);
-        _entries.Add(entry.Id, entry);
-        if (!floor.Entries.TryGetValue(type, out var active))
+        return AppendFloorEntry(floor, new FactKey(type), value, author, kind.Accumulates,
+            staleAfter ?? kind.StaleAfter, execution);
+    }
+
+    internal EntryId AppendNamed<T>(FloorNode floor, string name, T value, string author) where T : class
+    {
+        var key = NamedKey(name, typeof(T));
+        var entry = AppendFloorEntry(floor, key, value, author, accumulates: false);
+        _namedTypes.TryAdd(name, key.ValueType);
+        return entry.Id;
+    }
+
+    internal Entry<T>? ReadNamedEntry<T>(FloorNode floor, string name) where T : class
+    {
+        var key = NamedKey(name, typeof(T));
+        var entry = floor.Visible(key).FirstOrDefault();
+        return entry is null ? null : new Entry<T>(entry, this);
+    }
+
+    private FactKey NamedKey(string name, Type valueType)
+    {
+        if (_namedTypes.TryGetValue(name, out var registeredType) && registeredType != valueType)
         {
-            active = [];
-            floor.Entries.Add(type, active);
+            throw new InvalidOperationException($"Named fact '{name}' stores {registeredType}, not {valueType}.");
         }
 
-        if (!kind.Accumulates)
+        return new FactKey(valueType, name);
+    }
+
+    private StoredEntry AppendFloorEntry(
+        FloorNode floor, FactKey key, object value, string author, bool accumulates,
+        TimeSpan? staleAfter = null, ProviderExecution? execution = null)
+    {
+        var entry = new StoredEntry(key, value, author, _time.GetUtcNow(), staleAfter, floor, execution);
+        _entries.Add(entry.Id, entry);
+        if (!floor.Entries.TryGetValue(key, out var active))
+        {
+            active = [];
+            floor.Entries.Add(key, active);
+        }
+
+        if (!accumulates)
         {
             active.Clear();
         }
@@ -221,7 +271,7 @@ public sealed class ScopeStore
         LocalArea area, FloorNode chain, Type type, object value, string author, ProviderExecution execution)
     {
         // Reachable by EntryId for inputs and Explain, and absent from every floor's active list.
-        var entry = new StoredEntry(type, value, author, _time.GetUtcNow(), staleAfter: null, chain, execution);
+        var entry = new StoredEntry(new FactKey(type), value, author, _time.GetUtcNow(), staleAfter: null, chain, execution);
         _entries.Add(entry.Id, entry);
         area.Remember(entry);
         return entry;
@@ -259,14 +309,14 @@ public sealed class ScopeStore
         entry.Changes.Add(new(change, author, _time.GetUtcNow(), because));
         if (change == EntryChangeKind.Retract)
         {
-            entry.Floor.Entries[entry.Kind].Remove(entry);
+            entry.Floor.Entries[entry.Key].Remove(entry);
         }
     }
 
     internal bool IsDirectlyStale(StoredEntry entry) => entry.IsDirectlyStale(_time.GetUtcNow());
 
     internal bool IsStale(StoredEntry entry) => IsDirectlyStale(entry) ||
-        (Kind(entry.Kind).StaleBehavior == StaleBehavior.Cascade &&
+        (entry.Key.Name is null && Kind(entry.Kind).StaleBehavior == StaleBehavior.Cascade &&
             CascadeGrounds(entry).Any(input => !StillServes(entry.Floor, input)));
 
     internal IEnumerable<StoredEntry> CascadeGrounds(StoredEntry entry)
@@ -345,9 +395,13 @@ internal sealed class FloorNode(Type floor, FloorNode? parent, string key)
     internal Type Floor { get; } = floor;
     internal FloorNode? Parent { get; } = parent;
     internal string Key { get; } = key;
-    internal Dictionary<Type, List<StoredEntry>> Entries { get; } = [];
+    internal Dictionary<FactKey, List<StoredEntry>> Entries { get; } = [];
 
-    internal IReadOnlyList<StoredEntry> Active(Type type) => Entries.TryGetValue(type, out var entries) ? entries : [];
+    internal IReadOnlyList<StoredEntry> Active(Type type) => Active(new FactKey(type));
+
+    internal IEnumerable<StoredEntry> Visible(FactKey key) => Up().SelectMany(floor => floor.Active(key));
+
+    private IReadOnlyList<StoredEntry> Active(FactKey key) => Entries.TryGetValue(key, out var entries) ? entries : [];
 
     internal IEnumerable<FloorNode> Up()
     {

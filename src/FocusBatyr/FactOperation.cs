@@ -132,7 +132,7 @@ internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceP
         {
             var entries = all
                 ? leaf.Up().Reverse().SelectMany(floor => floor.Active(type))
-                : leaf.Up().SelectMany(floor => floor.Active(type)).Take(1);
+                : leaf.Visible(new FactKey(type)).Take(1);
             result = new(entries.ToArray());
         }
 

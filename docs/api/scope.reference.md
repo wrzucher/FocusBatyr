@@ -88,6 +88,8 @@ Appends a fact to the current floor and returns the new version's ID.
 
 - K3. `scope.SetAsync` writes the fact directly to `scope`'s own floor, never mutating a parent floor. — [Source](../../tests/FocusBatyr.Tests/KindRequirements.cs)
 - K4. Setting a single-value kind on a floor again appends a newer version on that floor; reads return the newest version, while older versions remain reachable by `EntryId`. — [Source](../../tests/FocusBatyr.Tests/KindRequirements.cs)
+- N1. A named fact has a nonblank, case-sensitive ordinal name. Within a store, the first write binds that name to its value type. Conflicting reads and writes fail without changing the stored value. — [Source](../../tests/FocusBatyr.Tests/NamedFactRequirements.cs)
+- N3. Each named write to the current floor records the author and returns a new EntryId, even for identical text. It replaces only that name on that floor and leaves type-based facts unchanged. — [Source](../../tests/FocusBatyr.Tests/NamedFactRequirements.cs)
 
 <a id="type-focusbatyr-scope-setasync-78c2ebf9"></a>
 
@@ -112,6 +114,54 @@ Appends a single-value fact with a per-entry staleness period.
 
 - K3. `scope.SetAsync` writes the fact directly to `scope`'s own floor, never mutating a parent floor. — [Source](../../tests/FocusBatyr.Tests/KindRequirements.cs)
 - K4. Setting a single-value kind on a floor again appends a newer version on that floor; reads return the newest version, while older versions remain reachable by `EntryId`. — [Source](../../tests/FocusBatyr.Tests/KindRequirements.cs)
+- N1. A named fact has a nonblank, case-sensitive ordinal name. Within a store, the first write binds that name to its value type. Conflicting reads and writes fail without changing the stored value. — [Source](../../tests/FocusBatyr.Tests/NamedFactRequirements.cs)
+- N3. Each named write to the current floor records the author and returns a new EntryId, even for identical text. It replaces only that name on that floor and leaves type-based facts unchanged. — [Source](../../tests/FocusBatyr.Tests/NamedFactRequirements.cs)
+
+<a id="type-focusbatyr-scope-setasync-66edd7fe"></a>
+
+#### SetAsync&lt;T&gt;
+
+Writes a named fact to the current floor and returns its new version's ID.
+
+[Source](../../src/FocusBatyr/Scope.cs)
+
+**Parameters**
+
+| Name | Type |
+| --- | --- |
+| fact | [Fact](shared.md#type-focusbatyr-fact-1)&lt;T&gt; |
+| value | T |
+| author | string |
+| ct | CancellationToken |
+
+**Returns:** Task&lt;[EntryId](shared.md#type-focusbatyr-entryid)&gt;
+
+**Requirements**
+
+- K3. `scope.SetAsync` writes the fact directly to `scope`'s own floor, never mutating a parent floor. — [Source](../../tests/FocusBatyr.Tests/KindRequirements.cs)
+- K4. Setting a single-value kind on a floor again appends a newer version on that floor; reads return the newest version, while older versions remain reachable by `EntryId`. — [Source](../../tests/FocusBatyr.Tests/KindRequirements.cs)
+- N1. A named fact has a nonblank, case-sensitive ordinal name. Within a store, the first write binds that name to its value type. Conflicting reads and writes fail without changing the stored value. — [Source](../../tests/FocusBatyr.Tests/NamedFactRequirements.cs)
+- N3. Each named write to the current floor records the author and returns a new EntryId, even for identical text. It replaces only that name on that floor and leaves type-based facts unchanged. — [Source](../../tests/FocusBatyr.Tests/NamedFactRequirements.cs)
+
+<a id="type-focusbatyr-scope-withauthor"></a>
+
+#### WithAuthor
+
+Creates a separate handle that supplies the given author for named writes.
+
+[Source](../../src/FocusBatyr/Scope.cs)
+
+**Parameters**
+
+| Name | Type |
+| --- | --- |
+| author | string |
+
+**Returns:** AuthoredScope
+
+**Requirements**
+
+- N6. WithAuthor binds an author to a separate handle for the same scope. Then, NextAsync and At preserve that author for named writes. Other handles and provider attribution remain unchanged. — [Source](../../tests/FocusBatyr.Tests/NamedFactRequirements.cs)
 
 <a id="type-focusbatyr-scope-staleasync-c6ceed7a"></a>
 
@@ -220,7 +270,7 @@ Withdraws the current floor's active entry and records the cause.
 
 - A6. `scope.RetractAsync<T>(author)` and `scope.RetractAsync<T>(author, because)` withdraw the active entry on `scope`'s floor (falling back to any entry on a higher floor) while preserving history by `EntryId`; when `scope`'s floor has no active entry, `RetractAsync` is a no-op on `T`'s home floor and throws an error on any other floor. — [Source](../../tests/FocusBatyr.Tests/StalenessRequirements.cs)
 
-<a id="type-focusbatyr-scope-readasync"></a>
+<a id="type-focusbatyr-scope-readasync-200c574f"></a>
 
 #### ReadAsync&lt;T&gt;
 
@@ -240,8 +290,32 @@ Reads a stored single value, including a stale value.
 
 - F4. A fact written on a floor is visible from that floor and every floor below it, and never from its parent or a sibling floor. — [Source](../../tests/FocusBatyr.Tests/FloorRequirements.cs)
 - F5. When several floors of a chain hold active entries of the same single-value kind, the floor nearest to the reader wins. — [Source](../../tests/FocusBatyr.Tests/FloorRequirements.cs)
+- N2. ReadAsync and ReadEntryAsync return null for a missing named fact without binding its type or invoking a provider. An empty string is a present value. — [Source](../../tests/FocusBatyr.Tests/NamedFactRequirements.cs)
 
-<a id="type-focusbatyr-scope-readentryasync"></a>
+<a id="type-focusbatyr-scope-readasync-4b4cc36c"></a>
+
+#### ReadAsync&lt;T&gt;
+
+Reads the nearest stored value of a named fact, or null if it is absent.
+
+[Source](../../src/FocusBatyr/Scope.cs)
+
+**Parameters**
+
+| Name | Type |
+| --- | --- |
+| fact | [Fact](shared.md#type-focusbatyr-fact-1)&lt;T&gt; |
+| ct | CancellationToken |
+
+**Returns:** Task&lt;T?&gt;
+
+**Requirements**
+
+- F4. A fact written on a floor is visible from that floor and every floor below it, and never from its parent or a sibling floor. — [Source](../../tests/FocusBatyr.Tests/FloorRequirements.cs)
+- F5. When several floors of a chain hold active entries of the same single-value kind, the floor nearest to the reader wins. — [Source](../../tests/FocusBatyr.Tests/FloorRequirements.cs)
+- N2. ReadAsync and ReadEntryAsync return null for a missing named fact without binding its type or invoking a provider. An empty string is a present value. — [Source](../../tests/FocusBatyr.Tests/NamedFactRequirements.cs)
+
+<a id="type-focusbatyr-scope-readentryasync-7687dd59"></a>
 
 #### ReadEntryAsync&lt;T&gt;
 
@@ -260,6 +334,30 @@ Reads a stored single entry, including a stale entry.
 **Requirements**
 
 - K6. `ReadAsync<T>()`, `ReadEntryAsync<T>()`, and `ReadAllAsync<T>()` return only facts already stored in the chain without invoking any fact provider. — [Source](../../tests/FocusBatyr.Tests/KindRequirements.cs)
+- N4. A passive named read selects the nearest visible version. A child write is invisible to its parent, siblings and other roots. — [Source](../../tests/FocusBatyr.Tests/NamedFactRequirements.cs)
+- A1. A fact without staleness rules stays fresh until replaced, marked stale, or retracted. — [Source](../../tests/FocusBatyr.Tests/StalenessRequirements.cs)
+
+<a id="type-focusbatyr-scope-readentryasync-19ec0a8b"></a>
+
+#### ReadEntryAsync&lt;T&gt;
+
+Reads the nearest stored entry of a named fact, or null if it is absent.
+
+[Source](../../src/FocusBatyr/Scope.cs)
+
+**Parameters**
+
+| Name | Type |
+| --- | --- |
+| fact | [Fact](shared.md#type-focusbatyr-fact-1)&lt;T&gt; |
+| ct | CancellationToken |
+
+**Returns:** Task&lt;Entry&lt;T&gt;?&gt;
+
+**Requirements**
+
+- K6. `ReadAsync<T>()`, `ReadEntryAsync<T>()`, and `ReadAllAsync<T>()` return only facts already stored in the chain without invoking any fact provider. — [Source](../../tests/FocusBatyr.Tests/KindRequirements.cs)
+- N4. A passive named read selects the nearest visible version. A child write is invisible to its parent, siblings and other roots. — [Source](../../tests/FocusBatyr.Tests/NamedFactRequirements.cs)
 - A1. A fact without staleness rules stays fresh until replaced, marked stale, or retracted. — [Source](../../tests/FocusBatyr.Tests/StalenessRequirements.cs)
 
 <a id="type-focusbatyr-scope-readallasync"></a>

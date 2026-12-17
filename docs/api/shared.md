@@ -17,3 +17,17 @@ Identifies a fact entry, including a replaced version.
 | Name | Type | Description |
 | --- | --- | --- |
 | Value | Guid | Gets the unique value assigned by the store. |
+
+<a id="type-focusbatyr-fact-1"></a>
+
+### Fact&lt;T&gt;
+
+[Source](../../src/FocusBatyr/Fact.cs)
+
+Identifies a runtime-named fact with a specific value type.
+
+#### Computed properties
+
+| Name | Type | Description |
+| --- | --- | --- |
+| Name | string | Gets the runtime name of the fact. |

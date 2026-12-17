@@ -16,6 +16,10 @@ A handle to the chain of floors ending at the current floor.
 
 - [SetAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-setasync-78c2ebf9) — Appends a single-value fact with a per-entry staleness period.
 
+- [SetAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-setasync-66edd7fe) — Writes a named fact to the current floor and returns its new version's ID.
+
+- [WithAuthor](scope.reference.md#type-focusbatyr-scope-withauthor) — Creates a separate handle that supplies the given author for named writes.
+
 - [StaleAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-staleasync-c6ceed7a) — Marks the current floor's active entry stale.
 
 - [StaleAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-staleasync-06b663c8) — Marks the current floor's active entry stale and records the cause.
@@ -26,9 +30,13 @@ A handle to the chain of floors ending at the current floor.
 
 - [RetractAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-retractasync-ed023b2f) — Withdraws the current floor's active entry and records the cause.
 
-- [ReadAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-readasync) — Reads a stored single value, including a stale value.
+- [ReadAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-readasync-200c574f) — Reads a stored single value, including a stale value.
 
-- [ReadEntryAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-readentryasync) — Reads a stored single entry, including a stale entry.
+- [ReadAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-readasync-4b4cc36c) — Reads the nearest stored value of a named fact, or null if it is absent.
+
+- [ReadEntryAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-readentryasync-7687dd59) — Reads a stored single entry, including a stale entry.
+
+- [ReadEntryAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-readentryasync-19ec0a8b) — Reads the nearest stored entry of a named fact, or null if it is absent.
 
 - [ReadAllAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-readallasync) — Reads stored accumulating entries in floor and append order.
 

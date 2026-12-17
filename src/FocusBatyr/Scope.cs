@@ -44,6 +44,25 @@ public sealed class Scope
     public Task<EntryId> SetAsync<T>(T value, string author, TimeSpan staleAfter, CancellationToken ct = default)
         where T : class => AppendAsync(value, author, staleAfter, ct);
 
+    /// <summary>Writes a named fact to the current floor and returns its new version's ID.</summary>
+    /// <exception cref="ArgumentNullException"><paramref name="author"/> is null.</exception>
+    /// <exception cref="InvalidOperationException">The fact handle is default or its name is bound to a different value type.</exception>
+    public Task<EntryId> SetAsync<T>(Fact<T> fact, T value, string author, CancellationToken ct = default)
+        where T : class
+    {
+        ct.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(author);
+        return Task.FromResult(_store.AppendNamed(_leaf, fact.Name, value, author));
+    }
+
+    /// <summary>Creates a separate handle that supplies the given author for named writes.</summary>
+    /// <exception cref="ArgumentNullException"><paramref name="author"/> is null.</exception>
+    public AuthoredScope WithAuthor(string author)
+    {
+        ArgumentNullException.ThrowIfNull(author);
+        return new(this, author);
+    }
+
     /// <summary>Marks the current floor's active entry stale.</summary>
     public Task StaleAsync<T>(string author, CancellationToken ct = default) where T : class =>
         ChangeAsync<T>(EntryChangeKind.Stale, author, null, ct);
@@ -68,9 +87,22 @@ public sealed class Scope
     public Task<T?> ReadAsync<T>(CancellationToken ct = default) where T : class =>
         _store.ReadAsync(_leaf, facts => facts.ReadAsync<T>(ct), ct);
 
+    /// <summary>Reads the nearest stored value of a named fact, or null if it is absent.</summary>
+    /// <exception cref="InvalidOperationException">The fact handle is default or its name is bound to a different value type.</exception>
+    public async Task<T?> ReadAsync<T>(Fact<T> fact, CancellationToken ct = default) where T : class =>
+        (await ReadEntryAsync(fact, ct))?.Value;
+
     /// <summary>Reads a stored single entry, including a stale entry.</summary>
     public Task<Entry<T>?> ReadEntryAsync<T>(CancellationToken ct = default) where T : class =>
         _store.ReadAsync(_leaf, facts => facts.ReadEntryAsync<T>(ct), ct);
+
+    /// <summary>Reads the nearest stored entry of a named fact, or null if it is absent.</summary>
+    /// <exception cref="InvalidOperationException">The fact handle is default or its name is bound to a different value type.</exception>
+    public Task<Entry<T>?> ReadEntryAsync<T>(Fact<T> fact, CancellationToken ct = default) where T : class
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(_store.ReadNamedEntry<T>(_leaf, fact.Name));
+    }
 
     /// <summary>Reads stored accumulating entries in floor and append order.</summary>
     public Task<IReadOnlyList<Entry<T>>> ReadAllAsync<T>(CancellationToken ct = default) where T : class =>

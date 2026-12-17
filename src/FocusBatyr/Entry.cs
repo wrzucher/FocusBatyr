@@ -54,12 +54,18 @@ internal enum EntryChangeKind { Stale, Confirm, Retract }
 
 internal sealed record EntryChange(EntryChangeKind Kind, string Author, DateTimeOffset At, EntryId? Because);
 
+internal readonly record struct FactKey(Type ValueType, string? Name = null)
+{
+    internal string Description => Name is null ? ValueType.ToString() : $"'{Name}' ({ValueType})";
+}
+
 internal sealed class StoredEntry(
-    Type kind, object value, string author, DateTimeOffset createdAt, TimeSpan? staleAfter,
+    FactKey key, object value, string author, DateTimeOffset createdAt, TimeSpan? staleAfter,
     FloorNode floor, ProviderExecution? execution)
 {
     internal EntryId Id { get; } = new(Guid.NewGuid());
-    internal Type Kind { get; } = kind;
+    internal FactKey Key { get; } = key;
+    internal Type Kind => Key.ValueType;
     internal object Value { get; } = value;
     internal string Author { get; } = author;
     internal DateTimeOffset CreatedAt { get; } = createdAt;
