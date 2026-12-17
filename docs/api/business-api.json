@@ -33,6 +33,160 @@
       "recordEvents": []
     },
     {
+      "name": "AuthoredScope",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.AuthoredScope",
+        "name": "AuthoredScope",
+        "summary": "A scope handle that supplies the author for named writes.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/AuthoredScope.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.AuthoredScope.SetAsync``1(FocusBatyr.Fact{``0},``0,System.Threading.CancellationToken)",
+            "name": "SetAsync&lt;T&gt;",
+            "summary": "Writes a named fact to the current floor with the bound author and returns its new version's ID.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/AuthoredScope.cs"
+          },
+          "parameters": [
+            {
+              "name": "fact",
+              "type": {
+                "name": "Fact",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.Fact`1",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "value",
+              "type": {
+                "name": "T",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "EntryId",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.EntryId",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.AuthoredScope.Then``1(System.String)",
+            "name": "Then&lt;TFloor&gt;",
+            "summary": "Opens a direct child floor with the same author.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/AuthoredScope.cs"
+          },
+          "parameters": [
+            {
+              "name": "key",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "AuthoredScope",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.AuthoredScope.NextAsync``1(System.Threading.CancellationToken)",
+            "name": "NextAsync&lt;TFloor&gt;",
+            "summary": "Opens the next sequential child floor of the specified type with the same author.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/AuthoredScope.cs"
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "AuthoredScope",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.AuthoredScope.At``1",
+            "name": "At&lt;TFloor&gt;",
+            "summary": "Returns a handle with the same author for the chain ending at the specified floor type.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/AuthoredScope.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "AuthoredScope",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
       "name": "Entry&lt;T&gt;",
       "node": {
         "id": "A:FocusBatyr|T:FocusBatyr.Entry`1",
@@ -1941,6 +2095,24 @@
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/KindRequirements.cs"
               }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedFactRequirements.The_first_write_binds_the_ordinal_name_to_one_type_per_store",
+                "name": "The_first_write_binds_the_ordinal_name_to_one_type_per_store",
+                "summary": "N1. A named fact has a nonblank, case-sensitive ordinal name. Within a store, the first write binds that name to its value type. Conflicting reads and writes fail without changing the stored value.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedFactRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedFactRequirements.Identical_draft_writes_create_distinct_versions_and_leave_other_facts_intact",
+                "name": "Identical_draft_writes_create_distinct_versions_and_leave_other_facts_intact",
+                "summary": "N3. Each named write to the current floor records the author and returns a new EntryId, even for identical text. It replaces only that name on that floor and leaves type-based facts unchanged.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedFactRequirements.cs"
+              }
             }
           ],
           "raises": []
@@ -2021,6 +2193,168 @@
                 "summary": "K4. Setting a single-value kind on a floor again appends a newer version on that floor; reads return the newest version, while older versions remain reachable by `EntryId`.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/KindRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedFactRequirements.The_first_write_binds_the_ordinal_name_to_one_type_per_store",
+                "name": "The_first_write_binds_the_ordinal_name_to_one_type_per_store",
+                "summary": "N1. A named fact has a nonblank, case-sensitive ordinal name. Within a store, the first write binds that name to its value type. Conflicting reads and writes fail without changing the stored value.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedFactRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedFactRequirements.Identical_draft_writes_create_distinct_versions_and_leave_other_facts_intact",
+                "name": "Identical_draft_writes_create_distinct_versions_and_leave_other_facts_intact",
+                "summary": "N3. Each named write to the current floor records the author and returns a new EntryId, even for identical text. It replaces only that name on that floor and leaves type-based facts unchanged.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedFactRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.SetAsync``1(FocusBatyr.Fact{``0},``0,System.String,System.Threading.CancellationToken)",
+            "name": "SetAsync&lt;T&gt;",
+            "summary": "Writes a named fact to the current floor and returns its new version's ID.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "fact",
+              "type": {
+                "name": "Fact",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.Fact`1",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "value",
+              "type": {
+                "name": "T",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "author",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "EntryId",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.EntryId",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.KindRequirements.Setting_a_fact_writes_to_the_current_floor_only",
+                "name": "Setting_a_fact_writes_to_the_current_floor_only",
+                "summary": "K3. `scope.SetAsync` writes the fact directly to `scope`'s own floor, never mutating a parent floor.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/KindRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.KindRequirements.Setting_a_single_value_replaces_the_visible_version_and_preserves_history",
+                "name": "Setting_a_single_value_replaces_the_visible_version_and_preserves_history",
+                "summary": "K4. Setting a single-value kind on a floor again appends a newer version on that floor; reads return the newest version, while older versions remain reachable by `EntryId`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/KindRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedFactRequirements.The_first_write_binds_the_ordinal_name_to_one_type_per_store",
+                "name": "The_first_write_binds_the_ordinal_name_to_one_type_per_store",
+                "summary": "N1. A named fact has a nonblank, case-sensitive ordinal name. Within a store, the first write binds that name to its value type. Conflicting reads and writes fail without changing the stored value.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedFactRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedFactRequirements.Identical_draft_writes_create_distinct_versions_and_leave_other_facts_intact",
+                "name": "Identical_draft_writes_create_distinct_versions_and_leave_other_facts_intact",
+                "summary": "N3. Each named write to the current floor records the author and returns a new EntryId, even for identical text. It replaces only that name on that floor and leaves type-based facts unchanged.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedFactRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.WithAuthor(System.String)",
+            "name": "WithAuthor",
+            "summary": "Creates a separate handle that supplies the given author for named writes.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "author",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "AuthoredScope",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedFactRequirements.The_author_follows_their_handle_through_the_floor_chain",
+                "name": "The_author_follows_their_handle_through_the_floor_chain",
+                "summary": "N6. WithAuthor binds an author to a separate handle for the same scope. Then, NextAsync and At preserve that author for named writes. Other handles and provider attribution remain unchanged.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedFactRequirements.cs"
               }
             }
           ],
@@ -2330,6 +2664,93 @@
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/FloorRequirements.cs"
               }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedFactRequirements.Missing_named_reads_do_not_bind_the_type_or_compute_a_value",
+                "name": "Missing_named_reads_do_not_bind_the_type_or_compute_a_value",
+                "summary": "N2. ReadAsync and ReadEntryAsync return null for a missing named fact without binding its type or invoking a provider. An empty string is a present value.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedFactRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.ReadAsync``1(FocusBatyr.Fact{``0},System.Threading.CancellationToken)",
+            "name": "ReadAsync&lt;T&gt;",
+            "summary": "Reads the nearest stored value of a named fact, or null if it is absent.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "fact",
+              "type": {
+                "name": "Fact",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.Fact`1",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "T",
+                "arguments": [],
+                "suffix": "?"
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FloorRequirements.A_fact_is_visible_only_on_its_floor_and_descendants",
+                "name": "A_fact_is_visible_only_on_its_floor_and_descendants",
+                "summary": "F4. A fact written on a floor is visible from that floor and every floor below it, and never from its parent or a sibling floor.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/FloorRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FloorRequirements.The_nearest_floor_wins_for_a_single_value_kind",
+                "name": "The_nearest_floor_wins_for_a_single_value_kind",
+                "summary": "F5. When several floors of a chain hold active entries of the same single-value kind, the floor nearest to the reader wins.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/FloorRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedFactRequirements.Missing_named_reads_do_not_bind_the_type_or_compute_a_value",
+                "name": "Missing_named_reads_do_not_bind_the_type_or_compute_a_value",
+                "summary": "N2. ReadAsync and ReadEntryAsync return null for a missing named fact without binding its type or invoking a provider. An empty string is a present value.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedFactRequirements.cs"
+              }
             }
           ],
           "raises": []
@@ -2379,6 +2800,99 @@
                 "summary": "K6. `ReadAsync<T>()`, `ReadEntryAsync<T>()`, and `ReadAllAsync<T>()` return only facts already stored in the chain without invoking any fact provider.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/KindRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedFactRequirements.A_display_reads_the_nearest_draft_and_does_not_share_its_override",
+                "name": "A_display_reads_the_nearest_draft_and_does_not_share_its_override",
+                "summary": "N4. A passive named read selects the nearest visible version. A child write is invisible to its parent, siblings and other roots.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedFactRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StalenessRequirements.An_entry_without_a_staleness_rule_stays_fresh_as_time_passes",
+                "name": "An_entry_without_a_staleness_rule_stays_fresh_as_time_passes",
+                "summary": "A1. A fact without staleness rules stays fresh until replaced, marked stale, or retracted.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/StalenessRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.ReadEntryAsync``1(FocusBatyr.Fact{``0},System.Threading.CancellationToken)",
+            "name": "ReadEntryAsync&lt;T&gt;",
+            "summary": "Reads the nearest stored entry of a named fact, or null if it is absent.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "fact",
+              "type": {
+                "name": "Fact",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.Fact`1",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "Entry",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": "?"
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.KindRequirements.Passive_reads_return_only_stored_facts_in_the_chain",
+                "name": "Passive_reads_return_only_stored_facts_in_the_chain",
+                "summary": "K6. `ReadAsync<T>()`, `ReadEntryAsync<T>()`, and `ReadAllAsync<T>()` return only facts already stored in the chain without invoking any fact provider.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/KindRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedFactRequirements.A_display_reads_the_nearest_draft_and_does_not_share_its_override",
+                "name": "A_display_reads_the_nearest_draft_and_does_not_share_its_override",
+                "summary": "N4. A passive named read selects the nearest visible version. A child write is invisible to its parent, siblings and other roots.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedFactRequirements.cs"
               }
             },
             {
@@ -2956,7 +3470,93 @@
             "suffix": ""
           },
           "returns": "",
-          "requirements": [],
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedFactRequirements.Exact_history_lookup_preserves_the_original_author_and_checks_the_named_kind",
+                "name": "Exact_history_lookup_preserves_the_original_author_and_checks_the_named_kind",
+                "summary": "N5. GetEntryAsync with a named fact and its EntryId returns the original version and author without invoking a provider or changing the current version. A different name, a different value type or a type-only lookup cannot retrieve that named version.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedFactRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.ScopeStore.GetEntryAsync``1(FocusBatyr.Fact{``0},FocusBatyr.EntryId,System.Threading.CancellationToken)",
+            "name": "GetEntryAsync&lt;T&gt;",
+            "summary": "Retrieves the exact version of a named fact by ID, including a version that has been replaced.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/ScopeStore.cs"
+          },
+          "parameters": [
+            {
+              "name": "fact",
+              "type": {
+                "name": "Fact",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.Fact`1",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "id",
+              "type": {
+                "name": "EntryId",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.EntryId",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "Entry",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedFactRequirements.Exact_history_lookup_preserves_the_original_author_and_checks_the_named_kind",
+                "name": "Exact_history_lookup_preserves_the_original_author_and_checks_the_named_kind",
+                "summary": "N5. GetEntryAsync with a named fact and its EntryId returns the original version and author without invoking a provider or changing the current version. A different name, a different value type or a type-only lookup cannot retrieve that named version.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedFactRequirements.cs"
+              }
+            }
+          ],
           "raises": []
         },
         {
@@ -3244,6 +3844,36 @@
       "methods": [],
       "values": [],
       "isRecord": true
+    },
+    {
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.Fact`1",
+        "name": "Fact&lt;T&gt;",
+        "summary": "Identifies a runtime-named fact with a specific value type.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/Fact.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Fact`1.Name",
+            "name": "Name",
+            "summary": "Gets the runtime name of the fact.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Fact.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": true
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": false
     },
     {
       "node": {
