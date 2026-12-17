@@ -12,14 +12,14 @@ Reads facts through the projections declared for TView.
 
 - [ReadAllAsync&lt;T&gt;](ifacts-dd9494ef.reference.md#type-focusbatyr-ifacts-1-readallasync) — Projects stored accumulating entries in floor and append order.
 
-- [GetAsync&lt;T&gt;](ifacts-dd9494ef.reference.md#type-focusbatyr-ifacts-1-getasync) — Projects a single value, computing the source when needed, or returns null when absent.
+- [ResolveAsync&lt;T&gt;](ifacts-dd9494ef.reference.md#type-focusbatyr-ifacts-1-resolveasync) — Projects a single value, computing the source when needed, or returns null when absent.
 
-- [GetRequiredAsync&lt;T&gt;](ifacts-dd9494ef.reference.md#type-focusbatyr-ifacts-1-getrequiredasync) — Projects a single value, computing the source when needed, or throws if it is unavailable.
+- [ResolveRequiredAsync&lt;T&gt;](ifacts-dd9494ef.reference.md#type-focusbatyr-ifacts-1-resolverequiredasync) — Projects a single value, computing the source when needed, or throws if it is unavailable.
 
-- [GetRequiredEntryAsync&lt;T&gt;](ifacts-dd9494ef.reference.md#type-focusbatyr-ifacts-1-getrequiredentryasync) — Projects a single entry, computing the source when needed, or throws if it is unavailable.
+- [ResolveRequiredEntryAsync&lt;T&gt;](ifacts-dd9494ef.reference.md#type-focusbatyr-ifacts-1-resolverequiredentryasync) — Projects a single entry, computing the source when needed, or throws if it is unavailable.
 
-- [GetAllAsync&lt;T&gt;](ifacts-dd9494ef.reference.md#type-focusbatyr-ifacts-1-getallasync) — Projects active accumulating entries in floor and append order.
+- [GetAllAsync&lt;T&gt;](ifacts-dd9494ef.reference.md#type-focusbatyr-ifacts-1-getallasync) — Projects stored accumulating entries and records a view episode without running a fact provider.
 
 - [ReadTextsAsync](ifacts-dd9494ef.reference.md#type-focusbatyr-ifacts-1-readtextsasync) — Projects text from stored facts, including stale facts.
 
-- [GetTextsAsync](ifacts-dd9494ef.reference.md#type-focusbatyr-ifacts-1-gettextsasync) — Computes missing or stale facts as needed and projects their text.
+- [ResolveTextsAsync](ifacts-dd9494ef.reference.md#type-focusbatyr-ifacts-1-resolvetextsasync) — Computes missing or stale facts as needed and projects their text.

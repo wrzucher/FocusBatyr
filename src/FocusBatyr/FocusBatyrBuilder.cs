@@ -162,14 +162,22 @@ public sealed class FocusBatyrBuilder
             var fluent = fluentKinds.GetValueOrDefault(type);
             if (attributed is not null && fluent is not null && attributed != fluent)
             {
+                var attributedFloor = attributed.HomeFloor;
+                var fluentFloor = fluent.HomeFloor;
+                if (attributedFloor is null || fluentFloor is null)
+                {
+                    throw new FocusConfigurationException(
+                        $"Fact kind {type} cannot be local and declare home floor {attributedFloor ?? fluentFloor}.");
+                }
+
                 throw new FocusConfigurationException(
-                    $"Fact kind {type} has conflicting attribute and fluent declarations for {attributed.HomeFloor} and {fluent.HomeFloor}.");
+                    $"Fact kind {type} has conflicting attribute and fluent declarations for {attributedFloor} and {fluentFloor}.");
             }
 
             var kind = (fluent ?? attributed)!;
-            if (!parents.ContainsKey(kind.HomeFloor))
+            if (kind.HomeFloor is { } home && !parents.ContainsKey(home))
             {
-                throw new FocusConfigurationException($"Fact kind {type} declares unregistered home floor {kind.HomeFloor}.");
+                throw new FocusConfigurationException($"Fact kind {type} declares unregistered home floor {home}.");
             }
 
             if (kind.Accumulates && (kind.StaleAfter is not null || kind.StaleBehavior == StaleBehavior.Cascade))
@@ -275,10 +283,11 @@ public sealed class FocusBatyrBuilder
                 throw new FocusConfigurationException($"Provider {provider.Name} cannot produce accumulating fact kind {provider.Kind}.");
             }
 
-            if (floor != kind.HomeFloor)
+            if (kind.Local || floor != kind.HomeFloor)
             {
-                throw new FocusConfigurationException(
-                    $"Provider {provider.Name} uses floor {floor}, but fact kind {provider.Kind} lives on {kind.HomeFloor}.");
+                throw new FocusConfigurationException(kind.Local
+                    ? $"Provider {provider.Name} cannot produce local fact kind {provider.Kind}: Provide requires the kind's home floor."
+                    : $"Provider {provider.Name} uses floor {floor}, but fact kind {provider.Kind} lives on {kind.HomeFloor}.");
             }
 
             AddProvider(provider);
@@ -324,11 +333,13 @@ public sealed class FocusBatyrBuilder
             return null;
         }
 
+        var local = attributes.Any(attribute => attribute.AttributeType == typeof(LocalAttribute));
         var homes = attributes.Where(attribute => IsGeneric(attribute.AttributeType, typeof(LivesOnAttribute<>)))
             .Select(attribute => attribute.AttributeType.GetGenericArguments()[0]).ToArray();
-        if (homes.Length == 0)
+        if (local && homes.Length != 0)
         {
-            throw new FocusConfigurationException($"Fact kind {type} needs a home floor.");
+            throw new FocusConfigurationException(
+                $"Fact kind {type} cannot be local and declare home floor {homes[0]}.");
         }
 
         if (homes.Length > 1)
@@ -336,15 +347,33 @@ public sealed class FocusBatyrBuilder
             throw new FocusConfigurationException($"Fact kind {type} declares multiple home floors {string.Join(", ", homes.AsEnumerable())}.");
         }
 
+        var accumulates = type.IsDefined(typeof(AccumulatesAttribute));
         var staleAfter = type.GetCustomAttribute<StaleAfterAttribute>();
-        return new(homes[0], type.IsDefined(typeof(AccumulatesAttribute)),
-            staleAfter is null ? null : TimeSpan.FromSeconds(staleAfter.Seconds),
-            type.GetCustomAttribute<StaleBehaviorAttribute>()?.Behavior ?? StaleBehavior.NoAction);
+        var behavior = type.GetCustomAttribute<StaleBehaviorAttribute>();
+        if (local)
+        {
+            if (accumulates || staleAfter is not null || behavior is not null)
+            {
+                throw new FocusConfigurationException(
+                    $"Local fact kind {type} cannot use [Accumulates], [StaleAfter] or [StaleBehavior].");
+            }
+
+            return new(null, false, null, StaleBehavior.NoAction);
+        }
+
+        if (homes.Length == 0)
+        {
+            throw new FocusConfigurationException($"Fact kind {type} needs a home floor.");
+        }
+
+        return new(homes[0], accumulates,
+            staleAfter is null ? null : TimeSpan.FromSeconds(staleAfter.Seconds), behavior?.Behavior ?? StaleBehavior.NoAction);
     }
 
     private static bool IsKindAttribute(Type type) =>
-        IsGeneric(type, typeof(LivesOnAttribute<>)) || type == typeof(AccumulatesAttribute) ||
-        type == typeof(StaleAfterAttribute) || type == typeof(StaleBehaviorAttribute);
+        type == typeof(LocalAttribute) || IsGeneric(type, typeof(LivesOnAttribute<>)) ||
+        type == typeof(AccumulatesAttribute) || type == typeof(StaleAfterAttribute) ||
+        type == typeof(StaleBehaviorAttribute);
 
     private static bool IsGeneric(Type type, Type definition) =>
         type.IsGenericType && type.GetGenericTypeDefinition() == definition;

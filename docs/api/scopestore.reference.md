@@ -69,4 +69,5 @@ Formats an entry's causal history, including providers, view episodes, and chang
 
 **Requirements**
 
+- L3. After a call returns, its private entries remain reachable by `EntryId` and in `ExplainAsync`. Ordinary reads and sibling calls cannot see them. Resolving a local kind directly from a scope returns it for that operation only. — [Source](../../tests/FocusBatyr.Tests/LocalRequirements.cs)
 - E3. `ExplainAsync(entryId)` formats the causal tree down to external givens: providers, episodes and shown texts, staleness causes (`because`), confirmations, and retractions. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)

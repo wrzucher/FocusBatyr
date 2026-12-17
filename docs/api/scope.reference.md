@@ -132,7 +132,7 @@ Marks the current floor's active entry stale.
 
 **Requirements**
 
-- A3. `scope.StaleAsync<T>(author)` and `scope.StaleAsync<T>(author, because)` mark the active entry on `scope`'s floor stale with author and optional cause `EntryId` (`ReadAsync<T>()` still returns its value, while the next `GetAsync<T>()` handles it as A2 handles an expired entry, on any floor); when `scope`'s floor has no active entry, `StaleAsync` is a no-op on `T`'s home floor and throws an error on any other floor. — [Source](../../tests/FocusBatyr.Tests/StalenessRequirements.cs)
+- A3. `scope.StaleAsync<T>(author)` and `scope.StaleAsync<T>(author, because)` mark the active entry on `scope`'s floor stale with author and optional cause `EntryId` (`ReadAsync<T>()` still returns its value, while the next `ResolveAsync<T>()` handles it as A2 handles an expired entry, on any floor); when `scope`'s floor has no active entry, `StaleAsync` is a no-op on `T`'s home floor and throws an error on any other floor. — [Source](../../tests/FocusBatyr.Tests/StalenessRequirements.cs)
 
 <a id="type-focusbatyr-scope-staleasync-06b663c8"></a>
 
@@ -154,7 +154,7 @@ Marks the current floor's active entry stale and records the cause.
 
 **Requirements**
 
-- A3. `scope.StaleAsync<T>(author)` and `scope.StaleAsync<T>(author, because)` mark the active entry on `scope`'s floor stale with author and optional cause `EntryId` (`ReadAsync<T>()` still returns its value, while the next `GetAsync<T>()` handles it as A2 handles an expired entry, on any floor); when `scope`'s floor has no active entry, `StaleAsync` is a no-op on `T`'s home floor and throws an error on any other floor. — [Source](../../tests/FocusBatyr.Tests/StalenessRequirements.cs)
+- A3. `scope.StaleAsync<T>(author)` and `scope.StaleAsync<T>(author, because)` mark the active entry on `scope`'s floor stale with author and optional cause `EntryId` (`ReadAsync<T>()` still returns its value, while the next `ResolveAsync<T>()` handles it as A2 handles an expired entry, on any floor); when `scope`'s floor has no active entry, `StaleAsync` is a no-op on `T`'s home floor and throws an error on any other floor. — [Source](../../tests/FocusBatyr.Tests/StalenessRequirements.cs)
 
 <a id="type-focusbatyr-scope-confirmasync"></a>
 
@@ -280,13 +280,13 @@ Reads stored accumulating entries in floor and append order.
 
 **Requirements**
 
-- K5. Setting an `[Accumulates]` kind appends to `scope`'s floor in chronological order; `ReadAllAsync<T>()` and `GetAllAsync<T>()` return all active entries from root floor to leaf floor in order, while single-value `ReadAsync<T>()` and `GetAsync<T>()` on an `[Accumulates]` kind throw an error. — [Source](../../tests/FocusBatyr.Tests/KindRequirements.cs)
+- K5. Setting an `[Accumulates]` kind appends to `scope`'s floor in chronological order; `ReadAllAsync<T>()` and `GetAllAsync<T>()` return all active entries from root floor to leaf floor in order, while single-value `ReadAsync<T>()` and `ResolveAsync<T>()` on an `[Accumulates]` kind throw an error. — [Source](../../tests/FocusBatyr.Tests/KindRequirements.cs)
 
-<a id="type-focusbatyr-scope-getasync"></a>
+<a id="type-focusbatyr-scope-resolveasync"></a>
 
-#### GetAsync&lt;T&gt;
+#### ResolveAsync&lt;T&gt;
 
-Gets a single value, computing it when needed.
+Resolves a single value, invoking its provider when needed.
 
 [Source](../../src/FocusBatyr/Scope.cs)
 
@@ -301,6 +301,10 @@ Gets a single value, computing it when needed.
 **Requirements**
 
 - D2. A closed service registered in `IServiceCollection` whose implementation type declares `[Provides]`, `[Provides<TView>]`, or `[Projects<TView>]` methods takes part as a provider or projection without `ProvidersFromAssemblyOf` or `ProjectionsFromAssemblyOf`, including a closed generic type, and is resolved by its registered service type. — [Source](../../tests/FocusBatyr.Tests/DiscoveryRequirements.cs)
+- L2. Each provider call has a local area before parameter binding. Typed parameters and `IFacts` look there first, then in the calling local chain up to the first floor provider. A newly computed local result belongs to the requesting call. — [Source](../../tests/FocusBatyr.Tests/LocalRequirements.cs)
+- L4. A floor provider sees its own local results and reads floor facts from its home. It cannot inherit the caller's local results. — [Source](../../tests/FocusBatyr.Tests/LocalRequirements.cs)
+- L6. A cycle of local providers throws `FocusCycleException` with the cycle. An intervening floor provider starts its own local chain. — [Source](../../tests/FocusBatyr.Tests/LocalRequirements.cs)
+- L7. A local provider reading its own kind receives no previous version. A null result suppresses repeat computation in the same requesting call only. — [Source](../../tests/FocusBatyr.Tests/LocalRequirements.cs)
 - P3. A required parameter (`T`) whose fact cannot be obtained stops the provider: the provider does not run, and its kind is not produced. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
 - P4. An optional parameter (`T?`) whose fact is absent arrives as `null`, and the provider runs. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
 - P6. Inside the computation of kind `T`, reading `T` (as parameter `T?`, via `IFacts`, or through a projection) returns the previous version stored on its home floor (or `null` on first computation) without invoking `T`'s provider; declaring own kind `T` as a required non-nullable parameter fails at registration. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
@@ -310,14 +314,14 @@ Gets a single value, computing it when needed.
 - P11. When a kind's home floor is not in the chain, its provider does not run; the kind is only read from floors present in the chain. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
 - P12. Providers forming a dependency cycle fail with `FocusCycleException` naming the cycle instead of hanging. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
 - P13. An exception thrown by a provider or projection is wrapped in `FocusException` naming the service and fact kind, preserving the inner exception. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
-- A7. When recomputing a stale entry on its home floor produces `null` or lacks a required input, the stale entry is withdrawn on its home floor so neither `GetAsync` nor `ReadAsync` serves the invalidated value. — [Source](../../tests/FocusBatyr.Tests/StalenessRequirements.cs)
-- V6. An `IReadOnlyList<Text>` parameter on `[Provides<TView>]` resolves (via `GetAsync`, invoking providers for missing or stale kinds) every kind that has a `Text<TFact>` projection for `TView` except kinds requested by other parameters of the same method, projects all resulting non-`null` facts, and omits absent ones. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
+- A7. When recomputing a stale entry on its home floor produces `null` or lacks a required input, the stale entry is withdrawn on its home floor so neither `ResolveAsync` nor `ReadAsync` serves the invalidated value. — [Source](../../tests/FocusBatyr.Tests/StalenessRequirements.cs)
+- V6. An `IReadOnlyList<Text>` parameter on `[Provides<TView>]` resolves (via `ResolveAsync`, invoking providers for missing or stale kinds) every kind that has a `Text<TFact>` projection for `TView` except kinds requested by other parameters of the same method, projects all resulting non-`null` facts, and omits absent ones. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
 
-<a id="type-focusbatyr-scope-getrequiredasync"></a>
+<a id="type-focusbatyr-scope-resolverequiredasync"></a>
 
-#### GetRequiredAsync&lt;T&gt;
+#### ResolveRequiredAsync&lt;T&gt;
 
-Gets a single value, computing it when needed, or throws if it is unavailable.
+Resolves a single value, invoking its provider when needed, or throws if it is unavailable.
 
 [Source](../../src/FocusBatyr/Scope.cs)
 
@@ -331,13 +335,13 @@ Gets a single value, computing it when needed, or throws if it is unavailable.
 
 **Requirements**
 
-- P14. `GetAsync<T>()` computes the fact and its missing or stale dependencies on demand and returns `null` when unavailable; `GetRequiredAsync<T>()` and `GetRequiredEntryAsync<T>()` throw `FocusMissingFactException` with the `Explain` trace of why the fact could not be produced. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
+- P14. `ResolveAsync<T>()` computes the fact and its missing or stale dependencies on demand and returns `null` when unavailable; `ResolveRequiredAsync<T>()` and `ResolveRequiredEntryAsync<T>()` throw `FocusMissingFactException` with the `Explain` trace of why the fact could not be produced. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
 
-<a id="type-focusbatyr-scope-getrequiredentryasync"></a>
+<a id="type-focusbatyr-scope-resolverequiredentryasync"></a>
 
-#### GetRequiredEntryAsync&lt;T&gt;
+#### ResolveRequiredEntryAsync&lt;T&gt;
 
-Gets a single entry, computing it when needed, or throws if it is unavailable.
+Resolves a single entry, invoking its provider when needed, or throws if it is unavailable.
 
 [Source](../../src/FocusBatyr/Scope.cs)
 
@@ -352,7 +356,7 @@ Gets a single entry, computing it when needed, or throws if it is unavailable.
 **Requirements**
 
 - P2. Providers are resolved from DI within the current operation's service scope; the author recorded on a computed entry is the provider class's type name. — [Source](../../tests/FocusBatyr.Tests/ProviderRequirements.cs)
-- A4. When a kind is configured with `StaleBehavior.Cascade`, its entry is stale as soon as any input it was computed from is no longer the entry the chain serves (a newer version on any floor of the chain, an override on a lower floor, or a retraction). Before serving such a kind, `GetAsync<T>()` first refreshes its stale inputs (marked by `StaleAsync` or expired by `StaleAfter`) through `GetAsync`: an input whose refreshed entry keeps the same `EntryId` leaves the derived entry fresh, while an input recomputed into a new entry or withdrawn makes `GetAsync<T>()` recompute the derived entry. When configured with `StaleBehavior.NoAction` (the default), changes of its inputs leave the derived entry fresh. — [Source](../../tests/FocusBatyr.Tests/StalenessRequirements.cs)
+- A4. When a kind is configured with `StaleBehavior.Cascade`, its entry is stale as soon as any input it was computed from is no longer the entry the chain serves (a newer version on any floor of the chain, an override on a lower floor, or a retraction). Before serving such a kind, `ResolveAsync<T>()` first refreshes its stale inputs (marked by `StaleAsync` or expired by `StaleAfter`) through `ResolveAsync`: an input whose refreshed entry keeps the same `EntryId` leaves the derived entry fresh, while an input recomputed into a new entry or withdrawn makes `ResolveAsync<T>()` recompute the derived entry. When configured with `StaleBehavior.NoAction` (the default), changes of its inputs leave the derived entry fresh. — [Source](../../tests/FocusBatyr.Tests/StalenessRequirements.cs)
 
 <a id="type-focusbatyr-scope-getallasync"></a>
 
@@ -389,4 +393,4 @@ Reads the current chain through the specified view's projections.
 - D5. Every view named by `[Provides<TView>]`, `[Projects<TView>]`, `.AllowAsIs<TView, TFact>()`, `.Project<TView, TFact, TShown>()`, or `.Provide<TView, TFloor, TFact>()` is known without `ViewsFromAssemblyOf`. — [Source](../../tests/FocusBatyr.Tests/DiscoveryRequirements.cs)
 - V1. `[Provides<TView>]` and `scope.As<TView>()` read every fact through `TView`'s projections; there are no global viewless projections — every projection names an explicit `TView` (a single method may carry multiple `[Projects<...>]` attributes to share logic across views). Raw `[Provides]` receives raw facts and fails at registration if it requests `Text` or `Text<TFact>`. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
 - V4. Requesting a parameter (`TFact`, `TShown`, or `Text<TFact>`) in `[Provides<TView>]` when `TView` has no matching projection fails at registration (and throws `FocusConfigurationException` when called on `As<TView>()`). Duplicate projections for `(TView, TFact, TShown)` or two projections producing the same custom `TShown` for `TView` fail at registration. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
-- E2. Every `[Provides<TView>]` execution and every computing `As<TView>().Get*Async` call records an `Episode`: the view type, each projected input (both explicit parameters and every item in `IReadOnlyList<Text>`), its source `EntryId`, the projection used, and any `Text` value produced; a computed fact links to that `EpisodeId`. Passive `As<TView>().Read*Async` calls (`ReadAsync`, `ReadEntryAsync`, `ReadAllAsync`, `ReadTextsAsync`) are read-only and record no episode. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
+- E2. Every `[Provides<TView>]` execution and every `As<TView>().Resolve*Async` or `As<TView>().GetAllAsync` call records an `Episode`: the view type, each projected input (both explicit parameters and every item in `IReadOnlyList<Text>`), its source `EntryId`, the projection used, and any `Text` value produced; a computed fact links to that `EpisodeId`. Passive `As<TView>().Read*Async` calls (`ReadAsync`, `ReadEntryAsync`, `ReadAllAsync`, `ReadTextsAsync`) are read-only and record no episode. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)

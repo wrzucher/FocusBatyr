@@ -144,8 +144,13 @@ public sealed class ScopeStore
 
     internal int HomeDepth(Type fact)
     {
+        if (Kind(fact).HomeFloor is not Type home)
+        {
+            return int.MaxValue;
+        }
+
         var depth = 0;
-        for (Type? floor = Kind(fact).HomeFloor; floor is not null; floor = _configuration.Parents[floor])
+        for (Type? floor = home; floor is not null; floor = _configuration.Parents[floor])
         {
             depth++;
         }
@@ -185,6 +190,11 @@ public sealed class ScopeStore
         ProviderExecution? execution = null)
     {
         var kind = Kind(type);
+        if (kind.Local)
+        {
+            throw new InvalidOperationException($"Fact kind {type} is local and cannot be written to a floor.");
+        }
+
         if (kind.Accumulates && staleAfter is not null)
         {
             throw new InvalidOperationException($"Accumulating fact kind {type} cannot expire.");
@@ -207,9 +217,24 @@ public sealed class ScopeStore
         return entry;
     }
 
+    internal StoredEntry AppendLocal(
+        LocalArea area, FloorNode chain, Type type, object value, string author, ProviderExecution execution)
+    {
+        // Reachable by EntryId for inputs and Explain, and absent from every floor's active list.
+        var entry = new StoredEntry(type, value, author, _time.GetUtcNow(), staleAfter: null, chain, execution);
+        _entries.Add(entry.Id, entry);
+        area.Remember(entry);
+        return entry;
+    }
+
     internal void Change(FloorNode floor, Type type, EntryChangeKind change, string author, EntryId? because)
     {
         var kind = Kind(type);
+        if (kind.Local)
+        {
+            throw new InvalidOperationException($"Fact kind {type} is local and has no floor entry.");
+        }
+
         if (kind.Accumulates)
         {
             throw new InvalidOperationException($"Accumulating fact kind {type} does not support {change}.");
@@ -242,13 +267,45 @@ public sealed class ScopeStore
 
     internal bool IsStale(StoredEntry entry) => IsDirectlyStale(entry) ||
         (Kind(entry.Kind).StaleBehavior == StaleBehavior.Cascade &&
-            entry.Inputs.Any(input => input.Kind != entry.Kind && !StillServes(entry.Floor, input)));
+            CascadeGrounds(entry).Any(input => !StillServes(entry.Floor, input)));
+
+    internal IEnumerable<StoredEntry> CascadeGrounds(StoredEntry entry)
+    {
+        var grounds = new List<StoredEntry>();
+        Collect(entry);
+        return grounds;
+
+        void Collect(StoredEntry current)
+        {
+            foreach (var input in current.Inputs)
+            {
+                if (input.Kind == entry.Kind)
+                {
+                    continue;
+                }
+
+                if (Kind(input.Kind).Local)
+                {
+                    Collect(input);
+                }
+                else
+                {
+                    grounds.Add(input);
+                }
+            }
+        }
+    }
 
     internal bool StillServes(FloorNode chain, StoredEntry input, bool includeStale = false)
     {
         var kind = Kind(input.Kind);
+        if (kind.HomeFloor is not Type home)
+        {
+            return false;
+        }
+
         bool Candidate(StoredEntry entry) => !IsDirectlyStale(entry) || (includeStale && entry == input) ||
-            (entry.Floor.Floor == kind.HomeFloor && Provider(input.Kind) is not null);
+            (entry.Floor.Floor == home && Provider(input.Kind) is not null);
 
         if (kind.Accumulates)
         {

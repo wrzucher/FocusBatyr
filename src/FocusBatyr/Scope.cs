@@ -76,17 +76,17 @@ public sealed class Scope
     public Task<IReadOnlyList<Entry<T>>> ReadAllAsync<T>(CancellationToken ct = default) where T : class =>
         _store.ReadAsync(_leaf, facts => facts.ReadAllAsync<T>(ct), ct);
 
-    /// <summary>Gets a single value, computing it when needed.</summary>
-    public Task<T?> GetAsync<T>(CancellationToken ct = default) where T : class =>
-        _store.ReadAsync(_leaf, facts => facts.GetAsync<T>(ct), ct);
+    /// <summary>Resolves a single value, invoking its provider when needed.</summary>
+    public Task<T?> ResolveAsync<T>(CancellationToken ct = default) where T : class =>
+        _store.ReadAsync(_leaf, facts => facts.ResolveAsync<T>(ct), ct);
 
-    /// <summary>Gets a single value, computing it when needed, or throws if it is unavailable.</summary>
-    public Task<T> GetRequiredAsync<T>(CancellationToken ct = default) where T : class =>
-        _store.ReadAsync(_leaf, facts => facts.GetRequiredAsync<T>(ct), ct);
+    /// <summary>Resolves a single value, invoking its provider when needed, or throws if it is unavailable.</summary>
+    public Task<T> ResolveRequiredAsync<T>(CancellationToken ct = default) where T : class =>
+        _store.ReadAsync(_leaf, facts => facts.ResolveRequiredAsync<T>(ct), ct);
 
-    /// <summary>Gets a single entry, computing it when needed, or throws if it is unavailable.</summary>
-    public Task<Entry<T>> GetRequiredEntryAsync<T>(CancellationToken ct = default) where T : class =>
-        _store.ReadAsync(_leaf, facts => facts.GetRequiredEntryAsync<T>(ct), ct);
+    /// <summary>Resolves a single entry, invoking its provider when needed, or throws if it is unavailable.</summary>
+    public Task<Entry<T>> ResolveRequiredEntryAsync<T>(CancellationToken ct = default) where T : class =>
+        _store.ReadAsync(_leaf, facts => facts.ResolveRequiredEntryAsync<T>(ct), ct);
 
     /// <summary>Gets stored accumulating entries in floor and append order.</summary>
     public Task<IReadOnlyList<Entry<T>>> GetAllAsync<T>(CancellationToken ct = default) where T : class =>

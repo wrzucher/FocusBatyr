@@ -54,20 +54,20 @@ public interface IFacts<TView> where TView : IView
     Task<IReadOnlyList<Entry<T>>> ReadAllAsync<T>(CancellationToken ct = default) where T : class;
 
     /// <summary>Projects a single value, computing the source when needed, or returns <see langword="null"/> when absent.</summary>
-    Task<T?> GetAsync<T>(CancellationToken ct = default) where T : class;
+    Task<T?> ResolveAsync<T>(CancellationToken ct = default) where T : class;
 
     /// <summary>Projects a single value, computing the source when needed, or throws if it is unavailable.</summary>
-    Task<T> GetRequiredAsync<T>(CancellationToken ct = default) where T : class;
+    Task<T> ResolveRequiredAsync<T>(CancellationToken ct = default) where T : class;
 
     /// <summary>Projects a single entry, computing the source when needed, or throws if it is unavailable.</summary>
-    Task<Entry<T>> GetRequiredEntryAsync<T>(CancellationToken ct = default) where T : class;
+    Task<Entry<T>> ResolveRequiredEntryAsync<T>(CancellationToken ct = default) where T : class;
 
-    /// <summary>Projects active accumulating entries in floor and append order.</summary>
+    /// <summary>Projects stored accumulating entries and records a view episode without running a fact provider.</summary>
     Task<IReadOnlyList<Entry<T>>> GetAllAsync<T>(CancellationToken ct = default) where T : class;
 
     /// <summary>Projects text from stored facts, including stale facts.</summary>
     Task<IReadOnlyList<Text>> ReadTextsAsync(CancellationToken ct = default);
 
     /// <summary>Computes missing or stale facts as needed and projects their text.</summary>
-    Task<IReadOnlyList<Text>> GetTextsAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<Text>> ResolveTextsAsync(CancellationToken ct = default);
 }

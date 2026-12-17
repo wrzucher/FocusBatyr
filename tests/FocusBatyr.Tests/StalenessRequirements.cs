@@ -21,18 +21,18 @@ public sealed class StalenessRequirements
 
         // The label is read years later, then replaced.
         clock.Now += TimeSpan.FromDays(1000);
-        var beforeReplacement = await museum.GetRequiredEntryAsync<Label>(Ct);
+        var beforeReplacement = await museum.ResolveRequiredEntryAsync<Label>(Ct);
         var replacement = await museum.SetAsync(new Label("Glazed vessels"), "registrar", Ct);
 
         // Time did not expire the original label, and the replacement is fresh.
         Assert.Equal(original, beforeReplacement.Id);
         Assert.False(beforeReplacement.IsStale);
-        var current = await museum.GetRequiredEntryAsync<Label>(Ct);
+        var current = await museum.ResolveRequiredEntryAsync<Label>(Ct);
         Assert.Equal(replacement, current.Id);
         Assert.False(current.IsStale);
     }
 
-    /// <summary>A2. A fact with `[StaleAfter]` (or `staleAfter` on `SetAsync`) becomes stale after that period measured by `TimeProvider`. `ReadAsync&lt;T&gt;()` and `ReadEntryAsync&lt;T&gt;()` still return the expired entry, marked stale; `GetAsync&lt;T&gt;()` recomputes it on the kind's home floor when the kind has a provider, and otherwise treats the expired entry as absent: it reads further up the chain or from the home floor's provider, and returns `null` when neither yields a value.</summary>
+    /// <summary>A2. A fact with `[StaleAfter]` (or `staleAfter` on `SetAsync`) becomes stale after that period measured by `TimeProvider`. `ReadAsync&lt;T&gt;()` and `ReadEntryAsync&lt;T&gt;()` still return the expired entry, marked stale; `ResolveAsync&lt;T&gt;()` recomputes it on the kind's home floor when the kind has a provider, and otherwise treats the expired entry as absent: it reads further up the chain or from the home floor's provider, and returns `null` when neither yields a value.</summary>
     [Fact]
     [Requirement<Entry<TimedCount>>(nameof(Entry<TimedCount>.IsStale))]
     public async Task Expiration_is_visible_to_passive_reads_and_computing_reads_refresh_or_fall_back()
@@ -43,7 +43,7 @@ public sealed class StalenessRequirements
         var exhibit = ProviderMuseum.Open(services);
         var museum = exhibit.At<Museum>();
         var visit = exhibit.Then<Turn>("morning");
-        var count = await visit.GetRequiredEntryAsync<TimedCount>(Ct);
+        var count = await visit.ResolveRequiredEntryAsync<TimedCount>(Ct);
         var backup = await museum.SetAsync(new TimedCaption("Museum caption"), "desk", TimeSpan.FromHours(1), Ct);
         var local = await exhibit.SetAsync(new TimedCaption("Exhibit caption"), "installer", Ct);
         await visit.SetAsync(new Label("Today's label"), "desk", staleAfter: TimeSpan.FromSeconds(10), ct: Ct);
@@ -57,18 +57,18 @@ public sealed class StalenessRequirements
         Assert.True((await exhibit.ReadEntryAsync<TimedCount>(Ct))?.IsStale);
         Assert.Equal(temporaryOverride, (await visit.ReadEntryAsync<TimedCount>(Ct))?.Id);
         Assert.True((await visit.ReadEntryAsync<Label>(Ct))?.IsStale);
-        var refreshed = await visit.GetRequiredEntryAsync<TimedCount>(Ct);
+        var refreshed = await visit.ResolveRequiredEntryAsync<TimedCount>(Ct);
 
         // Computing reads use the fresh home count or fall back to the caption at the museum.
         Assert.NotEqual(count.Id, refreshed.Id);
         Assert.Equal(refreshed.Id, (await exhibit.ReadEntryAsync<TimedCount>(Ct))?.Id);
         Assert.False(refreshed.IsStale);
         Assert.Equal(2, refreshed.Value.Number);
-        Assert.Equal(backup, (await visit.GetRequiredEntryAsync<TimedCaption>(Ct)).Id);
-        Assert.Null(await visit.GetAsync<Label>(Ct));
+        Assert.Equal(backup, (await visit.ResolveRequiredEntryAsync<TimedCaption>(Ct)).Id);
+        Assert.Null(await visit.ResolveAsync<Label>(Ct));
     }
 
-    /// <summary>A3. `scope.StaleAsync&lt;T&gt;(author)` and `scope.StaleAsync&lt;T&gt;(author, because)` mark the active entry on `scope`'s floor stale with author and optional cause `EntryId` (`ReadAsync&lt;T&gt;()` still returns its value, while the next `GetAsync&lt;T&gt;()` handles it as A2 handles an expired entry, on any floor); when `scope`'s floor has no active entry, `StaleAsync` is a no-op on `T`'s home floor and throws an error on any other floor.</summary>
+    /// <summary>A3. `scope.StaleAsync&lt;T&gt;(author)` and `scope.StaleAsync&lt;T&gt;(author, because)` mark the active entry on `scope`'s floor stale with author and optional cause `EntryId` (`ReadAsync&lt;T&gt;()` still returns its value, while the next `ResolveAsync&lt;T&gt;()` handles it as A2 handles an expired entry, on any floor); when `scope`'s floor has no active entry, `StaleAsync` is a no-op on `T`'s home floor and throws an error on any other floor.</summary>
     [Fact]
     [Requirement<Scope>(nameof(Scope.StaleAsync))]
     public async Task Staling_targets_the_current_floor_and_refreshes_only_at_home()
@@ -89,7 +89,7 @@ public sealed class StalenessRequirements
         await visit.SetAsync(visitCaption, "visit desk", Ct);
         await exhibit.StaleAsync<ExhibitTicket>("desk", Ct);
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await visit.StaleAsync<ExhibitTicket>("desk", Ct));
-        var first = await exhibit.GetRequiredEntryAsync<ExhibitTicket>(Ct);
+        var first = await exhibit.ResolveRequiredEntryAsync<ExhibitTicket>(Ct);
         var local = new ExhibitTicket(Guid.NewGuid());
         var localId = await visit.SetAsync(local, "visit desk", Ct);
 
@@ -97,11 +97,11 @@ public sealed class StalenessRequirements
         await visit.StaleAsync<ExhibitTicket>("visit desk", first.Id, Ct);
         Assert.Equal(local, await visit.ReadAsync<ExhibitTicket>(Ct));
         Assert.True((await visit.ReadEntryAsync<ExhibitTicket>(Ct))?.IsStale);
-        Assert.Equal(first.Id, (await visit.GetRequiredEntryAsync<ExhibitTicket>(Ct)).Id);
+        Assert.Equal(first.Id, (await visit.ResolveRequiredEntryAsync<ExhibitTicket>(Ct)).Id);
         Assert.Equal(1, log.ExhibitTickets);
         await exhibit.StaleAsync<ExhibitTicket>("desk", localId, Ct);
         Assert.True((await exhibit.ReadEntryAsync<ExhibitTicket>(Ct))?.IsStale);
-        var next = await visit.GetRequiredEntryAsync<ExhibitTicket>(Ct);
+        var next = await visit.ResolveRequiredEntryAsync<ExhibitTicket>(Ct);
 
         // The override remains available to passive readers and the home provider issued a new ticket.
         Assert.Equal(localId, (await visit.ReadEntryAsync<ExhibitTicket>(Ct))?.Id);
@@ -120,16 +120,16 @@ public sealed class StalenessRequirements
         Assert.Equal(visitCaption, await visit.ReadAsync<TimedCaption>(Ct));
 
         // The museum has a backup label, the exhibit can count, and no one has a backup caption.
-        Assert.Equal(museumLabel, await visit.GetAsync<Label>(Ct));
-        Assert.Equal(new TimedCount(1), await visit.GetAsync<TimedCount>(Ct));
+        Assert.Equal(museumLabel, await visit.ResolveAsync<Label>(Ct));
+        Assert.Equal(new TimedCount(1), await visit.ResolveAsync<TimedCount>(Ct));
         Assert.Equal(1, log.TimedCounts);
         Assert.Equal(new TimedCount(1), await exhibit.ReadAsync<TimedCount>(Ct));
-        Assert.Null(await visit.GetAsync<TimedCaption>(Ct));
+        Assert.Null(await visit.ResolveAsync<TimedCaption>(Ct));
     }
 
-    /// <summary>A4. When a kind is configured with `StaleBehavior.Cascade`, its entry is stale as soon as any input it was computed from is no longer the entry the chain serves (a newer version on any floor of the chain, an override on a lower floor, or a retraction). Before serving such a kind, `GetAsync&lt;T&gt;()` first refreshes its stale inputs (marked by `StaleAsync` or expired by `StaleAfter`) through `GetAsync`: an input whose refreshed entry keeps the same `EntryId` leaves the derived entry fresh, while an input recomputed into a new entry or withdrawn makes `GetAsync&lt;T&gt;()` recompute the derived entry. When configured with `StaleBehavior.NoAction` (the default), changes of its inputs leave the derived entry fresh.</summary>
+    /// <summary>A4. When a kind is configured with `StaleBehavior.Cascade`, its entry is stale as soon as any input it was computed from is no longer the entry the chain serves (a newer version on any floor of the chain, an override on a lower floor, or a retraction). Before serving such a kind, `ResolveAsync&lt;T&gt;()` first refreshes its stale inputs (marked by `StaleAsync` or expired by `StaleAfter`) through `ResolveAsync`: an input whose refreshed entry keeps the same `EntryId` leaves the derived entry fresh, while an input recomputed into a new entry or withdrawn makes `ResolveAsync&lt;T&gt;()` recompute the derived entry. When configured with `StaleBehavior.NoAction` (the default), changes of its inputs leave the derived entry fresh.</summary>
     [Fact]
-    [Requirement<Scope>(nameof(Scope.GetRequiredEntryAsync))]
+    [Requirement<Scope>(nameof(Scope.ResolveRequiredEntryAsync))]
     public async Task Cascade_uses_the_home_chain_and_refreshes_inputs()
     {
         // The museum owns the caption, the exhibit derives captions and one visit has a reader.
@@ -139,21 +139,21 @@ public sealed class StalenessRequirements
         var museum = exhibit.At<Museum>();
         var visit = exhibit.Then<Turn>("morning");
         var deskCaption = await museum.SetAsync(new TimedCaption("Museum"), "desk", TimeSpan.FromHours(1), Ct);
-        var live = await visit.GetRequiredEntryAsync<LiveCaption>(Ct);
-        var cached = await visit.GetRequiredEntryAsync<CachedCaption>(Ct);
-        var visitorCaption = await visit.GetRequiredEntryAsync<VisitorCaption>(Ct);
+        var live = await visit.ResolveRequiredEntryAsync<LiveCaption>(Ct);
+        var cached = await visit.ResolveRequiredEntryAsync<CachedCaption>(Ct);
+        var visitorCaption = await visit.ResolveRequiredEntryAsync<VisitorCaption>(Ct);
 
         // A new museum caption replaces the original, followed by an exhibit override.
         await museum.SetAsync(new TimedCaption("Collection"), "desk", TimeSpan.FromHours(1), Ct);
         await exhibit.ConfirmAsync<LiveCaption>("registrar", Ct);
         Assert.True((await visit.ReadEntryAsync<LiveCaption>(Ct))?.IsStale);
-        var updatedVisitor = await visit.GetRequiredEntryAsync<VisitorCaption>(Ct);
-        var changed = await visit.GetRequiredEntryAsync<LiveCaption>(Ct);
+        var updatedVisitor = await visit.ResolveRequiredEntryAsync<VisitorCaption>(Ct);
+        var changed = await visit.ResolveRequiredEntryAsync<LiveCaption>(Ct);
         Assert.NotEqual(live.Id, changed.Id);
         Assert.NotEqual(visitorCaption.Id, updatedVisitor.Id);
         Assert.Equal("Collection", updatedVisitor.Value.Value);
         var overrideId = await exhibit.SetAsync(new TimedCaption("Exhibit"), "desk", Ct);
-        var overridden = await visit.GetRequiredEntryAsync<LiveCaption>(Ct);
+        var overridden = await visit.ResolveRequiredEntryAsync<LiveCaption>(Ct);
         Assert.Equal(overrideId, Assert.Single(overridden.InputIds));
         Assert.Equal("Exhibit", overridden.Value.Value);
 
@@ -162,33 +162,33 @@ public sealed class StalenessRequirements
         var otherVisit = exhibit.Then<Turn>("afternoon");
         Assert.False((await visit.ReadEntryAsync<LiveCaption>(Ct))?.IsStale);
         Assert.False((await otherVisit.ReadEntryAsync<LiveCaption>(Ct))?.IsStale);
-        Assert.Equal(overridden.Id, (await visit.GetRequiredEntryAsync<LiveCaption>(Ct)).Id);
-        Assert.Equal(overridden.Id, (await otherVisit.GetRequiredEntryAsync<LiveCaption>(Ct)).Id);
+        Assert.Equal(overridden.Id, (await visit.ResolveRequiredEntryAsync<LiveCaption>(Ct)).Id);
+        Assert.Equal(overridden.Id, (await otherVisit.ResolveRequiredEntryAsync<LiveCaption>(Ct)).Id);
 
         // A confirmed input retains its ID, then expiration and retraction restore the museum caption.
         await exhibit.StaleAsync<TimedCaption>("desk", Ct);
         await exhibit.ConfirmAsync<TimedCaption>("registrar", Ct);
-        Assert.Equal(overridden.Id, (await visit.GetRequiredEntryAsync<LiveCaption>(Ct)).Id);
+        Assert.Equal(overridden.Id, (await visit.ResolveRequiredEntryAsync<LiveCaption>(Ct)).Id);
         clock.Now += TimeSpan.FromSeconds(10);
-        var expired = await visit.GetRequiredEntryAsync<LiveCaption>(Ct);
+        var expired = await visit.ResolveRequiredEntryAsync<LiveCaption>(Ct);
         Assert.Equal("Collection", expired.Value.Value);
         Assert.NotEqual(overridden.Id, expired.Id);
         var local = await exhibit.SetAsync(new TimedCaption("Exhibit"), "registrar", Ct);
-        Assert.Equal(local, Assert.Single((await visit.GetRequiredEntryAsync<LiveCaption>(Ct)).InputIds));
+        Assert.Equal(local, Assert.Single((await visit.ResolveRequiredEntryAsync<LiveCaption>(Ct)).InputIds));
         await exhibit.RetractAsync<TimedCaption>("registrar", Ct);
-        Assert.Equal("Collection", (await visit.GetRequiredAsync<LiveCaption>(Ct)).Value);
-        Assert.Equal(cached.Id, (await visit.GetRequiredEntryAsync<CachedCaption>(Ct)).Id);
+        Assert.Equal("Collection", (await visit.ResolveRequiredAsync<LiveCaption>(Ct)).Value);
+        Assert.Equal(cached.Id, (await visit.ResolveRequiredEntryAsync<CachedCaption>(Ct)).Id);
         Assert.Equal(deskCaption, Assert.Single(cached.InputIds));
 
         // The count can refresh itself, and the board follows its new version after both forms of staleness.
-        var board = await visit.GetRequiredEntryAsync<CountCaption>(Ct);
+        var board = await visit.ResolveRequiredEntryAsync<CountCaption>(Ct);
         var count = Assert.Single(board.InputIds);
         await exhibit.StaleAsync<TimedCount>("desk", Ct);
-        var refreshed = await visit.GetRequiredEntryAsync<CountCaption>(Ct);
+        var refreshed = await visit.ResolveRequiredEntryAsync<CountCaption>(Ct);
         Assert.NotEqual(count, Assert.Single(refreshed.InputIds));
         Assert.Equal(2, refreshed.Value.Number);
         clock.Now += TimeSpan.FromSeconds(10);
-        var afterExpiration = await visit.GetRequiredEntryAsync<CountCaption>(Ct);
+        var afterExpiration = await visit.ResolveRequiredEntryAsync<CountCaption>(Ct);
         Assert.NotEqual(refreshed.Id, afterExpiration.Id);
         Assert.Equal(3, afterExpiration.Value.Number);
     }
@@ -204,7 +204,7 @@ public sealed class StalenessRequirements
         await using var services = ProviderMuseum.Build(log, clock);
         var exhibit = ProviderMuseum.Open(services);
         var visit = exhibit.Then<Turn>("morning");
-        var original = await exhibit.GetRequiredEntryAsync<TimedCount>(Ct);
+        var original = await exhibit.ResolveRequiredEntryAsync<TimedCount>(Ct);
         await exhibit.StaleAsync<TimedCount>("desk", Ct);
         clock.Now += TimeSpan.FromSeconds(20);
 
@@ -212,7 +212,7 @@ public sealed class StalenessRequirements
         await exhibit.ConfirmAsync<TimedCount>("registrar", Ct);
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await visit.ConfirmAsync<TimedCount>("desk", Ct));
         clock.Now += TimeSpan.FromSeconds(9);
-        var confirmed = await visit.GetRequiredEntryAsync<TimedCount>(Ct);
+        var confirmed = await visit.ResolveRequiredEntryAsync<TimedCount>(Ct);
 
         // The same count is served through the confirmation window and expires at the new deadline.
         Assert.Equal(original.Id, confirmed.Id);
@@ -240,7 +240,7 @@ public sealed class StalenessRequirements
 
         // The registrar withdraws the new label and then the museum's backup.
         await exhibit.RetractAsync<Label>("registrar", old, Ct);
-        var visible = await exhibit.GetRequiredEntryAsync<Label>(Ct);
+        var visible = await exhibit.ResolveRequiredEntryAsync<Label>(Ct);
         await museum.RetractAsync<Label>("desk", Ct);
         await museum.RetractAsync<Label>("desk", Ct);
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await exhibit.RetractAsync<Label>("desk", Ct));
@@ -262,9 +262,9 @@ public sealed class StalenessRequirements
         Assert.Equal(new Label("Pottery"), (await store.GetEntryAsync<Label>(old, Ct)).Value);
     }
 
-    /// <summary>A7. When recomputing a stale entry on its home floor produces `null` or lacks a required input, the stale entry is withdrawn on its home floor so neither `GetAsync` nor `ReadAsync` serves the invalidated value.</summary>
+    /// <summary>A7. When recomputing a stale entry on its home floor produces `null` or lacks a required input, the stale entry is withdrawn on its home floor so neither `ResolveAsync` nor `ReadAsync` serves the invalidated value.</summary>
     [Fact]
-    [Requirement<Scope>(nameof(Scope.GetAsync))]
+    [Requirement<Scope>(nameof(Scope.ResolveAsync))]
     public async Task A_failed_recomputation_withdraws_the_stale_home_entry()
     {
         // The exhibit has placards for two loans.
@@ -276,19 +276,19 @@ public sealed class StalenessRequirements
         var visit = second.Then<Turn>("morning");
         await first.SetAsync(new LoanCode("CER-42"), "registrar", Ct);
         await second.SetAsync(new LoanCode("TEX-30"), "registrar", Ct);
-        var firstPlacard = await first.GetRequiredEntryAsync<LoanPlacard>(Ct);
-        var secondPlacard = await second.GetRequiredEntryAsync<LoanPlacard>(Ct);
-        var card = await visit.GetRequiredEntryAsync<LoanCard>(Ct);
+        var firstPlacard = await first.ResolveRequiredEntryAsync<LoanPlacard>(Ct);
+        var secondPlacard = await second.ResolveRequiredEntryAsync<LoanPlacard>(Ct);
+        var card = await visit.ResolveRequiredEntryAsync<LoanCard>(Ct);
 
         // The first provider withdraws its result and the second loses its required code.
         log.HasLoanPlacard = false;
         await first.StaleAsync<LoanPlacard>("desk", Ct);
         await second.RetractAsync<LoanCode>("registrar", Ct);
         await second.StaleAsync<LoanPlacard>("desk", Ct);
-        Assert.Null(await first.GetAsync<LoanPlacard>(Ct));
-        Assert.Null(await second.GetAsync<LoanPlacard>(Ct));
+        Assert.Null(await first.ResolveAsync<LoanPlacard>(Ct));
+        Assert.Null(await second.ResolveAsync<LoanPlacard>(Ct));
         await visit.StaleAsync<LoanCard>("desk", Ct);
-        var missing = await Assert.ThrowsAsync<FocusMissingFactException>(() => visit.GetRequiredAsync<LoanCard>(Ct));
+        var missing = await Assert.ThrowsAsync<FocusMissingFactException>(() => visit.ResolveRequiredAsync<LoanCard>(Ct));
         Assert.Contains(nameof(LoanCode), missing.Explain);
 
         // Passive readers lose both invalid placards while their histories remain available.
@@ -317,8 +317,8 @@ public sealed class StalenessRequirements
         var code = await exhibit.SetAsync(new CollectionCode("CER-42"), "registrar", Ct);
 
         // The audit uses its parameters, directly reads the code and computes a visit ticket.
-        var audit = await visit.GetRequiredEntryAsync<AuditCard>(Ct);
-        var ticket = await visit.GetRequiredEntryAsync<VisitTicket>(Ct);
+        var audit = await visit.ResolveRequiredEntryAsync<AuditCard>(Ct);
+        var ticket = await visit.ResolveRequiredEntryAsync<VisitTicket>(Ct);
 
         // The audit links to the exact records the desk saw.
         Assert.Equal(new[] { label, note1, note2, code, ticket.Id }, audit.InputIds);

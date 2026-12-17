@@ -52,9 +52,9 @@ Projects stored accumulating entries in floor and append order.
 
 **Returns:** Task&lt;IReadOnlyList&lt;Entry&lt;T&gt;&gt;&gt;
 
-<a id="type-focusbatyr-ifacts-1-getasync"></a>
+<a id="type-focusbatyr-ifacts-1-resolveasync"></a>
 
-#### GetAsync&lt;T&gt;
+#### ResolveAsync&lt;T&gt;
 
 Projects a single value, computing the source when needed, or returns null when absent.
 
@@ -66,9 +66,9 @@ Projects a single value, computing the source when needed, or returns null when 
 
 **Returns:** Task&lt;T?&gt;
 
-<a id="type-focusbatyr-ifacts-1-getrequiredasync"></a>
+<a id="type-focusbatyr-ifacts-1-resolverequiredasync"></a>
 
-#### GetRequiredAsync&lt;T&gt;
+#### ResolveRequiredAsync&lt;T&gt;
 
 Projects a single value, computing the source when needed, or throws if it is unavailable.
 
@@ -80,9 +80,9 @@ Projects a single value, computing the source when needed, or throws if it is un
 
 **Returns:** Task&lt;T&gt;
 
-<a id="type-focusbatyr-ifacts-1-getrequiredentryasync"></a>
+<a id="type-focusbatyr-ifacts-1-resolverequiredentryasync"></a>
 
-#### GetRequiredEntryAsync&lt;T&gt;
+#### ResolveRequiredEntryAsync&lt;T&gt;
 
 Projects a single entry, computing the source when needed, or throws if it is unavailable.
 
@@ -98,7 +98,7 @@ Projects a single entry, computing the source when needed, or throws if it is un
 
 #### GetAllAsync&lt;T&gt;
 
-Projects active accumulating entries in floor and append order.
+Projects stored accumulating entries and records a view episode without running a fact provider.
 
 **Parameters**
 
@@ -126,9 +126,9 @@ Projects text from stored facts, including stale facts.
 
 - V9. Elements in `IReadOnlyList<Text>` are ordered deterministically regardless of assembly reflection order: from root floor to leaf floor by each kind's home floor, then by the projection's `Order` (default `0`), then by `FactType.Name` (`StringComparer.Ordinal`). — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
 
-<a id="type-focusbatyr-ifacts-1-gettextsasync"></a>
+<a id="type-focusbatyr-ifacts-1-resolvetextsasync"></a>
 
-#### GetTextsAsync
+#### ResolveTextsAsync
 
 Computes missing or stale facts as needed and projects their text.
 
@@ -142,5 +142,6 @@ Computes missing or stale facts as needed and projects their text.
 
 **Requirements**
 
-- V7. `As<TView>().GetTextsAsync()` resolves (via `GetAsync`, invoking providers for missing or stale kinds) and projects all kinds with a `Text<TFact>` projection for `TView`; `As<TView>().ReadTextsAsync()` projects only facts already stored in the chain without invoking any fact provider. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
+- L8. Open text lists place local projections after floor projections. The episode records the exact shown text and the local source entry. Passive reads after the call show only stored floor facts. — [Source](../../tests/FocusBatyr.Tests/LocalRequirements.cs)
+- V7. `As<TView>().ResolveTextsAsync()` resolves (via `ResolveAsync`, invoking providers for missing or stale kinds) and projects all kinds with a `Text<TFact>` projection for `TView`; `As<TView>().ReadTextsAsync()` projects only facts already stored in the chain without invoking any fact provider. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)
 - V8. For an `[Accumulates]` kind projected to `Text<TFact>`, `IReadOnlyList<Text<TFact>>` (and `IReadOnlyList<Text>` when not requested separately) yields one `Text<TFact>` per active entry in chronological order. — [Source](../../tests/FocusBatyr.Tests/ViewRequirements.cs)

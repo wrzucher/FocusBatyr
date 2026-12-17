@@ -17,3 +17,9 @@ A stored version of a fact and its write metadata.
 - [IsStale](entry.reference.md#type-focusbatyr-entry-1-isstale) — Gets whether this entry is stale on its floor.
 
 - [InputIds](entry.reference.md#type-focusbatyr-entry-1-inputids) — Gets the IDs of entries received or read by the computation.
+
+- [ShownCards](entry.reference.md#type-focusbatyr-entry-1-showncards) — Gets the original text cards for this result. Null for projected entries, direct writes and providers without a view. Reading these cards runs no providers or projections.
+
+## Models
+
+- [ShownCard](entry.reference.md#type-focusbatyr-showncard) — A rendered text and the exact fact version it came from.

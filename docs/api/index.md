@@ -32,6 +32,8 @@
 
 - [LivesOnAttribute&lt;TFloor&gt;](livesonattribute.md) — Declares the home floor for a fact kind.
 
+- [LocalAttribute](localattribute.md) — Declares that a fact kind lives in the calling provider's local area instead of on a floor.
+
 - [ProjectsAttribute&lt;TView&gt;](projectsattribute.md) — Marks a service method as a projection for TView.
 
 - [ProvidesAttribute](providesattribute-8622ad08.md) — Marks a service method as the provider for its return fact kind.

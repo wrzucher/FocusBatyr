@@ -12,10 +12,10 @@ Reads facts within the current chain and operation.
 
 - [ReadAllAsync&lt;T&gt;](ifacts-8baa54ce.reference.md#type-focusbatyr-ifacts-readallasync) — Reads stored accumulating entries in floor and append order.
 
-- [GetAsync&lt;T&gt;](ifacts-8baa54ce.reference.md#type-focusbatyr-ifacts-getasync) — Gets a single value, computing it when needed.
+- [ResolveAsync&lt;T&gt;](ifacts-8baa54ce.reference.md#type-focusbatyr-ifacts-resolveasync) — Resolves a single value, invoking its provider when needed.
 
-- [GetRequiredAsync&lt;T&gt;](ifacts-8baa54ce.reference.md#type-focusbatyr-ifacts-getrequiredasync) — Gets a single value, computing it when needed, or throws if it is unavailable.
+- [ResolveRequiredAsync&lt;T&gt;](ifacts-8baa54ce.reference.md#type-focusbatyr-ifacts-resolverequiredasync) — Resolves a single value, invoking its provider when needed, or throws if it is unavailable.
 
-- [GetRequiredEntryAsync&lt;T&gt;](ifacts-8baa54ce.reference.md#type-focusbatyr-ifacts-getrequiredentryasync) — Gets a single entry, computing it when needed, or throws if it is unavailable.
+- [ResolveRequiredEntryAsync&lt;T&gt;](ifacts-8baa54ce.reference.md#type-focusbatyr-ifacts-resolverequiredentryasync) — Resolves a single entry, invoking its provider when needed, or throws if it is unavailable.
 
 - [GetAllAsync&lt;T&gt;](ifacts-8baa54ce.reference.md#type-focusbatyr-ifacts-getallasync) — Gets stored accumulating entries in floor and append order.

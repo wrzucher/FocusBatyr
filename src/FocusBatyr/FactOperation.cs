@@ -8,7 +8,7 @@ internal sealed record FactResolution(IReadOnlyList<StoredEntry> Entries, Missin
     internal static FactResolution Absent(MissingFact missing) => new([], missing);
 }
 
-internal sealed record ResolutionPath(FloorNode Floor, Type Kind, ResolutionPath? Parent)
+internal sealed record ResolutionPath(FloorNode Floor, Type Kind, ResolutionPath? Parent, bool Local = false)
 {
     internal IEnumerable<ResolutionPath> Up()
     {
@@ -19,15 +19,28 @@ internal sealed record ResolutionPath(FloorNode Floor, Type Kind, ResolutionPath
     }
 }
 
-internal sealed record ProviderCall(Type Kind, FloorNode Home, ResolutionPath Path, CancellationToken Token)
+internal sealed class LocalArea(LocalArea? parent = null)
 {
+    private readonly Dictionary<Type, StoredEntry> _entries = [];
+
+    internal StoredEntry? Find(Type kind) =>
+        _entries.GetValueOrDefault(kind) ?? parent?.Find(kind);
+
+    internal void Remember(StoredEntry entry) => _entries.Add(entry.Kind, entry);
+}
+
+internal sealed record ProviderCall(
+    Type Kind, FloorNode Home, ResolutionPath Path, CancellationToken Token, LocalArea? Parent)
+{
+    internal LocalArea Area { get; } = new(Parent);
     internal List<StoredEntry> Inputs { get; } = [];
     internal Episode? Episode { get; init; }
 }
 
 internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceProvider services, CancellationToken token)
 {
-    private readonly Dictionary<(FloorNode Home, Type Kind), MissingFact> _nullResults = [];
+    private readonly LocalArea _rootArea = new();
+    private readonly Dictionary<(object Scope, Type Kind), MissingFact> _nullResults = [];
 
     internal CancellationToken Token => token;
 
@@ -97,12 +110,16 @@ internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceP
         {
             throw new InvalidOperationException(kind.Accumulates
                 ? $"Fact kind {type} accumulates. Read it with ReadAllAsync or GetAllAsync."
-                : $"Fact kind {type} is single-value. Read it with ReadAsync or GetAsync.");
+                : $"Fact kind {type} is single-value. Read it with ReadAsync or ResolveAsync.");
         }
 
         var leaf = caller?.Home ?? chain;
         FactResolution result;
-        if (caller?.Kind == type)
+        if (kind.Local)
+        {
+            result = await ReadLocalAsync(type, compute, caller, ct);
+        }
+        else if (caller?.Kind == type)
         {
             result = new(caller.Home.Active(type).ToArray(),
                 new MissingFact($"No previous version of {type.Name} is stored on its home floor."));
@@ -121,6 +138,44 @@ internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceP
 
         caller?.Inputs.AddRange(result.Entries);
         return result;
+    }
+
+    private async Task<FactResolution> ReadLocalAsync(
+        Type type, bool compute, ProviderCall? caller, CancellationToken ct)
+    {
+        // A local kind has no home floor, so reading it while it is being computed has no previous version.
+        if (caller?.Kind == type)
+        {
+            return new([], new MissingFact($"No previous version of {type.Name} is stored for a local kind."));
+        }
+
+        var area = caller?.Area ?? _rootArea;
+        if (area.Find(type) is { } found)
+        {
+            return FactResolution.Single(found);
+        }
+
+        if (!compute)
+        {
+            return new([]);
+        }
+
+        var provider = store.Provider(type);
+        if (provider is null)
+        {
+            return FactResolution.Absent(new MissingFact($"No provider is available for local kind {type.Name}."));
+        }
+
+        // A durable provider starts a separate local chain. Within the same chain, A -> B -> A is a cycle.
+        var path = new ResolutionPath(caller?.Home ?? chain, type, caller?.Path, Local: true);
+        var repeated = path.Parent?.Up().TakeWhile(step => step.Local).FirstOrDefault(step => step.Kind == type);
+        if (repeated is not null)
+        {
+            var cycle = path.Up().Reverse().SkipWhile(step => !ReferenceEquals(step, repeated));
+            throw new FocusCycleException(string.Join(" -> ", cycle.Select(step => step.Kind.Name)));
+        }
+
+        return await ComputeAsync(provider, path, stale: null, area, ct);
     }
 
     private Task<FactResolution> ResolveAsync(
@@ -155,7 +210,7 @@ internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceP
 
             if (floor == home && provider is not null)
             {
-                var computed = await ComputeAsync(provider, home, path, entry, ct);
+                var computed = await ComputeAsync(provider, path, entry, destination: null, ct);
                 if (computed.Entries.Count != 0)
                 {
                     return computed;
@@ -165,8 +220,9 @@ internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceP
             }
         }
 
+        var homeType = store.Kind(path.Kind).HomeFloor;
         return FactResolution.Absent(failure ?? new MissingFact(home is null
-            ? $"Home floor {store.Kind(path.Kind).HomeFloor.Name} for {path.Kind.Name} is absent from the chain."
+            ? $"Home floor {homeType?.Name} for {path.Kind.Name} is absent from the chain."
             : $"No fresh entry or provider is available for {path.Kind.Name}."));
     }
 
@@ -183,7 +239,7 @@ internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceP
         }
 
         var unchanged = true;
-        foreach (var inputs in entry.Inputs.Where(input => input.Kind != entry.Kind).GroupBy(input => input.Kind))
+        foreach (var inputs in store.CascadeGrounds(entry).GroupBy(input => input.Kind))
         {
             // If a newer input is already visible, there is no old input left to refresh.
             if (inputs.Any(input => !store.StillServes(entry.Floor, input, includeStale: true)))
@@ -203,17 +259,18 @@ internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceP
     }
 
     private async Task<FactResolution> ComputeAsync(
-        FactProvider provider, FloorNode home, ResolutionPath path, StoredEntry? stale,
-        CancellationToken ct)
+        FactProvider provider, ResolutionPath path, StoredEntry? stale, LocalArea? destination, CancellationToken ct)
     {
-        var key = (home, provider.Kind);
-        if (_nullResults.TryGetValue(key, out var previous))
+        // A local result belongs to the requesting call. A durable result always belongs to its home floor.
+        var scope = (object?)destination ?? path.Floor;
+        if (_nullResults.TryGetValue((scope, provider.Kind), out var previous))
         {
             Withdraw(stale, provider);
+
             return FactResolution.Absent(previous);
         }
 
-        var call = new ProviderCall(provider.Kind, home, path, ct)
+        var call = new ProviderCall(provider.Kind, path.Floor, path, ct, destination)
         {
             Episode = provider.View is null ? null : new Episode(provider.View)
         };
@@ -242,6 +299,7 @@ internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceP
                 if (!all && !parameter.Optional && values.Length == 0)
                 {
                     Withdraw(stale, provider);
+
                     return FactResolution.Absent(new MissingFact(
                         $"{provider.Name} could not run: required input {parameter.Type.Name} is unavailable.",
                         missing, Inputs: call.Inputs.ToArray()));
@@ -253,7 +311,7 @@ internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceP
             {
                 arguments[index] = parameter.Source switch
                 {
-                    ParameterSource.Key => GetKey(home, parameter.Type),
+                    ParameterSource.Key => GetKey(call.Home, parameter.Type),
                     ParameterSource.Facts => provider.ViewFacts?.Invoke(this, call) ?? new OperationFacts(this, call),
                     ParameterSource.Texts => await TextsAsync(provider.View!, provider.Parameters
                         .Select(input => input.Projection?.Fact).OfType<Type>().ToArray(),
@@ -281,6 +339,7 @@ internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceP
         catch (FocusMissingFactException exception)
         {
             Withdraw(stale, provider);
+
             return FactResolution.Absent(new MissingFact(
                 $"{provider.Name} could not obtain a required input.", exception.Missing, call.Episode, call.Inputs.DistinctBy(input => input.Id).ToArray()));
         }
@@ -295,13 +354,15 @@ internal sealed class FactOperation(ScopeStore store, FloorNode chain, IServiceP
         {
             var missing = new MissingFact($"{provider.Name} returned null for {provider.Kind.Name}.",
                 Episode: execution.Episode, Inputs: execution.Inputs);
-            _nullResults[key] = missing;
+            _nullResults[(scope, provider.Kind)] = missing;
             Withdraw(stale, provider);
+
             return FactResolution.Absent(missing);
         }
 
-        var computed = store.Append(home, provider.Kind, value, provider.Author,
-            execution: execution);
+        var computed = destination is null
+            ? store.Append(call.Home, provider.Kind, value, provider.Author, execution: execution)
+            : store.AppendLocal(destination, call.Home, provider.Kind, value, provider.Author, execution);
         return FactResolution.Single(computed);
     }
 

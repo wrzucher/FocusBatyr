@@ -10,7 +10,7 @@ public sealed class KindRequirements
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    /// <summary>K1. Every fact kind declares its home floor and options (`[LivesOn&lt;TFloor&gt;]`, `[Accumulates]`, `[StaleAfter]`, `[StaleBehavior]`) via attributes, fluent `Kind&lt;T&gt;(...)`, or both when identical; a kind without a home floor or with conflicting declarations fails at registration.</summary>
+    /// <summary>K1. Every non-local fact kind declares its home floor and options (`[LivesOn&lt;TFloor&gt;]`, `[Accumulates]`, `[StaleAfter]`, `[StaleBehavior]`) via attributes, fluent `Kind&lt;T&gt;(...)`, or both when identical; a non-local kind without a home floor or with conflicting declarations fails at registration.</summary>
     [Fact]
     [Requirement<FocusBatyrBuilder>(nameof(FocusBatyrBuilder.Kind))]
     public async Task A_kind_needs_a_home_and_matching_options_when_declared_twice()
@@ -141,7 +141,7 @@ public sealed class KindRequirements
         Assert.Equal("desk", original.Author);
     }
 
-    /// <summary>K5. Setting an `[Accumulates]` kind appends to `scope`'s floor in chronological order; `ReadAllAsync&lt;T&gt;()` and `GetAllAsync&lt;T&gt;()` return all active entries from root floor to leaf floor in order, while single-value `ReadAsync&lt;T&gt;()` and `GetAsync&lt;T&gt;()` on an `[Accumulates]` kind throw an error.</summary>
+    /// <summary>K5. Setting an `[Accumulates]` kind appends to `scope`'s floor in chronological order; `ReadAllAsync&lt;T&gt;()` and `GetAllAsync&lt;T&gt;()` return all active entries from root floor to leaf floor in order, while single-value `ReadAsync&lt;T&gt;()` and `ResolveAsync&lt;T&gt;()` on an `[Accumulates]` kind throw an error.</summary>
     [Fact]
     [Requirement<Scope>(nameof(Scope.ReadAllAsync))]
     public async Task Accumulating_facts_are_read_in_floor_and_append_order()
@@ -170,7 +170,7 @@ public sealed class KindRequirements
         Assert.Equal(expected, (await visit.GetAllAsync<CatalogNote>(Ct)).Select(entry => entry.Id));
         await Assert.ThrowsAsync<InvalidOperationException>(() => visit.ReadEntryAsync<CatalogNote>(Ct));
         await Assert.ThrowsAsync<InvalidOperationException>(() => visit.ReadAsync<CatalogNote>(Ct));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => visit.GetAsync<CatalogNote>(Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => visit.ResolveAsync<CatalogNote>(Ct));
         await Assert.ThrowsAsync<InvalidOperationException>(() => visit.ReadAllAsync<Label>(Ct));
         await Assert.ThrowsAsync<InvalidOperationException>(() => visit.GetAllAsync<Label>(Ct));
     }
@@ -192,7 +192,7 @@ public sealed class KindRequirements
         Assert.Null(await exhibit.ReadAsync<Label>(Ct));
         Assert.Null(await exhibit.ReadEntryAsync<Label>(Ct));
         Assert.Empty(await exhibit.ReadAllAsync<CatalogNote>(Ct));
-        Assert.Null(await exhibit.GetAsync<Label>(Ct));
+        Assert.Null(await exhibit.ResolveAsync<Label>(Ct));
         Assert.Empty(await exhibit.GetAllAsync<CatalogNote>(Ct));
         var label = new Label("Museum collection");
         var id = await museum.SetAsync(label, "desk", Ct);
@@ -201,7 +201,7 @@ public sealed class KindRequirements
 
         // The exhibit sees the saved museum facts.
         Assert.Equal(label, await exhibit.ReadAsync<Label>(Ct));
-        Assert.Equal(label, await exhibit.GetAsync<Label>(Ct));
+        Assert.Equal(label, await exhibit.ResolveAsync<Label>(Ct));
         Assert.Equal(id, (await exhibit.ReadEntryAsync<Label>(Ct))?.Id);
         Assert.Equal(note, Assert.Single(await exhibit.ReadAllAsync<CatalogNote>(Ct)).Value);
     }

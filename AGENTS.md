@@ -32,7 +32,7 @@ is approved by the owner.
 /// <summary>P9. A computed fact is written to its kind's declared home floor (`[LivesOn<TFloor>]`): a `Case` fact
 /// is computed once and reused by subsequent turns, while a `Turn` fact lives only on that turn.</summary>
 [Fact]
-[Requirement<Scope>(nameof(Scope.GetAsync))]
+[Requirement<Scope>(nameof(Scope.ResolveAsync))]
 public async Task Case_fact_is_computed_once_per_case()
 {
     // A deal with an assessor that counts its own calls.

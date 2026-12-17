@@ -12,14 +12,14 @@ public interface IFacts
     /// <summary>Reads stored accumulating entries in floor and append order.</summary>
     Task<IReadOnlyList<Entry<T>>> ReadAllAsync<T>(CancellationToken ct = default) where T : class;
 
-    /// <summary>Gets a single value, computing it when needed.</summary>
-    Task<T?> GetAsync<T>(CancellationToken ct = default) where T : class;
+    /// <summary>Resolves a single value, invoking its provider when needed.</summary>
+    Task<T?> ResolveAsync<T>(CancellationToken ct = default) where T : class;
 
-    /// <summary>Gets a single value, computing it when needed, or throws if it is unavailable.</summary>
-    Task<T> GetRequiredAsync<T>(CancellationToken ct = default) where T : class;
+    /// <summary>Resolves a single value, invoking its provider when needed, or throws if it is unavailable.</summary>
+    Task<T> ResolveRequiredAsync<T>(CancellationToken ct = default) where T : class;
 
-    /// <summary>Gets a single entry, computing it when needed, or throws if it is unavailable.</summary>
-    Task<Entry<T>> GetRequiredEntryAsync<T>(CancellationToken ct = default) where T : class;
+    /// <summary>Resolves a single entry, invoking its provider when needed, or throws if it is unavailable.</summary>
+    Task<Entry<T>> ResolveRequiredEntryAsync<T>(CancellationToken ct = default) where T : class;
 
     /// <summary>Gets stored accumulating entries in floor and append order.</summary>
     Task<IReadOnlyList<Entry<T>>> GetAllAsync<T>(CancellationToken ct = default) where T : class;

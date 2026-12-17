@@ -7,6 +7,12 @@ internal sealed class Episode(Type view)
     internal EpisodeId Id { get; } = new(Guid.NewGuid());
     internal Type View { get; } = view;
     internal List<EpisodeInput> Inputs { get; } = [];
+
+    internal IReadOnlyList<ShownCard> CaptureShownCards() =>
+        Array.AsReadOnly(Inputs
+            .Where(input => input.Text is not null)
+            .Select(input => new ShownCard(input.Source, input.Projection.Fact, input.Text!))
+            .ToArray());
 }
 
 internal sealed record EpisodeInput(EntryId Source, Projection Projection, string? Text);
