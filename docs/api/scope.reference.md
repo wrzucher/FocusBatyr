@@ -143,6 +143,39 @@ Writes a named fact to the current floor and returns its new version's ID.
 - N1. A named fact has a nonblank, case-sensitive ordinal name. Within a store, the first write binds that name to its value type. Conflicting reads and writes fail without changing the stored value. — [Source](../../tests/FocusBatyr.Tests/NamedFactRequirements.cs)
 - N3. Each named write to the current floor records the author and returns a new EntryId, even for identical text. It replaces only that name on that floor and leaves type-based facts unchanged. — [Source](../../tests/FocusBatyr.Tests/NamedFactRequirements.cs)
 
+<a id="type-focusbatyr-scope-acceptasync"></a>
+
+#### AcceptAsync&lt;T&gt;
+
+Makes the specified named entry from a direct child active on the current floor.
+
+[Source](../../src/FocusBatyr/Scope.cs)
+
+**Parameters**
+
+| Name | Type |
+| --- | --- |
+| fact | [Fact](shared.md#type-focusbatyr-fact-1)&lt;T&gt; |
+| id | [EntryId](shared.md#type-focusbatyr-entryid) |
+| ct | CancellationToken |
+
+**Returns:** Task
+
+**Remarks**
+
+Older versions can be accepted by ID. Acceptance preserves the original entry and its history.
+
+**Requirements**
+
+- N7. AcceptAsync activates only the named entry identified by the supplied EntryId on the receiving floor. It reuses the original entry with its ID, author, creation floor and history. Until acceptance, the child write leaves the receiving floor unchanged. — [Source](../../tests/FocusBatyr.Tests/NamedAcceptanceRequirements.cs)
+- N8. AcceptAsync can select a child version that has already been replaced. Later child writes leave the accepted version active on the receiving floor. — [Source](../../tests/FocusBatyr.Tests/NamedAcceptanceRequirements.cs)
+- N9. Sequential AcceptAsync calls for the same name make the last accepted entry active, even when acceptance reverses creation order. — [Source](../../tests/FocusBatyr.Tests/NamedAcceptanceRequirements.cs)
+- N10. After AcceptAsync, named reads still select the nearest active entry. A child keeps its own override, a sibling can inherit the accepted version, and each unaccepted child value stays visible only in its own chain. — [Source](../../tests/FocusBatyr.Tests/NamedAcceptanceRequirements.cs)
+- N11. A write on the receiving floor after AcceptAsync leaves the child's active entry and historical versions unchanged. — [Source](../../tests/FocusBatyr.Tests/NamedAcceptanceRequirements.cs)
+- N12. AcceptAsync throws InvalidCastException for a different name, a different value type or a type-only entry, and KeyNotFoundException for an unknown ID or an entry from another store. Failed acceptance leaves the receiving floor unchanged. — [Source](../../tests/FocusBatyr.Tests/NamedAcceptanceRequirements.cs)
+- N13. AcceptAsync throws InvalidOperationException when the entry was created on the receiving floor, under a different parent or on a deeper descendant, even if the direct child has accepted it. Failed acceptance leaves the receiving floor unchanged. — [Source](../../tests/FocusBatyr.Tests/NamedAcceptanceRequirements.cs)
+- N14. AcceptAsync throws InvalidOperationException for a default fact handle and OperationCanceledException for a canceled token, leaving the receiving floor unchanged. — [Source](../../tests/FocusBatyr.Tests/NamedAcceptanceRequirements.cs)
+
 <a id="type-focusbatyr-scope-withauthor"></a>
 
 #### WithAuthor

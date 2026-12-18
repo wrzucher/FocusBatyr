@@ -18,6 +18,8 @@ A handle to the chain of floors ending at the current floor.
 
 - [SetAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-setasync-66edd7fe) — Writes a named fact to the current floor and returns its new version's ID.
 
+- [AcceptAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-acceptasync) — Makes the specified named entry from a direct child active on the current floor.
+
 - [WithAuthor](scope.reference.md#type-focusbatyr-scope-withauthor) — Creates a separate handle that supplies the given author for named writes.
 
 - [StaleAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-staleasync-c6ceed7a) — Marks the current floor's active entry stale.

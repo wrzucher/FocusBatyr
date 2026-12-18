@@ -46,16 +46,18 @@ public sealed class ScopeStore
         return Task.FromResult(GetEntry<T>(id, fact.Name));
     }
 
-    private Entry<T> GetEntry<T>(EntryId id, string? name = null) where T : class
+    private Entry<T> GetEntry<T>(EntryId id, string? name = null) where T : class =>
+        new(FindEntry(id, new FactKey(typeof(T), name)), this);
+
+    private StoredEntry FindEntry(EntryId id, FactKey key)
     {
-        var key = new FactKey(typeof(T), name);
         var entry = _entries[id];
         if (entry.Key != key)
         {
             throw new InvalidCastException($"Entry {id} is a {entry.Key.Description}, not a {key.Description}.");
         }
 
-        return new Entry<T>(entry, this);
+        return entry;
     }
 
     /// <summary>Formats an entry's causal history, including providers, view episodes, and changes.</summary>
@@ -229,6 +231,17 @@ public sealed class ScopeStore
         return entry.Id;
     }
 
+    internal void AcceptNamed(FloorNode floor, FactKey key, EntryId id)
+    {
+        var entry = FindEntry(id, key);
+        if (entry.Floor.Parent != floor)
+        {
+            throw new InvalidOperationException($"Entry {id} was not created on a direct child of this floor.");
+        }
+
+        ActivateFloorEntry(floor, entry, accumulates: false);
+    }
+
     internal Entry<T>? ReadNamedEntry<T>(FloorNode floor, string name) where T : class
     {
         var key = NamedKey(name, typeof(T));
@@ -252,10 +265,16 @@ public sealed class ScopeStore
     {
         var entry = new StoredEntry(key, value, author, _time.GetUtcNow(), staleAfter, floor, execution);
         _entries.Add(entry.Id, entry);
-        if (!floor.Entries.TryGetValue(key, out var active))
+        ActivateFloorEntry(floor, entry, accumulates);
+        return entry;
+    }
+
+    private static void ActivateFloorEntry(FloorNode floor, StoredEntry entry, bool accumulates)
+    {
+        if (!floor.Entries.TryGetValue(entry.Key, out var active))
         {
             active = [];
-            floor.Entries.Add(key, active);
+            floor.Entries.Add(entry.Key, active);
         }
 
         if (!accumulates)
@@ -264,7 +283,6 @@ public sealed class ScopeStore
         }
 
         active.Add(entry);
-        return entry;
     }
 
     internal StoredEntry AppendLocal(

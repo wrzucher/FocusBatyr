@@ -2324,6 +2324,133 @@
         },
         {
           "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.AcceptAsync``1(FocusBatyr.Fact{``0},FocusBatyr.EntryId,System.Threading.CancellationToken)",
+            "name": "AcceptAsync&lt;T&gt;",
+            "summary": "Makes the specified named entry from a direct child active on the current floor.",
+            "remarks": "Older versions can be accepted by ID. Acceptance preserves the original entry and its history.",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "fact",
+              "type": {
+                "name": "Fact",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.Fact`1",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "id",
+              "type": {
+                "name": "EntryId",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.EntryId",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedAcceptanceRequirements.Acceptance_activates_only_the_selected_original_child_entry",
+                "name": "Acceptance_activates_only_the_selected_original_child_entry",
+                "summary": "N7. AcceptAsync activates only the named entry identified by the supplied EntryId on the receiving floor. It reuses the original entry with its ID, author, creation floor and history. Until acceptance, the child write leaves the receiving floor unchanged.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedAcceptanceRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedAcceptanceRequirements.The_curator_can_accept_an_earlier_draft_and_keep_it_through_later_edits",
+                "name": "The_curator_can_accept_an_earlier_draft_and_keep_it_through_later_edits",
+                "summary": "N8. AcceptAsync can select a child version that has already been replaced. Later child writes leave the accepted version active on the receiving floor.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedAcceptanceRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedAcceptanceRequirements.The_last_acceptance_wins_when_drafts_are_selected_in_reverse_creation_order",
+                "name": "The_last_acceptance_wins_when_drafts_are_selected_in_reverse_creation_order",
+                "summary": "N9. Sequential AcceptAsync calls for the same name make the last accepted entry active, even when acceptance reverses creation order.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedAcceptanceRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedAcceptanceRequirements.Displays_inherit_the_accepted_draft_when_they_have_no_local_override",
+                "name": "Displays_inherit_the_accepted_draft_when_they_have_no_local_override",
+                "summary": "N10. After AcceptAsync, named reads still select the nearest active entry. A child keeps its own override, a sibling can inherit the accepted version, and each unaccepted child value stays visible only in its own chain.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedAcceptanceRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedAcceptanceRequirements.An_exhibit_write_keeps_the_displays_active_draft_and_history",
+                "name": "An_exhibit_write_keeps_the_displays_active_draft_and_history",
+                "summary": "N11. A write on the receiving floor after AcceptAsync leaves the child's active entry and historical versions unchanged.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedAcceptanceRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedAcceptanceRequirements.Acceptance_checks_entry_identity_and_store_before_changing_the_exhibit",
+                "name": "Acceptance_checks_entry_identity_and_store_before_changing_the_exhibit",
+                "summary": "N12. AcceptAsync throws InvalidCastException for a different name, a different value type or a type-only entry, and KeyNotFoundException for an unknown ID or an entry from another store. Failed acceptance leaves the receiving floor unchanged.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedAcceptanceRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedAcceptanceRequirements.Only_the_parent_of_the_creation_floor_can_accept_a_draft",
+                "name": "Only_the_parent_of_the_creation_floor_can_accept_a_draft",
+                "summary": "N13. AcceptAsync throws InvalidOperationException when the entry was created on the receiving floor, under a different parent or on a deeper descendant, even if the direct child has accepted it. Failed acceptance leaves the receiving floor unchanged.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedAcceptanceRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.NamedAcceptanceRequirements.A_missing_fact_handle_or_canceled_selection_leaves_the_exhibit_unchanged",
+                "name": "A_missing_fact_handle_or_canceled_selection_leaves_the_exhibit_unchanged",
+                "summary": "N14. AcceptAsync throws InvalidOperationException for a default fact handle and OperationCanceledException for a canceled token, leaving the receiving floor unchanged.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/NamedAcceptanceRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
             "id": "A:FocusBatyr|M:FocusBatyr.Scope.WithAuthor(System.String)",
             "name": "WithAuthor",
             "summary": "Creates a separate handle that supplies the given author for named writes.",
