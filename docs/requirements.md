@@ -43,6 +43,14 @@ Words used below:
 - **N4.** A passive named read selects the nearest visible version. A child write is invisible to its parent, siblings and other roots.
 - **N5.** GetEntryAsync with a named fact and its EntryId returns the original version and author without invoking a provider or changing the current version. A different name, a different value type or a type-only lookup cannot retrieve that named version.
 - **N6.** WithAuthor binds an author to a separate handle for the same scope. Then, NextAsync and At preserve that author for named writes. Other handles and provider attribution remain unchanged.
+- **N7.** AcceptAsync activates only the named entry identified by the supplied EntryId on the receiving floor. It reuses the original entry with its ID, author, creation floor and history. Until acceptance, the child write leaves the receiving floor unchanged.
+- **N8.** AcceptAsync can select a child version that has already been replaced. Later child writes leave the accepted version active on the receiving floor.
+- **N9.** Sequential AcceptAsync calls for the same name make the last accepted entry active, even when acceptance reverses creation order.
+- **N10.** After AcceptAsync, named reads still select the nearest active entry. A child keeps its own override, a sibling can inherit the accepted version, and each unaccepted child value stays visible only in its own chain.
+- **N11.** A write on the receiving floor after AcceptAsync leaves the child's active entry and historical versions unchanged.
+- **N12.** AcceptAsync throws InvalidCastException for a different name, a different value type or a type-only entry, and KeyNotFoundException for an unknown ID or an entry from another store. Failed acceptance leaves the receiving floor unchanged.
+- **N13.** AcceptAsync throws InvalidOperationException when the entry was created on the receiving floor, under a different parent or on a deeper descendant, even if the direct child has accepted it. Failed acceptance leaves the receiving floor unchanged.
+- **N14.** AcceptAsync throws InvalidOperationException for a default fact handle and OperationCanceledException for a canceled token, leaving the receiving floor unchanged.
 
 ## P. Providers
 

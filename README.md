@@ -270,6 +270,29 @@ Use the fact handle and ID together to retrieve the original value and author af
 `WithAuthor` creates a separate write handle and carries its author through `Then`, `NextAsync`, and `At`.
 Read through the original `Scope`.
 
+Call `AcceptAsync(fact, id)` on the receiving scope to make an exact named entry from one of its direct children active.
+The accepted entry keeps its ID, author, and creation floor. You can select an earlier version by ID, and later child
+writes leave that selection in place. Children with their own active entry still read their local version.
+
+Complete independent work before writing to a shared store. In this example, `PrepareDraftAsync` is an application
+method that returns draft text without accessing the store. Write the results sequentially, then accept the selected
+IDs returned by those writes in caller order. For the same name, the last accepted ID wins.
+
+```csharp
+var prepared = await Task.WhenAll(
+    PrepareDraftAsync("morning", ct),
+    PrepareDraftAsync("afternoon", ct));
+
+var morning = deal.Then<Turn>("morning");
+var afternoon = deal.Then<Turn>("afternoon");
+var morningId = await morning.SetAsync(draft, prepared[0], "cataloger", ct);
+var afternoonId = await afternoon.SetAsync(draft, prepared[1], "editor", ct);
+
+EntryId[] selected = [afternoonId, morningId];
+foreach (var selectedId in selected)
+    await deal.AcceptAsync(draft, selectedId, ct);
+```
+
 ## Status
 
 Preview (`0.2.0-preview.*`). The API may change until `1.0`. Guarantees are specified in [docs/requirements.md](docs/requirements.md); each requirement maps 1:1 to an automated test.

@@ -55,6 +55,19 @@ public sealed class Scope
         return Task.FromResult(_store.AppendNamed(_leaf, fact.Name, value, author));
     }
 
+    /// <summary>Makes the specified named entry from a direct child active on the current floor.</summary>
+    /// <remarks>Older versions can be accepted by ID. Acceptance preserves the original entry and its history.</remarks>
+    /// <exception cref="KeyNotFoundException">The ID does not identify an entry in this store.</exception>
+    /// <exception cref="InvalidCastException">The ID identifies an entry with a different name or value type.</exception>
+    /// <exception cref="InvalidOperationException">The fact handle is default or the entry was created outside a direct child of the current floor.</exception>
+    /// <exception cref="OperationCanceledException">The cancellation token is canceled.</exception>
+    public Task AcceptAsync<T>(Fact<T> fact, EntryId id, CancellationToken ct = default) where T : class
+    {
+        ct.ThrowIfCancellationRequested();
+        _store.AcceptNamed(_leaf, new FactKey(typeof(T), fact.Name), id);
+        return Task.CompletedTask;
+    }
+
     /// <summary>Creates a separate handle that supplies the given author for named writes.</summary>
     /// <exception cref="ArgumentNullException"><paramref name="author"/> is null.</exception>
     public AuthoredScope WithAuthor(string author)
