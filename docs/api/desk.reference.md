@@ -47,6 +47,12 @@ The current fact or null if it is absent.
 - V4. `Desk.GetAsync` throws `FocusException` for a request outside the desk's fact list.
 - K2. `Desk.GetAsync` reads two class-based facts independently when their distinct types wrap values of the same type. — [Source](../../tests/FocusBatyr.Tests/FactRequirements.cs)
 - K3. `Desk.GetAsync` reads named facts by their `FactKey<T>`. Two keys with different names can identify separate facts of the same value type. — [Source](../../tests/FocusBatyr.Tests/FactRequirements.cs)
+- M1. On an allowed request for an absent fact, `Desk.GetAsync` awaits `IFactResolver.ResolveAsync` with the request's scope and key, then returns the fact if it was written. It does not raise `Scope.Missing` in that case. — [Source](../../tests/FocusBatyr.Tests/MissingRequirements.cs)
+- M2. If the fact remains absent after `IFactResolver.ResolveAsync` completes, `Desk.GetAsync` raises `Scope.Missing` for the requesting desk and key, then returns `null`. — [Source](../../tests/FocusBatyr.Tests/MissingRequirements.cs)
+- M3. With no resolver registered, an allowed request for an absent fact through `Desk.GetAsync` raises `Scope.Missing` for the requesting desk and key and returns `null`. — [Source](../../tests/FocusBatyr.Tests/MissingRequirements.cs)
+- M4. `Desk.GetAsync` returns an existing fact with a `null` value without calling `IFactResolver.ResolveAsync` or raising `Scope.Missing`. — [Source](../../tests/FocusBatyr.Tests/MissingRequirements.cs)
+- M7. `Desk.GetAsync` raises `Scope.Missing` on the requesting desk's scope and on every ancestor scope when the requested fact remains absent. — [Source](../../tests/FocusBatyr.Tests/MissingRequirements.cs)
+- M8. An exception thrown by `IFactResolver.ResolveAsync` propagates out of `Desk.GetAsync` unchanged. — [Source](../../tests/FocusBatyr.Tests/MissingRequirements.cs)
 
 <a id="type-focusbatyr-desk-getallasync"></a>
 
@@ -64,6 +70,7 @@ The taken facts that have non-null values.
 
 - V5. `Desk.GetAllAsync` returns the available facts on the desk in one read, including all current decisions for a visible accumulating fact.
 - V6. `Desk.GetAllAsync` leaves out facts whose value is `null`. The next `Desk.PutAsync` records those facts as taken in `Fact.BasedOn`.
+- M5. `Desk.GetAllAsync` leaves absent facts out of its result without calling `IFactResolver.ResolveAsync` or raising `Scope.Missing`. — [Source](../../tests/FocusBatyr.Tests/MissingRequirements.cs)
 
 <a id="type-focusbatyr-desk-putasync-7b7aa6c5"></a>
 
@@ -97,6 +104,8 @@ The new fact.
 - K7. `Desk.PutAsync` gives a new decision a different `Fact.Id` even when its value equals the previous decision's value. — [Source](../../tests/FocusBatyr.Tests/FactRequirements.cs)
 - K10. `Desk.PutAsync` throws `FocusException` when `[LivesOn<TFloor>]` assigns a fact's home above an `[Isolated]` floor that contains the desk. — [Source](../../tests/FocusBatyr.Tests/FactRequirements.cs)
 - K11. `Desk.PutAsync` throws `FocusException` when a description supplied through `Scope.Declare` assigns a fact's home above an `[Isolated]` floor that contains the desk. — [Source](../../tests/FocusBatyr.Tests/FactRequirements.cs)
+- S2. With a registered `IFactStore`, `Desk.PutAsync` sends the fact to `IFactStore.SaveAsync` for its home floor. The new fact becomes visible through `Scope.GetAsync` only after the save succeeds. — [Source](../../tests/FocusBatyr.Tests/StorageRequirements.cs)
+- S3. When `IFactStore.SaveAsync` fails, `Desk.PutAsync` fails and the unsaved decision does not become visible. — [Source](../../tests/FocusBatyr.Tests/StorageRequirements.cs)
 
 <a id="type-focusbatyr-desk-putasync-b6768c0e"></a>
 
@@ -131,6 +140,8 @@ The new fact.
 - K7. `Desk.PutAsync` gives a new decision a different `Fact.Id` even when its value equals the previous decision's value. — [Source](../../tests/FocusBatyr.Tests/FactRequirements.cs)
 - K10. `Desk.PutAsync` throws `FocusException` when `[LivesOn<TFloor>]` assigns a fact's home above an `[Isolated]` floor that contains the desk. — [Source](../../tests/FocusBatyr.Tests/FactRequirements.cs)
 - K11. `Desk.PutAsync` throws `FocusException` when a description supplied through `Scope.Declare` assigns a fact's home above an `[Isolated]` floor that contains the desk. — [Source](../../tests/FocusBatyr.Tests/FactRequirements.cs)
+- S2. With a registered `IFactStore`, `Desk.PutAsync` sends the fact to `IFactStore.SaveAsync` for its home floor. The new fact becomes visible through `Scope.GetAsync` only after the save succeeds. — [Source](../../tests/FocusBatyr.Tests/StorageRequirements.cs)
+- S3. When `IFactStore.SaveAsync` fails, `Desk.PutAsync` fails and the unsaved decision does not become visible. — [Source](../../tests/FocusBatyr.Tests/StorageRequirements.cs)
 
 <a id="type-focusbatyr-desk-who"></a>
 

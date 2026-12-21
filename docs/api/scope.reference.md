@@ -47,6 +47,7 @@ The opened scope.
 - F1. `Scope.Open` opens a root floor under the root scope and an `IFloor<TParent>` under its declared parent. — [Source](../../tests/FocusBatyr.Tests/FloorRequirements.cs)
 - F2. `Scope.Open` throws `FocusException` when asked to open a child floor under a different parent type. — [Source](../../tests/FocusBatyr.Tests/FloorRequirements.cs)
 - F5. After reopening a floor with `Scope.Open` using the same floor type and key under the same parent, a read through the reopened scope returns the fact written through the original scope. — [Source](../../tests/FocusBatyr.Tests/FloorRequirements.cs)
+- S4. `Scope.Open` does not call `IFactStore.LoadAsync`. The first `Scope.GetAsync` read loads the opened floor's saved facts. — [Source](../../tests/FocusBatyr.Tests/StorageRequirements.cs)
 
 <a id="type-focusbatyr-scope-desk-73bda23f"></a>
 
@@ -71,6 +72,8 @@ The specialist's desk.
 - V1. `Scope.Desk` uses `[SeenBy]` to expose a fact to the listed specialists. A fact without a visibility setting is absent from automatically assembled desks.
 - V2. `Scope.Desk` exposes a fact marked `[SeenBy(SeenByAttribute.Everyone)]` to any specialist.
 - V3. `Scope.Desk` with an explicit fact list uses that list in place of automatic visibility. The list can include both class-based facts and named facts.
+- S8. After a fresh root scope reopens a saved floor path, `Scope.Desk` creates a new desk for the same specialist with no reads inherited from the previous desk. — [Source](../../tests/FocusBatyr.Tests/StorageRequirements.cs)
+- S10. After a fresh root scope reopens a saved floor path, `Scope.Desk` uses the descriptions in the fresh scope chain. Overrides made with `Scope.Declare` in the previous process must be supplied again to take effect. — [Source](../../tests/FocusBatyr.Tests/StorageRequirements.cs)
 
 <a id="type-focusbatyr-scope-desk-c5cdb2b7"></a>
 
@@ -96,6 +99,8 @@ The specialist's desk.
 - V1. `Scope.Desk` uses `[SeenBy]` to expose a fact to the listed specialists. A fact without a visibility setting is absent from automatically assembled desks.
 - V2. `Scope.Desk` exposes a fact marked `[SeenBy(SeenByAttribute.Everyone)]` to any specialist.
 - V3. `Scope.Desk` with an explicit fact list uses that list in place of automatic visibility. The list can include both class-based facts and named facts.
+- S8. After a fresh root scope reopens a saved floor path, `Scope.Desk` creates a new desk for the same specialist with no reads inherited from the previous desk. — [Source](../../tests/FocusBatyr.Tests/StorageRequirements.cs)
+- S10. After a fresh root scope reopens a saved floor path, `Scope.Desk` uses the descriptions in the fresh scope chain. Overrides made with `Scope.Declare` in the previous process must be supplied again to take effect. — [Source](../../tests/FocusBatyr.Tests/StorageRequirements.cs)
 
 <a id="type-focusbatyr-scope-getasync"></a>
 
@@ -121,6 +126,9 @@ The current fact or null if it is absent.
 - K12. `Scope.GetAsync` and `Desk.GetAsync` return the latest decision for an accumulating fact. — [Source](../../tests/FocusBatyr.Tests/FactRequirements.cs)
 - F3. After `Scope.Open`, `Scope.GetAsync` on a descendant returns the ancestor floor itself as a fact of the floor's type, with its original key. — [Source](../../tests/FocusBatyr.Tests/FloorRequirements.cs)
 - F4. `Scope.GetAsync` reads a fact on the current floor or an ancestor floor. An ancestor or a sibling cannot read a fact written only on the current floor. — [Source](../../tests/FocusBatyr.Tests/FloorRequirements.cs)
+- M6. An absent fact read through `Scope.GetAsync` returns `null` without calling `IFactResolver.ResolveAsync` or raising `Scope.Missing`. — [Source](../../tests/FocusBatyr.Tests/MissingRequirements.cs)
+- S1. With no registered `IFactStore`, a scope resolved after `AddFocusBatyr` serves facts written in the running process through `Scope.GetAsync`. — [Source](../../tests/FocusBatyr.Tests/StorageRequirements.cs)
+- S5. After a fresh root scope opens the same floor path in the same store, `Scope.GetAsync` restores the stored fact's ID, name, value, author, creation time, and references to its original inputs by ID and name. — [Source](../../tests/FocusBatyr.Tests/StorageRequirements.cs)
 
 <a id="type-focusbatyr-scope-getallasync"></a>
 
@@ -166,6 +174,7 @@ The fact if found.
 **Requirements**
 
 - K6. `Scope.FindAsync` returns a superseded fact by its original `Fact.Id` after `Desk.PutAsync` replaces the current fact. — [Source](../../tests/FocusBatyr.Tests/FactRequirements.cs)
+- S6. `Scope.FindAsync` uses `IFactStore.FindAsync` to recover a historical fact by ID when the fact has not been loaded into the current process's scopes. — [Source](../../tests/FocusBatyr.Tests/StorageRequirements.cs)
 
 <a id="type-focusbatyr-scope-isoutdatedasync"></a>
 
@@ -191,6 +200,7 @@ Whether a direct input has changed.
 - O2. `Scope.IsOutdatedAsync` reports a decision as outdated when another author replaces a direct input with a new decision, even if its value is equal.
 - O3. `Scope.IsOutdatedAsync` keeps a decision current when only an input of one of its direct inputs has changed. It reports the decision as outdated once that direct input is replaced.
 - O4. `Scope.IsOutdatedAsync` ignores a replacement of a direct input when the replacing fact's author is the decision's own author.
+- S7. After reopening the same floor path from persistent storage, `Scope.IsOutdatedAsync` still reports a decision as outdated when a previously empty input now has a fact. The saved `StoredFact.BasedOn` preserves that empty slot alongside references to actual facts. — [Source](../../tests/FocusBatyr.Tests/StorageRequirements.cs)
 
 <a id="type-focusbatyr-scope-declare"></a>
 
@@ -227,3 +237,7 @@ Gets the token canceled when this scope or one of its ancestors is canceled.
 [Source](../../src/FocusBatyr/Scope.cs)
 
 **Returns:** CancellationToken
+
+**Requirements**
+
+- S9. After a fresh root scope reopens a saved floor path, `Scope.Token` starts active even if the previous process canceled that floor. — [Source](../../tests/FocusBatyr.Tests/StorageRequirements.cs)

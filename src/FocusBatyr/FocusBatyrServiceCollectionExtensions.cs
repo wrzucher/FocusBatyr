@@ -12,9 +12,9 @@ public static class FocusBatyrServiceCollectionExtensions
     /// <returns>The service collection.</returns>
     public static IServiceCollection AddFocusBatyr(this IServiceCollection services, params Assembly[] assemblies)
     {
-        return services.AddSingleton(_ =>
+        return services.AddSingleton(provider =>
         {
-            var root = new Scope();
+            var root = new Scope(provider.GetService<IFactStore>() ?? new MemoryFactStore(), provider.GetService<IFactResolver>());
             foreach (var assembly in assemblies.Distinct())
             {
                 foreach (var type in assembly.GetTypes().Where(type => !type.ContainsGenericParameters))

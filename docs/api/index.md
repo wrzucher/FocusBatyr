@@ -18,6 +18,10 @@
 
 - [FocusException](focusexception.md) — Reports a violation of a FocusBatyr rule.
 
+- [IFactResolver](ifactresolver.md) — Lets the application supply a fact requested by a desk.
+
+- [IFactStore](ifactstore.md) — Persists and restores fact versions for an application.
+
 - [IFloor](ifloor-da70da46.md) — Identifies a floor within its parent scope.
 
 - [IFloor&lt;TParent&gt;](ifloor-5b787b92.md) — Declares the floor type immediately above this floor.

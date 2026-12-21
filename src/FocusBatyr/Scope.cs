@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text;
+
 namespace FocusBatyr;
 
 /// <summary>An opened floor with access to its ancestors' facts and descriptions.</summary>
@@ -11,9 +14,11 @@ public sealed class Scope
     private readonly Dictionary<string, Description> descriptions = new(StringComparer.Ordinal);
     private readonly HashSet<Desk> observingDesks = [];
 
-    internal Scope()
+    internal Scope(IFactStore store, IFactResolver? resolver)
     {
-        memory = new FactMemory();
+        memory = new FactMemory(store);
+        Resolver = resolver;
+        Path = string.Empty;
         cancellation = new CancellationTokenSource();
     }
 
@@ -21,11 +26,16 @@ public sealed class Scope
     {
         this.parent = parent;
         memory = parent.memory;
+        Resolver = parent.Resolver;
         floorType = floor.GetType();
+        Path = FloorPath(parent.Path, floorType, floor.Key);
         cancellation = CancellationTokenSource.CreateLinkedTokenSource(parent.Token);
-        var fact = new Fact(Guid.NewGuid(), floorType.Name, floor, null, DateTimeOffset.UtcNow, []);
+        var fact = new Fact(FloorId(Path), floorType.Name, floor, null, DateTimeOffset.UtcNow, []);
         memory.Open(this, fact);
     }
+
+    /// <summary>Occurs when a desk requests an allowed fact and the fact remains absent.</summary>
+    public event Action<Desk, FactKey>? Missing;
 
     /// <summary>Gets the token canceled when this scope or one of its ancestors is canceled.</summary>
     public CancellationToken Token => cancellation.Token;
@@ -107,7 +117,7 @@ public sealed class Scope
     /// <summary>Finds a fact by version ID, including a decision that has been superseded.</summary>
     /// <param name="id">The version ID.</param>
     /// <returns>The fact if found.</returns>
-    public Task<Fact?> FindAsync(Guid id) => memory.FindAsync(id);
+    public Task<Fact?> FindAsync(Guid id) => memory.FindAsync(id, default);
 
     /// <summary>Checks whether another author changed an input the decision directly relied on.</summary>
     /// <param name="fact">The decision to check against this scope.</param>
@@ -127,7 +137,27 @@ public sealed class Scope
         }
     }
 
+    internal string Path { get; }
+
+    internal IFactResolver? Resolver { get; }
+
     internal bool Accumulates(string name) => Describe(name).Many == true;
+
+    internal void ReportMissing(Desk desk, FactKey key)
+    {
+        foreach (var scope in AncestorsAndSelf())
+        {
+            scope.Missing?.Invoke(desk, key);
+        }
+    }
+
+    internal async Task LoadAsync(CancellationToken ct)
+    {
+        foreach (var scope in AncestorsAndSelf().Reverse())
+        {
+            await memory.LoadAsync(scope, ct).ConfigureAwait(false);
+        }
+    }
 
     internal void Observe(Desk desk)
     {
@@ -151,11 +181,12 @@ public sealed class Scope
         return false;
     }
 
-    internal async Task<Fact?> ReadLatestAsync(string name)
+    internal async Task<Fact?> ReadLatestAsync(string name, CancellationToken ct = default)
     {
+        await LoadAsync(ct).ConfigureAwait(false);
         foreach (var scope in AncestorsAndSelf())
         {
-            var facts = await memory.LoadAsync(scope, name).ConfigureAwait(false);
+            var facts = memory.OnFloor(scope, name);
             if (facts.Count > 0)
             {
                 return facts[^1];
@@ -165,25 +196,41 @@ public sealed class Scope
         return null;
     }
 
-    internal async Task<IReadOnlyList<Fact>> ReadAllAsync(string name)
+    internal async Task<IReadOnlyList<Fact>> ReadAllAsync(string name, CancellationToken ct = default)
     {
+        await LoadAsync(ct).ConfigureAwait(false);
         var facts = new List<Fact>();
         foreach (var scope in AncestorsAndSelf().Reverse())
         {
-            var onFloor = await memory.LoadAsync(scope, name).ConfigureAwait(false);
-            facts.AddRange(onFloor);
+            facts.AddRange(memory.OnFloor(scope, name));
         }
 
         return facts;
     }
 
-    internal async Task<Fact<T>> WriteAsync<T>(Fact<T> fact)
+    internal async Task<Fact<T>> WriteAsync<T>(Fact<T> fact, CancellationToken ct)
     {
         var description = Describe(fact.Name);
         var home = FindHome(fact.Name, description.LivesOn);
-        await memory.SaveAsync(home, fact, description.Many == true).ConfigureAwait(false);
+        await LoadAsync(ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        await memory.SaveAsync(home, fact, description.Many == true, ct).ConfigureAwait(false);
         await home.CancelChangedDesksAsync(fact.Name).ConfigureAwait(false);
         return fact;
+    }
+
+    private static string FloorPath(string parentPath, Type type, string key)
+    {
+        var assemblyPart = Uri.EscapeDataString(type.Assembly.GetName().Name!);
+        var typePart = Uri.EscapeDataString(type.FullName!);
+        var keyPart = Uri.EscapeDataString(key);
+        return $"{parentPath}/{assemblyPart}:{typePart}:{keyPart}";
+    }
+
+    private static Guid FloorId(string path)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(path));
+        return new Guid(bytes.AsSpan(0, 16), bigEndian: true);
     }
 
     private async Task CancelChangedDesksAsync(string name)
