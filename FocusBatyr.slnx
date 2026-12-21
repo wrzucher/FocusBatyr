@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/samples/">
+    <Project Path="samples/Dealership/Dealership.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/FocusBatyr/FocusBatyr.csproj" />
   </Folder>
