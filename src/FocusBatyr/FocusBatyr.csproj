@@ -2,10 +2,9 @@
   <PropertyGroup>
     <IsPackable>true</IsPackable>
     <PackageId>FocusBatyr</PackageId>
-    <Description>Scoped facts, lazy providers, and typed view projections for AI agents.</Description>
+    <Description>Scoped facts and decision history for AI agents.</Description>
   </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="FocusBatyr.Tests" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
   </ItemGroup>
 </Project>

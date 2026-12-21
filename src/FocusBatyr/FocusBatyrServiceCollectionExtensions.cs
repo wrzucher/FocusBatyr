@@ -1,20 +1,51 @@
+using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace FocusBatyr;
 
-/// <summary>Registers FocusBatyr services in a dependency injection container.</summary>
+/// <summary>Registers FocusBatyr in a dependency injection container.</summary>
 public static class FocusBatyrServiceCollectionExtensions
 {
-    /// <summary>Registers a singleton <see cref="ScopeStore"/> that discovers services and validates declarations when first resolved.</summary>
-    public static IServiceCollection AddFocusBatyr(this IServiceCollection services, Action<FocusBatyrBuilder> configure)
+    /// <summary>Registers the root scope and discovers fact descriptions when it is resolved.</summary>
+    /// <param name="services">The application's service collection.</param>
+    /// <param name="assemblies">Assemblies containing attributed fact types and key fields.</param>
+    /// <returns>The service collection.</returns>
+    public static IServiceCollection AddFocusBatyr(this IServiceCollection services, params Assembly[] assemblies)
     {
-        var builder = new FocusBatyrBuilder();
-        configure(builder);
-        var methods = new ServiceDiscovery(services, builder.GetAssemblyMethods());
+        return services.AddSingleton(_ =>
+        {
+            var root = new Scope();
+            foreach (var assembly in assemblies.Distinct())
+            {
+                foreach (var type in assembly.GetTypes().Where(type => !type.ContainsGenericParameters))
+                {
+                    Declare(root, type);
+                    const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly;
+                    foreach (var field in type.GetFields(flags).Where(field => typeof(FactKey).IsAssignableFrom(field.FieldType)))
+                    {
+                        Declare(root, field);
+                    }
+                }
+            }
 
-        services.TryAddSingleton(TimeProvider.System);
-        return services.AddSingleton(provider =>
-            new ScopeStore(builder.Build(methods), provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<IServiceScopeFactory>()));
+            return root;
+        });
+    }
+
+    private static void Declare(Scope root, MemberInfo member)
+    {
+        var home = member.CustomAttributes
+            .Select(attribute => attribute.AttributeType)
+            .FirstOrDefault(type => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(LivesOnAttribute<>))
+            ?.GetGenericArguments()[0];
+        var accumulates = member.IsDefined(typeof(AccumulatesAttribute), inherit: false);
+        var seenBy = member.GetCustomAttribute<SeenByAttribute>(inherit: false)?.Specialists;
+        if (home is null && !accumulates && seenBy is null)
+        {
+            return;
+        }
+
+        var name = member is FieldInfo field ? ((FactKey)field.GetValue(null)!).Name : member.Name;
+        root.Declare(name, home, accumulates ? true : null, seenBy);
     }
 }

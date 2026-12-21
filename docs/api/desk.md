@@ -1,0 +1,17 @@
+# Desk
+
+A specialist's list of available facts and the inputs the specialist took.
+
+[Library API](index.md) · [Reference](desk.reference.md)
+
+## Operations
+
+- [GetAsync&lt;T&gt;](desk.reference.md#type-focusbatyr-desk-getasync) — Reads one fact on the desk and records it as an input.
+
+- [GetAllAsync](desk.reference.md#type-focusbatyr-desk-getallasync) — Reads all visible values and records the facts taken from the desk.
+
+- [PutAsync&lt;T&gt;](desk.reference.md#type-focusbatyr-desk-putasync-7b7aa6c5) — Records a decision using the value type's fact name.
+
+- [PutAsync&lt;T&gt;](desk.reference.md#type-focusbatyr-desk-putasync-b6768c0e) — Records a decision under an explicit fact key.
+
+- [Who](desk.reference.md#type-focusbatyr-desk-who) — Gets the specialist's name.

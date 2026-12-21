@@ -1,7 +1,13 @@
 namespace FocusBatyr;
 
-/// <summary>Marks a root floor when the type declares no parent.</summary>
-public interface IFloor;
+/// <summary>Identifies a floor within its parent scope.</summary>
+public interface IFloor
+{
+    /// <summary>Gets the floor's key.</summary>
+    string Key { get; }
+}
 
-/// <summary>Marks a floor nested directly under <typeparamref name="TParent"/>.</summary>
-public interface IFloor<TParent> : IFloor where TParent : IFloor;
+/// <summary>Declares the floor type immediately above this floor.</summary>
+/// <typeparam name="TParent">The parent floor type.</typeparam>
+public interface IFloor<TParent> : IFloor
+    where TParent : IFloor;

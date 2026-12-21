@@ -1,5 +1,5 @@
 # IFloor&lt;TParent&gt;
 
-Marks a floor nested directly under TParent.
+Declares the floor type immediately above this floor.
 
 [Library API](index.md) · [Reference](ifloor-5b787b92.reference.md)

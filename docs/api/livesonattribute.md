@@ -1,9 +1,9 @@
 # LivesOnAttribute&lt;TFloor&gt;
 
-Declares the home floor for a fact kind.
+Assigns the floor on which decisions for this fact are written.
 
 [Library API](index.md) · [Reference](livesonattribute.reference.md)
 
 ## Operations
 
-- [LivesOnAttribute](livesonattribute.reference.md#type-focusbatyr-livesonattribute-1-ctor) — Declares TFloor as the fact kind's home floor.
+- [LivesOnAttribute](livesonattribute.reference.md#type-focusbatyr-livesonattribute-1-ctor)

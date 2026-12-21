@@ -8,14 +8,8 @@
 
 ### LivesOnAttribute&lt;TFloor&gt;
 
-[Source](../../src/FocusBatyr/FactKinds.cs)
-
-Declares the home floor for a fact kind.
+Assigns the floor on which decisions for this fact are written.
 
 <a id="type-focusbatyr-livesonattribute-1-ctor"></a>
 
 #### LivesOnAttribute
-
-Declares TFloor as the fact kind's home floor.
-
-[Source](../../src/FocusBatyr/FactKinds.cs)

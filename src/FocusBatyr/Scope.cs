@@ -1,157 +1,198 @@
 namespace FocusBatyr;
 
-/// <summary>A handle to the chain of floors ending at the current floor.</summary>
+/// <summary>An opened floor with access to its ancestors' facts and descriptions.</summary>
 public sealed class Scope
 {
-    private readonly ScopeStore _store;
-    private readonly FloorNode _leaf;
+    private readonly FactMemory memory;
+    private readonly Scope? parent;
+    private readonly Type? floorType;
+    private readonly Dictionary<(Type Type, string Key), Scope> children = [];
+    private readonly Dictionary<string, Description> descriptions = new(StringComparer.Ordinal);
 
-    internal Scope(ScopeStore store, FloorNode leaf)
+    internal Scope()
     {
-        _store = store;
-        _leaf = leaf;
+        memory = new FactMemory();
     }
 
-    /// <summary>Opens a direct child floor, reusing it when the type and key match.</summary>
-    public Scope Then<TFloor>(string key) where TFloor : IFloor =>
-        new(_store, _store.OpenFloor(_leaf, typeof(TFloor), key));
-
-    /// <summary>Opens the next sequential child floor of the specified type.</summary>
-    public Task<Scope> NextAsync<TFloor>(CancellationToken ct = default) where TFloor : IFloor
+    private Scope(Scope parent, IFloor floor)
     {
-        ct.ThrowIfCancellationRequested();
-        return Task.FromResult(new Scope(_store, _store.OpenNextFloor(_leaf, typeof(TFloor))));
+        this.parent = parent;
+        memory = parent.memory;
+        floorType = floor.GetType();
+        var fact = new Fact(Guid.NewGuid(), floorType.Name, floor, null, DateTimeOffset.UtcNow, []);
+        memory.Open(this, fact);
     }
 
-    /// <summary>Returns the chain ending at the specified floor type.</summary>
-    /// <exception cref="InvalidOperationException">The floor type is absent from the chain.</exception>
-    public Scope At<TFloor>() where TFloor : IFloor
+    /// <summary>Opens the floor identified by its type and key under this scope.</summary>
+    /// <param name="floor">The floor to open.</param>
+    /// <returns>The opened scope.</returns>
+    public Scope Open(IFloor floor)
     {
-        var node = _leaf.Up().FirstOrDefault(node => node.Floor == typeof(TFloor));
-        if (node is not null)
+        var type = floor.GetType();
+        var declaredParent = type.GetInterfaces()
+            .FirstOrDefault(candidate => candidate.IsGenericType && candidate.GetGenericTypeDefinition() == typeof(IFloor<>))
+            ?.GetGenericArguments()[0];
+
+        if (declaredParent != floorType)
         {
-            return new Scope(_store, node);
+            throw new FocusException($"Floor '{type.Name}' cannot be opened under '{floorType?.Name ?? "root"}'.");
         }
 
-        throw new InvalidOperationException($"Floor {typeof(TFloor)} is missing from the chain.");
+        var key = (type, floor.Key);
+        if (!children.TryGetValue(key, out var scope))
+        {
+            scope = new Scope(this, floor);
+            children.Add(key, scope);
+        }
+
+        return scope;
     }
 
-    /// <summary>Appends a fact to the current floor and returns the new version's ID.</summary>
-    public Task<EntryId> SetAsync<T>(T value, string author, CancellationToken ct = default) where T : class =>
-        AppendAsync(value, author, staleAfter: null, ct);
-
-    /// <summary>Appends a single-value fact with a per-entry staleness period.</summary>
-    public Task<EntryId> SetAsync<T>(T value, string author, TimeSpan staleAfter, CancellationToken ct = default)
-        where T : class => AppendAsync(value, author, staleAfter, ct);
-
-    /// <summary>Writes a named fact to the current floor and returns its new version's ID.</summary>
-    /// <exception cref="ArgumentNullException"><paramref name="author"/> is null.</exception>
-    /// <exception cref="InvalidOperationException">The fact handle is default or its name is bound to a different value type.</exception>
-    public Task<EntryId> SetAsync<T>(Fact<T> fact, T value, string author, CancellationToken ct = default)
-        where T : class
+    /// <summary>Opens a desk with the facts visible to the specialist.</summary>
+    /// <param name="who">The specialist's name.</param>
+    /// <returns>The specialist's desk.</returns>
+    public Desk Desk(string who)
     {
-        ct.ThrowIfCancellationRequested();
-        ArgumentNullException.ThrowIfNull(author);
-        return Task.FromResult(_store.AppendNamed(_leaf, fact.Name, value, author));
+        var names = AncestorsAndSelf()
+            .SelectMany(scope => scope.descriptions.Keys)
+            .Distinct(StringComparer.Ordinal)
+            .Where(name =>
+            {
+                var seenBy = Describe(name).SeenBy;
+                return seenBy is not null && (seenBy.Contains(who) || seenBy.Contains(SeenByAttribute.Everyone));
+            });
+
+        return new Desk(this, who, names);
     }
 
-    /// <summary>Makes the specified named entry from a direct child active on the current floor.</summary>
-    /// <remarks>Older versions can be accepted by ID. Acceptance preserves the original entry and its history.</remarks>
-    /// <exception cref="KeyNotFoundException">The ID does not identify an entry in this store.</exception>
-    /// <exception cref="InvalidCastException">The ID identifies an entry with a different name or value type.</exception>
-    /// <exception cref="InvalidOperationException">The fact handle is default or the entry was created outside a direct child of the current floor.</exception>
-    /// <exception cref="OperationCanceledException">The cancellation token is canceled.</exception>
-    public Task AcceptAsync<T>(Fact<T> fact, EntryId id, CancellationToken ct = default) where T : class
+    /// <summary>Opens a desk with an explicit list of facts.</summary>
+    /// <param name="who">The specialist's name.</param>
+    /// <param name="facts">The facts on the desk.</param>
+    /// <returns>The specialist's desk.</returns>
+    public Desk Desk(string who, params FactKey[] facts)
     {
-        ct.ThrowIfCancellationRequested();
-        _store.AcceptNamed(_leaf, new FactKey(typeof(T), fact.Name), id);
-        return Task.CompletedTask;
+        return new Desk(this, who, facts.Select(fact => fact.Name).Distinct(StringComparer.Ordinal));
     }
 
-    /// <summary>Creates a separate handle that supplies the given author for named writes.</summary>
-    /// <exception cref="ArgumentNullException"><paramref name="author"/> is null.</exception>
-    public AuthoredScope WithAuthor(string author)
+    /// <summary>Reads the latest fact on the nearest floor that has it.</summary>
+    /// <typeparam name="T">The value type.</typeparam>
+    /// <param name="key">The named fact key, when reading by name.</param>
+    /// <returns>The current fact or null if it is absent.</returns>
+    public async Task<Fact<T>?> GetAsync<T>(FactKey<T>? key = null)
     {
-        ArgumentNullException.ThrowIfNull(author);
-        return new(this, author);
+        var fact = await ReadLatestAsync(key?.Name ?? typeof(T).Name).ConfigureAwait(false);
+        return fact?.As<T>();
     }
 
-    /// <summary>Marks the current floor's active entry stale.</summary>
-    public Task StaleAsync<T>(string author, CancellationToken ct = default) where T : class =>
-        ChangeAsync<T>(EntryChangeKind.Stale, author, null, ct);
-
-    /// <summary>Marks the current floor's active entry stale and records the cause.</summary>
-    public Task StaleAsync<T>(string author, EntryId because, CancellationToken ct = default) where T : class =>
-        ChangeAsync<T>(EntryChangeKind.Stale, author, because, ct);
-
-    /// <summary>Confirms the current floor's active entry and resets its expiration.</summary>
-    public Task ConfirmAsync<T>(string author, CancellationToken ct = default) where T : class =>
-        ChangeAsync<T>(EntryChangeKind.Confirm, author, null, ct);
-
-    /// <summary>Withdraws the current floor's active entry.</summary>
-    public Task RetractAsync<T>(string author, CancellationToken ct = default) where T : class =>
-        ChangeAsync<T>(EntryChangeKind.Retract, author, null, ct);
-
-    /// <summary>Withdraws the current floor's active entry and records the cause.</summary>
-    public Task RetractAsync<T>(string author, EntryId because, CancellationToken ct = default) where T : class =>
-        ChangeAsync<T>(EntryChangeKind.Retract, author, because, ct);
-
-    /// <summary>Reads a stored single value, including a stale value.</summary>
-    public Task<T?> ReadAsync<T>(CancellationToken ct = default) where T : class =>
-        _store.ReadAsync(_leaf, facts => facts.ReadAsync<T>(ct), ct);
-
-    /// <summary>Reads the nearest stored value of a named fact, or null if it is absent.</summary>
-    /// <exception cref="InvalidOperationException">The fact handle is default or its name is bound to a different value type.</exception>
-    public async Task<T?> ReadAsync<T>(Fact<T> fact, CancellationToken ct = default) where T : class =>
-        (await ReadEntryAsync(fact, ct))?.Value;
-
-    /// <summary>Reads a stored single entry, including a stale entry.</summary>
-    public Task<Entry<T>?> ReadEntryAsync<T>(CancellationToken ct = default) where T : class =>
-        _store.ReadAsync(_leaf, facts => facts.ReadEntryAsync<T>(ct), ct);
-
-    /// <summary>Reads the nearest stored entry of a named fact, or null if it is absent.</summary>
-    /// <exception cref="InvalidOperationException">The fact handle is default or its name is bound to a different value type.</exception>
-    public Task<Entry<T>?> ReadEntryAsync<T>(Fact<T> fact, CancellationToken ct = default) where T : class
+    /// <summary>Reads the current facts in write order on each floor, starting with the farthest floor.</summary>
+    /// <typeparam name="T">The value type.</typeparam>
+    /// <param name="key">The named fact key, when reading by name.</param>
+    /// <returns>The facts in the floor chain.</returns>
+    public async Task<IReadOnlyList<Fact<T>>> GetAllAsync<T>(FactKey<T>? key = null)
     {
-        ct.ThrowIfCancellationRequested();
-        return Task.FromResult(_store.ReadNamedEntry<T>(_leaf, fact.Name));
+        var facts = await ReadAllAsync(key?.Name ?? typeof(T).Name).ConfigureAwait(false);
+        return facts.Select(fact => fact.As<T>()).ToArray();
     }
 
-    /// <summary>Reads stored accumulating entries in floor and append order.</summary>
-    public Task<IReadOnlyList<Entry<T>>> ReadAllAsync<T>(CancellationToken ct = default) where T : class =>
-        _store.ReadAsync(_leaf, facts => facts.ReadAllAsync<T>(ct), ct);
+    /// <summary>Finds a fact by version ID, including a decision that has been superseded.</summary>
+    /// <param name="id">The version ID.</param>
+    /// <returns>The fact if found.</returns>
+    public Task<Fact?> FindAsync(Guid id) => memory.FindAsync(id);
 
-    /// <summary>Resolves a single value, invoking its provider when needed.</summary>
-    public Task<T?> ResolveAsync<T>(CancellationToken ct = default) where T : class =>
-        _store.ReadAsync(_leaf, facts => facts.ResolveAsync<T>(ct), ct);
-
-    /// <summary>Resolves a single value, invoking its provider when needed, or throws if it is unavailable.</summary>
-    public Task<T> ResolveRequiredAsync<T>(CancellationToken ct = default) where T : class =>
-        _store.ReadAsync(_leaf, facts => facts.ResolveRequiredAsync<T>(ct), ct);
-
-    /// <summary>Resolves a single entry, invoking its provider when needed, or throws if it is unavailable.</summary>
-    public Task<Entry<T>> ResolveRequiredEntryAsync<T>(CancellationToken ct = default) where T : class =>
-        _store.ReadAsync(_leaf, facts => facts.ResolveRequiredEntryAsync<T>(ct), ct);
-
-    /// <summary>Gets stored accumulating entries in floor and append order.</summary>
-    public Task<IReadOnlyList<Entry<T>>> GetAllAsync<T>(CancellationToken ct = default) where T : class =>
-        _store.ReadAsync(_leaf, facts => facts.GetAllAsync<T>(ct), ct);
-
-    /// <summary>Reads the current chain through the specified view's projections.</summary>
-    public IFacts<TView> As<TView>() where TView : IView => new ViewFacts<TView>(_store, _leaf);
-
-    private Task<EntryId> AppendAsync<T>(T value, string author, TimeSpan? staleAfter, CancellationToken ct)
-        where T : class
+    /// <summary>Declares a fact on this scope, inheriting settings left unspecified.</summary>
+    /// <param name="name">The fact's name.</param>
+    /// <param name="livesOn">The home floor type.</param>
+    /// <param name="many">Whether decisions accumulate.</param>
+    /// <param name="seenBy">The specialists who see the fact on their automatic desks.</param>
+    public void Declare(string name, Type? livesOn = null, bool? many = null, IReadOnlyList<string>? seenBy = null)
     {
-        ct.ThrowIfCancellationRequested();
-        return Task.FromResult(_store.Append(_leaf, typeof(T), value, author, staleAfter).Id);
+        if (!descriptions.TryAdd(name, new Description(livesOn, many, seenBy?.ToArray())))
+        {
+            throw new FocusException($"Fact '{name}' is already described on this floor.");
+        }
     }
 
-    private Task ChangeAsync<T>(EntryChangeKind change, string author, EntryId? because, CancellationToken ct)
-        where T : class
+    internal bool Accumulates(string name) => Describe(name).Many == true;
+
+    internal async Task<Fact?> ReadLatestAsync(string name)
     {
-        ct.ThrowIfCancellationRequested();
-        _store.Change(_leaf, typeof(T), change, author, because);
-        return Task.CompletedTask;
+        foreach (var scope in AncestorsAndSelf())
+        {
+            var facts = await memory.LoadAsync(scope, name).ConfigureAwait(false);
+            if (facts.Count > 0)
+            {
+                return facts[^1];
+            }
+        }
+
+        return null;
     }
+
+    internal async Task<IReadOnlyList<Fact>> ReadAllAsync(string name)
+    {
+        var facts = new List<Fact>();
+        foreach (var scope in AncestorsAndSelf().Reverse())
+        {
+            var onFloor = await memory.LoadAsync(scope, name).ConfigureAwait(false);
+            facts.AddRange(onFloor);
+        }
+
+        return facts;
+    }
+
+    internal async Task<Fact<T>> WriteAsync<T>(Fact<T> fact)
+    {
+        var description = Describe(fact.Name);
+        var home = FindHome(fact.Name, description.LivesOn);
+        await memory.SaveAsync(home, fact, description.Many == true).ConfigureAwait(false);
+        return fact;
+    }
+
+    private Scope FindHome(string name, Type? livesOn)
+    {
+        if (livesOn is null)
+        {
+            return this;
+        }
+
+        var home = AncestorsAndSelf().FirstOrDefault(scope => scope.floorType == livesOn)
+            ?? throw new FocusException($"Fact '{name}' lives on '{livesOn.Name}', which is not open here.");
+        var boundary = AncestorsAndSelf().TakeWhile(scope => scope != home)
+            .FirstOrDefault(scope => scope.floorType?.IsDefined(typeof(IsolatedAttribute), inherit: false) == true);
+        if (boundary is not null)
+        {
+            throw new FocusException($"Fact '{name}' cannot be written above isolated floor '{boundary.floorType!.Name}'.");
+        }
+
+        return home;
+    }
+
+    private Description Describe(string name)
+    {
+        Type? livesOn = null;
+        bool? many = null;
+        IReadOnlyList<string>? seenBy = null;
+
+        foreach (var scope in AncestorsAndSelf())
+        {
+            if (scope.descriptions.TryGetValue(name, out var description))
+            {
+                livesOn ??= description.LivesOn;
+                many ??= description.Many;
+                seenBy ??= description.SeenBy;
+            }
+        }
+
+        return new Description(livesOn, many, seenBy);
+    }
+
+    private IEnumerable<Scope> AncestorsAndSelf()
+    {
+        for (Scope? scope = this; scope is not null; scope = scope.parent)
+        {
+            yield return scope;
+        }
+    }
+
+    private sealed record Description(Type? LivesOn, bool? Many, IReadOnlyList<string>? SeenBy);
 }
