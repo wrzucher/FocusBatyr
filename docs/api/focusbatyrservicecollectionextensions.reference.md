@@ -25,7 +25,7 @@ Registers the root scope and discovers fact descriptions when it is resolved.
 | Name | Type | Description |
 | --- | --- | --- |
 | services | IServiceCollection | The application's service collection. |
-| assemblies | Assembly[] | Assemblies containing attributed fact types and key fields. |
+| assemblies | Assembly[] | Assemblies containing floor types and attributed fact types and key fields. |
 
 **Returns:** IServiceCollection
 

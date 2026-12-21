@@ -1,6 +1,4 @@
 using System.Collections.Immutable;
-using System.Security.Cryptography;
-using System.Text;
 
 namespace FocusBatyr;
 
@@ -10,43 +8,47 @@ public sealed class Scope
     private readonly IFactStore store;
     private readonly Scope? parent;
     private readonly Type? floorType;
-    private readonly Fact? ownFact;
-    private ImmutableDictionary<(Type Type, string Key), Scope> children =
-        ImmutableDictionary<(Type Type, string Key), Scope>.Empty;
+    private readonly ScopeAddress address;
+    private readonly CancellationTokenSource cancellation = new();
+    private ChildCache children = new(ImmutableDictionary<(string Name, string Key), WeakReference<Scope>>.Empty, 0);
+    private DeskCache desks = new([], 0);
     private ImmutableDictionary<string, Description> descriptions =
         ImmutableDictionary.Create<string, Description>(StringComparer.Ordinal);
-    private ImmutableHashSet<Desk> desks = ImmutableHashSet<Desk>.Empty;
-    private FloorState state = FloorState.Empty;
-    private Task? loading;
-    private Task? savingOwnFact;
-    private CancellationTokenSource? cancellation;
+    private int canceling;
+    private long changes;
 
     internal Scope(IFactStore store, IFactResolver? resolver)
     {
         this.store = store;
         Resolver = resolver;
-        Path = string.Empty;
+        address = ScopeAddress.Root;
     }
 
-    private Scope(Scope parent, IFloor floor, Type type, string key)
+    private Scope(Scope parent, Type type, string key)
     {
         this.parent = parent;
         store = parent.store;
         Resolver = parent.Resolver;
         floorType = type;
-        Path = FloorPath(parent.Path, type, key);
-        ownFact = new Fact(FloorId(Path), type.Name, floor, null, DateTimeOffset.UtcNow, []);
-        state = state.Publish(ownFact, accumulates: false);
+        address = parent.address.Child(type.Name, key);
     }
 
     /// <summary>Occurs when a desk requests an allowed fact and the fact remains absent.</summary>
     public event Action<Desk, FactKey>? Missing;
 
     /// <summary>Gets the token canceled when this scope or one of its ancestors is canceled.</summary>
-    public CancellationToken Token => CancellationSource().Token;
+    public CancellationToken Token => cancellation.Token;
 
     /// <summary>Cancels this scope and the scopes and desks below it.</summary>
-    public void Cancel() => CancellationSource().Cancel();
+    public void Cancel()
+    {
+        List<Exception>? errors = null;
+        CancelTree(ref errors);
+        if (errors is not null)
+        {
+            throw new AggregateException(errors);
+        }
+    }
 
     /// <summary>Opens the floor identified by its type and key under this scope.</summary>
     /// <param name="floor">The floor to open.</param>
@@ -57,21 +59,42 @@ public sealed class Scope
         var declaredParent = type.GetInterfaces()
             .FirstOrDefault(candidate => candidate.IsGenericType && candidate.GetGenericTypeDefinition() == typeof(IFloor<>))
             ?.GetGenericArguments()[0];
-
         if (declaredParent != floorType)
         {
             throw new FocusException($"Floor '{type.Name}' cannot be opened under '{floorType?.Name ?? "root"}'.");
         }
 
-        var key = (Type: type, Key: floor.Key);
-        var current = Volatile.Read(ref children);
-        if (current.TryGetValue(key, out var scope))
+        var key = (type.Name, floor.Key);
+        Scope? candidate = null;
+        while (true)
         {
-            return scope;
-        }
+            var current = Volatile.Read(ref children);
+            var generation = GC.CollectionCount(0);
+            // Address entries can be pruned on the next open after a collection.
+            var live = current.Generation == generation
+                ? current.Items
+                : current.Items.RemoveRange(current.Items.Where(entry => !entry.Value.TryGetTarget(out _)).Select(entry => entry.Key));
+            if (live.TryGetValue(key, out var entry) && entry.TryGetTarget(out var scope))
+            {
+                if (scope.floorType != type)
+                {
+                    throw new FocusException($"Floor name '{type.Name}' is already used by another type.");
+                }
 
-        var candidate = new Scope(this, floor, key.Type, key.Key);
-        return ImmutableInterlocked.GetOrAdd(ref children, key, candidate);
+                if (current.Generation == generation || PublishChildren(current, live, generation))
+                {
+                    return WithParentCancellation(scope);
+                }
+
+                continue;
+            }
+
+            candidate ??= new Scope(this, type, key.Key);
+            if (PublishChildren(current, live.SetItem(key, new WeakReference<Scope>(candidate)), generation))
+            {
+                return WithParentCancellation(candidate);
+            }
+        }
     }
 
     /// <summary>Opens a desk with the facts visible to the specialist.</summary>
@@ -88,17 +111,15 @@ public sealed class Scope
                 return seenBy is not null && (seenBy.Contains(who) || seenBy.Contains(SeenByAttribute.Everyone));
             });
 
-        return new Desk(this, who, names);
+        return OpenDesk(who, names);
     }
 
     /// <summary>Opens a desk with an explicit list of facts.</summary>
     /// <param name="who">The specialist's name.</param>
     /// <param name="facts">The facts on the desk.</param>
     /// <returns>The specialist's desk.</returns>
-    public Desk Desk(string who, params FactKey[] facts)
-    {
-        return new Desk(this, who, facts.Select(fact => fact.Name).Distinct(StringComparer.Ordinal));
-    }
+    public Desk Desk(string who, params FactKey[] facts) =>
+        OpenDesk(who, facts.Select(fact => fact.Name).Distinct(StringComparer.Ordinal));
 
     /// <summary>Reads the latest fact on the nearest floor that has it.</summary>
     /// <typeparam name="T">The value type.</typeparam>
@@ -116,28 +137,24 @@ public sealed class Scope
     /// <returns>The facts in the floor chain.</returns>
     public async Task<IReadOnlyList<Fact<T>>> GetAllAsync<T>(FactKey<T>? key = null)
     {
-        var facts = await ReadAllAsync(key?.Name ?? typeof(T).Name).ConfigureAwait(false);
+        var name = key?.Name ?? typeof(T).Name;
+        var facts = await ReadAllAsync(name, Accumulates(name), default).ConfigureAwait(false);
         return facts.Select(fact => fact.As<T>()).ToArray();
     }
 
     /// <summary>Finds a fact by version ID, including a decision that has been superseded.</summary>
     /// <param name="id">The version ID.</param>
     /// <returns>The fact if found.</returns>
-    public Task<Fact?> FindAsync(Guid id) => new FactRestoration(store, FindLoaded, []).FindAsync(id);
+    public async Task<Fact?> FindAsync(Guid id)
+    {
+        var record = await store.FindAsync(id, default).ConfigureAwait(false);
+        return record is null ? null : await RestoreAsync(record, default).ConfigureAwait(false);
+    }
 
     /// <summary>Checks whether another author changed an input the decision directly relied on.</summary>
     /// <param name="fact">The decision to check against this scope.</param>
     /// <returns>Whether a direct input has changed.</returns>
-    public async Task<bool> IsOutdatedAsync(Fact fact)
-    {
-        if (fact.BasedOn.Count == 0)
-        {
-            return false;
-        }
-
-        await LoadAsync(default).ConfigureAwait(false);
-        return InputsChanged(fact.BasedOn, fact.Author);
-    }
+    public Task<bool> IsOutdatedAsync(Fact fact) => InputsChangedAsync(fact.BasedOn, fact.Author);
 
     /// <summary>Declares a fact on this scope, inheriting settings left unspecified.</summary>
     /// <param name="name">The fact's name.</param>
@@ -153,11 +170,20 @@ public sealed class Scope
         }
     }
 
-    internal string Path { get; }
-
     internal IFactResolver? Resolver { get; }
 
     internal bool Accumulates(string name) => Describe(name).Many == true;
+
+    internal long ReadVersion()
+    {
+        long version = 0;
+        foreach (var scope in AncestorsAndSelf())
+        {
+            version += Volatile.Read(ref scope.changes);
+        }
+
+        return version;
+    }
 
     internal void ReportMissing(Desk desk, FactKey key)
     {
@@ -167,27 +193,11 @@ public sealed class Scope
         }
     }
 
-    internal async Task LoadAsync(CancellationToken ct)
-    {
-        foreach (var scope in AncestorsAndSelf().Reverse())
-        {
-            await scope.LoadFloorAsync().WaitAsync(ct).ConfigureAwait(false);
-        }
-    }
-
-    internal void Observe(Desk desk)
-    {
-        if (!desk.Token.IsCancellationRequested && ImmutableInterlocked.Update(ref desks, set => set.Add(desk)))
-        {
-            desk.Token.Register(() => ImmutableInterlocked.Update(ref desks, set => set.Remove(desk)));
-        }
-    }
-
-    internal bool InputsChanged(IEnumerable<Fact> inputs, string? author)
+    internal async Task<bool> InputsChangedAsync(IEnumerable<Fact> inputs, string? author)
     {
         foreach (var slot in inputs.GroupBy(input => input.Name, StringComparer.Ordinal))
         {
-            var current = Latest(slot.Key);
+            var current = await LatestRecordAsync(slot.Key, default).ConfigureAwait(false);
             if (current is not null && current.Author != author && slot.All(input => input.Id != current.Id))
             {
                 return true;
@@ -199,31 +209,27 @@ public sealed class Scope
 
     internal async Task<Fact?> ReadLatestAsync(string name, CancellationToken ct = default)
     {
-        await LoadAsync(ct).ConfigureAwait(false);
-        return Latest(name);
+        var record = await LatestRecordAsync(name, ct).ConfigureAwait(false);
+        return record is null ? null : await RestoreAsync(record, ct).ConfigureAwait(false);
     }
 
-    private Fact? Latest(string name)
+    internal async Task<IReadOnlyList<Fact>> ReadAllAsync(string name, bool accumulates, CancellationToken ct)
     {
-        foreach (var scope in AncestorsAndSelf())
-        {
-            var facts = Volatile.Read(ref scope.state).OnFloor(name);
-            if (facts.Count > 0)
-            {
-                return facts[^1];
-            }
-        }
-
-        return null;
-    }
-
-    internal async Task<IReadOnlyList<Fact>> ReadAllAsync(string name, CancellationToken ct = default)
-    {
-        await LoadAsync(ct).ConfigureAwait(false);
         var facts = new List<Fact>();
         foreach (var scope in AncestorsAndSelf().Reverse())
         {
-            facts.AddRange(Volatile.Read(ref scope.state).OnFloor(name));
+            if (accumulates)
+            {
+                var records = await store.AllAsync(scope.address, name, ct).ConfigureAwait(false);
+                foreach (var record in records)
+                {
+                    facts.Add(await RestoreAsync(record, ct).ConfigureAwait(false));
+                }
+            }
+            else if (await store.LatestAsync(scope.address, name, ct).ConfigureAwait(false) is { } record)
+            {
+                facts.Add(await RestoreAsync(record, ct).ConfigureAwait(false));
+            }
         }
 
         return facts;
@@ -231,180 +237,149 @@ public sealed class Scope
 
     internal async Task<Fact<T>> WriteAsync<T>(Fact<T> fact, CancellationToken ct)
     {
-        var description = Describe(fact.Name);
-        var home = FindHome(fact.Name, description.LivesOn);
-        await LoadAsync(ct).ConfigureAwait(false);
-        ct.ThrowIfCancellationRequested();
-        // Historical inputs must be retrievable before their original floors are reopened.
-        foreach (var scope in AncestorsAndSelf())
+        if (fact.Value is IFloor || typeof(IFloor).IsAssignableFrom(typeof(T)))
         {
-            if (scope.ownFact is { } floor && fact.BasedOn.Any(input => input.Id == floor.Id))
-            {
-                await scope.SaveOwnFactAsync(floor).WaitAsync(ct).ConfigureAwait(false);
-            }
+            throw new FocusException("A floor value cannot be written as a fact.");
         }
 
+        var home = FindHome(fact.Name, Describe(fact.Name).LivesOn);
         ct.ThrowIfCancellationRequested();
-        await store.SaveAsync(home.Path, Snapshot(fact), ct).ConfigureAwait(false);
-        ImmutableInterlocked.Update(ref home.state, current => current.Publish(fact, description.Many == true));
-        home.CancelChangedDesks(fact.Name);
+        var inputs = fact.BasedOn.Select(input => (input.Id, input.Name)).ToImmutableArray();
+        var record = new StoredFact(fact.Id, fact.Name, fact.Value, fact.Author, fact.CreatedAt, inputs);
+        await store.SaveAsync(home.address, record, ct).ConfigureAwait(false);
+        // Readers that finish taking an input after notification can detect the overlapping save.
+        Interlocked.Increment(ref home.changes);
+        await home.CancelChangedDesksAsync(fact.Name, fact.Author).ConfigureAwait(false);
         return fact;
     }
 
-    private CancellationTokenSource CancellationSource()
-    {
-        var current = Volatile.Read(ref cancellation);
-        if (current is not null)
-        {
-            return current;
-        }
-
-        var created = parent is null ? new CancellationTokenSource() : CancellationTokenSource.CreateLinkedTokenSource(parent.Token);
-        current = Interlocked.CompareExchange(ref cancellation, created, null);
-        if (current is null)
-        {
-            return created;
-        }
-
-        created.Dispose();
-        return current;
-    }
-
-    private Task LoadFloorAsync()
-    {
-        var current = Volatile.Read(ref loading);
-        if (current is not null)
-        {
-            return current;
-        }
-
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        current = Interlocked.CompareExchange(ref loading, completion.Task, null);
-        if (current is not null)
-        {
-            return current;
-        }
-
-        _ = CompleteLoadAsync(completion);
-        return completion.Task;
-    }
-
-    private async Task CompleteLoadAsync(TaskCompletionSource completion)
-    {
-        try
-        {
-            // A desk can stop waiting without ending a load shared with other desks.
-            var records = await store.LoadAsync(Path, CancellationToken.None).ConfigureAwait(false);
-            var restoration = new FactRestoration(store, FindLoaded, records);
-            var loaded = FloorState.Empty;
-            if (ownFact is not null)
-            {
-                var saved = records.FirstOrDefault(record => record.Id == ownFact.Id);
-                var identity = saved is null ? ownFact : await restoration.RestoreAsync(saved).ConfigureAwait(false);
-                loaded = loaded.Publish(identity, accumulates: false);
-            }
-
-            foreach (var record in records)
-            {
-                if (record.Id != ownFact?.Id)
-                {
-                    var fact = await restoration.RestoreAsync(record).ConfigureAwait(false);
-                    loaded = loaded.Publish(fact, Accumulates(fact.Name));
-                }
-            }
-
-            if (ownFact is not null && records.Any(record => record.Id == ownFact.Id))
-            {
-                _ = Interlocked.CompareExchange(ref savingOwnFact, Task.CompletedTask, null);
-            }
-
-            // Writers await this load before publishing their decisions.
-            Interlocked.CompareExchange(ref state, loaded, Volatile.Read(ref state));
-            completion.SetResult();
-        }
-        catch (Exception exception)
-        {
-            _ = Interlocked.CompareExchange(ref loading, null, completion.Task);
-            completion.SetException(exception);
-        }
-    }
-
-    private Task SaveOwnFactAsync(Fact floor)
-    {
-        var current = Volatile.Read(ref savingOwnFact);
-        if (current is not null)
-        {
-            return current;
-        }
-
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        current = Interlocked.CompareExchange(ref savingOwnFact, completion.Task, null);
-        if (current is not null)
-        {
-            return current;
-        }
-
-        _ = CompleteOwnFactSaveAsync(floor, completion);
-        return completion.Task;
-    }
-
-    private async Task CompleteOwnFactSaveAsync(Fact floor, TaskCompletionSource completion)
-    {
-        try
-        {
-            await store.SaveAsync(Path, Snapshot(floor), CancellationToken.None).ConfigureAwait(false);
-            completion.SetResult();
-        }
-        catch (Exception exception)
-        {
-            _ = Interlocked.CompareExchange(ref savingOwnFact, null, completion.Task);
-            completion.SetException(exception);
-        }
-    }
-
-    private Fact? FindLoaded(Guid id)
+    private async Task<StoredFact?> LatestRecordAsync(string name, CancellationToken ct)
     {
         foreach (var scope in AncestorsAndSelf())
         {
-            if (Volatile.Read(ref scope.state).FactsById.TryGetValue(id, out var fact))
+            var record = await store.LatestAsync(scope.address, name, ct).ConfigureAwait(false);
+            if (record is not null)
             {
-                return fact;
+                return record;
             }
         }
 
         return null;
     }
 
-    private static StoredFact Snapshot(Fact fact)
+    private async Task<Fact> RestoreAsync(StoredFact record, CancellationToken ct)
     {
-        var inputs = fact.BasedOn.Select(input => (input.Id, input.Name)).ToImmutableArray();
-        return new StoredFact(fact.Id, fact.Name, fact.Value, fact.Author, fact.CreatedAt, inputs);
-    }
-
-    private static string FloorPath(string parentPath, Type type, string key)
-    {
-        var assemblyPart = Uri.EscapeDataString(type.Assembly.GetName().Name!);
-        var typePart = Uri.EscapeDataString(type.FullName!);
-        var keyPart = Uri.EscapeDataString(key);
-        return $"{parentPath}/{assemblyPart}:{typePart}:{keyPart}";
-    }
-
-    private static Guid FloorId(string path)
-    {
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(path));
-        return new Guid(bytes.AsSpan(0, 16), bigEndian: true);
-    }
-
-    private void CancelChangedDesks(string name)
-    {
-        foreach (var desk in Volatile.Read(ref desks))
+        var inputs = ImmutableArray.CreateBuilder<Fact>(record.BasedOn.Count);
+        foreach (var (id, name) in record.BasedOn)
         {
-            desk.CancelIfChanged(name);
+            if (id == Guid.Empty)
+            {
+                inputs.Add(Fact.EmptySlot(name));
+            }
+            else
+            {
+                var input = await store.FindAsync(id, ct).ConfigureAwait(false)
+                    ?? throw new FocusException($"Input '{name}' ({id}) for fact '{record.Name}' is missing from the store.");
+                inputs.Add(ToFact(input, []));
+            }
         }
 
-        foreach (var child in Volatile.Read(ref children).Values)
+        return ToFact(record, inputs.MoveToImmutable());
+    }
+
+    private static Fact ToFact(StoredFact record, IReadOnlyList<Fact> inputs) =>
+        new(record.Id, record.Name, record.Value, record.Author, record.CreatedAt, inputs);
+
+    private bool PublishChildren(ChildCache current, ImmutableDictionary<(string Name, string Key), WeakReference<Scope>> items, int generation)
+    {
+        var updated = new ChildCache(items, generation);
+        return ReferenceEquals(Interlocked.CompareExchange(ref children, updated, current), current);
+    }
+
+    private Scope WithParentCancellation(Scope child)
+    {
+        if (Token.IsCancellationRequested)
         {
-            child.CancelChangedDesks(name);
+            child.Cancel();
+        }
+
+        return child;
+    }
+
+    private Desk OpenDesk(string who, IEnumerable<string> names)
+    {
+        var desk = new Desk(this, who, names);
+        var reference = new WeakReference<Desk>(desk);
+        ImmutableInterlocked.Update(ref desks, (current, item) =>
+        {
+            var generation = GC.CollectionCount(0);
+            var live = current.Generation == generation
+                ? current.Items
+                : current.Items.RemoveAll(entry => !entry.TryGetTarget(out _));
+            return new DeskCache(live.Add(item), generation);
+        }, reference);
+        if (Token.IsCancellationRequested)
+        {
+            desk.Cancel();
+        }
+
+        return desk;
+    }
+
+    private void CancelTree(ref List<Exception>? errors)
+    {
+        if (Interlocked.Exchange(ref canceling, 1) != 0)
+        {
+            return;
+        }
+
+        TryCancel(cancellation.Cancel, ref errors);
+        foreach (var reference in Volatile.Read(ref desks).Items)
+        {
+            if (reference.TryGetTarget(out var desk))
+            {
+                TryCancel(desk.Cancel, ref errors);
+            }
+        }
+
+        foreach (var reference in Volatile.Read(ref children).Items.Values)
+        {
+            if (reference.TryGetTarget(out var child))
+            {
+                child.CancelTree(ref errors);
+            }
+        }
+    }
+
+    private static void TryCancel(Action cancel, ref List<Exception>? errors)
+    {
+        try
+        {
+            cancel();
+        }
+        catch (AggregateException exception)
+        {
+            errors ??= [];
+            errors.AddRange(exception.InnerExceptions);
+        }
+    }
+
+    private async Task CancelChangedDesksAsync(string name, string? author)
+    {
+        foreach (var reference in Volatile.Read(ref desks).Items)
+        {
+            if (reference.TryGetTarget(out var desk) && desk.Who != author)
+            {
+                await desk.CancelIfChangedAsync(name).ConfigureAwait(false);
+            }
+        }
+
+        foreach (var reference in Volatile.Read(ref children).Items.Values)
+        {
+            if (reference.TryGetTarget(out var child))
+            {
+                await child.CancelChangedDesksAsync(name, author).ConfigureAwait(false);
+            }
         }
     }
 
@@ -432,7 +407,6 @@ public sealed class Scope
         Type? livesOn = null;
         bool? many = null;
         IReadOnlyList<string>? seenBy = null;
-
         foreach (var scope in AncestorsAndSelf())
         {
             if (Volatile.Read(ref scope.descriptions).TryGetValue(name, out var description))
@@ -453,6 +427,11 @@ public sealed class Scope
             yield return scope;
         }
     }
+
+    private sealed record ChildCache(
+        ImmutableDictionary<(string Name, string Key), WeakReference<Scope>> Items, int Generation);
+
+    private sealed record DeskCache(ImmutableList<WeakReference<Desk>> Items, int Generation);
 
     private sealed record Description(Type? LivesOn, bool? Many, IReadOnlyList<string>? SeenBy);
 }

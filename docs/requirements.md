@@ -5,7 +5,7 @@ Each requirement is one test. The test's `<summary>` is the requirement's ID and
 Words used below
 
 - **Floor** means a level of the scope hierarchy. An `IFloor` supplies its key, and `IFloor<TParent>` declares the parent type.
-- **Scope** means an opened floor and its path to the root. The root `Scope` comes from dependency injection.
+- **Scope** means an opened floor at a `ScopeAddress`. The root `Scope` comes from dependency injection.
 - **Desk** means a specialist's access to a scope. It records the specialist's identity and what the specialist read.
 - **Fact** means one recorded decision in a `Fact<T>`. Its value may be `null`.
 - **Fact key** means the name and value type in a `FactKey<T>`. A fact can also be addressed by its value type.
@@ -18,9 +18,11 @@ Words used below
 
 - **F1.** `Scope.Open` opens a root floor under the root scope and an `IFloor<TParent>` under its declared parent.
 - **F2.** `Scope.Open` throws `FocusException` when asked to open a child floor under a different parent type.
-- **F3.** After `Scope.Open`, `Scope.GetAsync` on a descendant returns the ancestor floor itself as a fact of the floor's type, with its original key.
 - **F4.** `Scope.GetAsync` reads a fact on the current floor or an ancestor floor. An ancestor or a sibling cannot read a fact written only on the current floor.
 - **F5.** After reopening a floor with `Scope.Open` using the same floor type and key under the same parent, a read through the reopened scope returns the fact written through the original scope.
+- **F6.** `ScopeAddress.Floors` lists the short floor names and keys from the top floor down. `ScopeAddress.ToString` gives the canonical address using those names and keys.
+- **F7.** `AddFocusBatyr` rejects floor types with duplicate short names so that their `Scope.Open` addresses are unambiguous.
+- **F8.** `Scope.GetAsync` returns null for an absent floor type. `Desk.PutAsync` rejects an `IFloor` value with `FocusException` and saves nothing.
 
 ## D. Fact descriptions
 
@@ -72,7 +74,7 @@ Words used below
 - **B2.** `Desk.PutAsync` records the facts taken through `Desk.GetAllAsync` and the named empty slots for facts missing from that read in `Fact.BasedOn`.
 - **B3.** When `Desk.GetAsync` asks for a fact on the desk that remains absent, the next `Desk.PutAsync` records its named empty slot in `Fact.BasedOn`.
 - **B4.** When an author reads a fact written with a `null` value, `Desk.PutAsync` records that fact's ID in `Fact.BasedOn`.
-- **B5.** `Fact.BasedOn` retains the original inputs after replacement, including each input's value, author, and own `BasedOn`.
+- **B5.** `Fact.BasedOn` retains each original input's ID, name, value, and author after replacement. Each input's own `BasedOn` is empty.
 
 ## O. One-step staleness
 
@@ -114,26 +116,30 @@ Flow refreshes each specialist's derived inputs before checking that specialist'
 <!-- ticket 4 -->
 
 - **S1.** With no registered `IFactStore`, a scope resolved after `AddFocusBatyr` serves facts written in the running process through `Scope.GetAsync`.
-- **S2.** With a registered `IFactStore`, `Desk.PutAsync` sends the fact to `IFactStore.SaveAsync` for its home floor. The new fact becomes visible through `Scope.GetAsync` only after the save succeeds.
+- **S2.** With a registered `IFactStore`, `Desk.PutAsync` sends the fact to `IFactStore.SaveAsync` with its home `ScopeAddress`. The new fact becomes visible through `Scope.GetAsync` only after the save succeeds.
 - **S3.** When `IFactStore.SaveAsync` fails, `Desk.PutAsync` fails and the unsaved decision does not become visible.
-- **S4.** `Scope.Open` does not call `IFactStore.LoadAsync`. The first `Scope.GetAsync` read loads the opened floor's saved facts.
-- **S5.** After a fresh root scope opens the same floor path in the same store, `Scope.GetAsync` restores the stored fact's ID, name, value, author, creation time, and references to its original inputs by ID and name.
-- **S6.** `Scope.FindAsync` uses `IFactStore.FindAsync` to recover a historical fact by ID when the fact has not been loaded into the current process's scopes.
-- **S7.** After reopening the same floor path from persistent storage, `Scope.IsOutdatedAsync` still reports a decision as outdated when a previously empty input now has a fact. The saved `StoredFact.BasedOn` preserves that empty slot alongside references to actual facts.
-- **S8.** After a fresh root scope reopens a saved floor path, `Scope.Desk` creates a new desk for the same specialist with no reads inherited from the previous desk.
-- **S9.** After a fresh root scope reopens a saved floor path, `Scope.Token` starts active even if the previous process canceled that floor.
-- **S10.** After a fresh root scope reopens a saved floor path, `Scope.Desk` uses the descriptions in the fresh scope chain. Overrides made with `Scope.Declare` in the previous process must be supplied again to take effect.
+- **S4.** `Scope.Open` performs no store I/O. `Scope.GetAsync` asks `IFactStore.LatestAsync` for the requested name at the opened `ScopeAddress`.
+- **S5.** After a fresh root scope opens the same `ScopeAddress` in the same store, `Scope.GetAsync` restores the stored fact's ID, name, value, author, creation time, and references to its original inputs by ID and name.
+- **S6.** `Scope.FindAsync` uses `IFactStore.FindAsync` to recover a historical fact by ID without opening its original floor.
+- **S7.** After reopening the same `ScopeAddress` from persistent storage, `Scope.IsOutdatedAsync` still reports a decision as outdated when a previously empty input now has a fact. The saved `StoredFact.BasedOn` preserves that empty slot alongside references to actual facts.
+- **S8.** After a fresh root scope reopens a saved `ScopeAddress`, `Scope.Desk` creates a new desk for the same specialist with no reads inherited from the previous desk.
+- **S9.** After a fresh root scope reopens a saved `ScopeAddress`, `Scope.Token` starts active even if the previous process canceled that floor.
+- **S10.** After a fresh root scope reopens a saved `ScopeAddress`, `Scope.Desk` uses the descriptions in the fresh scope chain. Overrides made with `Scope.Declare` in the previous process must be supplied again to take effect.
+- **S11.** Two roots sharing one store read each other's completed writes through `Scope.GetAsync` on the same `ScopeAddress`, even when both scopes are already open.
+- **S12.** `Desk.GetAsync` issues name queries only for the requested fact, even if the floor holds many messages.
+- **S13.** `Desk.GetAllAsync` issues name queries only for the names visible on the desk.
 
 ## P. Concurrent floors and desks
 
 <!-- ticket 6 -->
 
-Flow serializes writes within a turn. Different turns and clients can run concurrently in the same process, and the application's store can receive overlapping calls. Live reads see concurrent decisions in publication order after their saves succeed.
+Flow serializes writes within a turn. Different turns and clients can run concurrently in the same process, and the application's store can receive overlapping calls. Reads see saved decisions in the store's append order.
 
 - **P1.** When 64 clients under one company each run 30 turns in parallel, every client can read all 30 of its accumulating messages through `Scope.GetAllAsync` and each turn can read its own answer through `Scope.GetAsync`.
 - **P2.** When two turns of one client call `Desk.PutAsync` concurrently for an accumulating message on the client floor, both messages are retained.
-- **P3.** Concurrent calls to `Scope.Open` for the same floor type and key under the same parent return the same scope instance.
-- **P4.** Concurrent first reads through `Scope.GetAsync` of the same floor share one call to `IFactStore.LoadAsync` for that floor.
+- **P3.** Calls to `Scope.Open` for the same address return the same scope object while it is reachable, including concurrent opens.
 - **P5.** A write through `Desk.PutAsync` on one client leaves `Desk.Token` active on a desk that took an input with the same name on a sibling client.
-- **P6.** Canceling a desk waiting on the first floor load through `Desk.GetAsync` leaves another reader able to finish using the same load.
-- **P7.** After concurrent writes that reference the same floor fact, `Scope.FindAsync` on a fresh root can restore each decision and its original floor fact by ID.
+- **P6.** Canceling a desk waiting on a store read through `Desk.GetAsync` leaves another desk able to finish reading the same fact.
+- **P8.** `Desk.PutAsync` cancels a live desk that observed the replaced input, even when the writer opened a scope at the same address in a separate `Scope.Open` call.
+- **P9.** After 10,000 clients each open a turn with `Scope.Open`, write, and are dropped, the client scopes, turn scopes, and desks are collectible while the company remains reachable.
+- **P10.** A `Scope.Desk` that has taken an input is collectible after its caller drops it, even if its scope is still reachable and the desk was never canceled.

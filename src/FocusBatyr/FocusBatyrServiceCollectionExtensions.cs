@@ -8,23 +8,30 @@ public static class FocusBatyrServiceCollectionExtensions
 {
     /// <summary>Registers the root scope and discovers fact descriptions when it is resolved.</summary>
     /// <param name="services">The application's service collection.</param>
-    /// <param name="assemblies">Assemblies containing attributed fact types and key fields.</param>
+    /// <param name="assemblies">Assemblies containing floor types and attributed fact types and key fields.</param>
     /// <returns>The service collection.</returns>
     public static IServiceCollection AddFocusBatyr(this IServiceCollection services, params Assembly[] assemblies)
     {
+        var types = assemblies.Distinct().SelectMany(assembly => assembly.GetTypes()).ToArray();
+        var floorNames = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var type in types.Where(type => !type.IsAbstract && typeof(IFloor).IsAssignableFrom(type)))
+        {
+            if (!floorNames.Add(type.Name))
+            {
+                throw new FocusException($"Floor name '{type.Name}' is used by more than one type.");
+            }
+        }
+
         return services.AddSingleton(provider =>
         {
             var root = new Scope(provider.GetService<IFactStore>() ?? new MemoryFactStore(), provider.GetService<IFactResolver>());
-            foreach (var assembly in assemblies.Distinct())
+            foreach (var type in types.Where(type => !type.ContainsGenericParameters))
             {
-                foreach (var type in assembly.GetTypes().Where(type => !type.ContainsGenericParameters))
+                Declare(root, type);
+                const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly;
+                foreach (var field in type.GetFields(flags).Where(field => typeof(FactKey).IsAssignableFrom(field.FieldType)))
                 {
-                    Declare(root, type);
-                    const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly;
-                    foreach (var field in type.GetFields(flags).Where(field => typeof(FactKey).IsAssignableFrom(field.FieldType)))
-                    {
-                        Declare(root, field);
-                    }
+                    Declare(root, field);
                 }
             }
 

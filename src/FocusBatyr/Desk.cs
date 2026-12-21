@@ -7,7 +7,7 @@ public sealed class Desk
 {
     private readonly Scope scope;
     private readonly string[] names;
-    private readonly CancellationTokenSource cancellation;
+    private readonly CancellationTokenSource cancellation = new();
     private ImmutableList<Fact> taken = ImmutableList<Fact>.Empty;
     private ImmutableDictionary<string, int> resolving = ImmutableDictionary.Create<string, int>(StringComparer.Ordinal);
 
@@ -16,7 +16,6 @@ public sealed class Desk
         this.scope = scope;
         Who = who;
         this.names = names.ToArray();
-        cancellation = CancellationTokenSource.CreateLinkedTokenSource(scope.Token);
     }
 
     /// <summary>Gets the specialist's name.</summary>
@@ -41,6 +40,7 @@ public sealed class Desk
             throw new FocusException($"Fact '{name}' is not on the desk of '{Who}'.");
         }
 
+        var version = scope.ReadVersion();
         var fact = await scope.ReadLatestAsync(name, Token).ConfigureAwait(false);
         var resolver = fact is null ? scope.Resolver : null;
         if (resolver is not null)
@@ -63,7 +63,7 @@ public sealed class Desk
                 scope.ReportMissing(this, requested);
             }
 
-            var observation = (Fact?)typed ?? Fact.EmptySlot(name);
+            var observation = typed?.WithoutInputs() ?? Fact.EmptySlot(name);
             ImmutableInterlocked.Update(ref taken, (inputs, input) =>
                 inputs.RemoveAll(previous => previous.Name == input.Name).Add(input), observation);
         }
@@ -76,8 +76,11 @@ public sealed class Desk
             }
         }
 
-        scope.Observe(this);
-        CancelIfChanged(name);
+        if (version != scope.ReadVersion())
+        {
+            await CancelIfChangedAsync(name).ConfigureAwait(false);
+        }
+
         return typed;
     }
 
@@ -85,22 +88,21 @@ public sealed class Desk
     /// <returns>The taken facts that have non-null values.</returns>
     public async Task<IReadOnlyList<Fact>> GetAllAsync()
     {
-        await scope.LoadAsync(Token).ConfigureAwait(false);
+        var version = scope.ReadVersion();
         var facts = ImmutableList.CreateBuilder<Fact>();
         foreach (var name in names)
         {
             facts.AddRange(await ReadSlotAsync(name).ConfigureAwait(false));
         }
 
-        var observations = facts.ToImmutable();
+        var observations = facts.Select(fact => fact.WithoutInputs()).ToImmutableList();
         ImmutableInterlocked.Update(ref taken, (_, inputs) => inputs, observations);
-        if (observations.Count > 0)
+        if (version != scope.ReadVersion())
         {
-            scope.Observe(this);
-            CancelIfChanged();
+            await CancelIfChangedAsync().ConfigureAwait(false);
         }
 
-        return observations.Where(fact => fact.Value is not null).ToArray();
+        return facts.Where(fact => fact.Value is not null).ToArray();
     }
 
     /// <summary>Records a decision using the value type's fact name.</summary>
@@ -116,7 +118,7 @@ public sealed class Desk
     /// <returns>The new fact.</returns>
     public Task<Fact<T>> PutAsync<T>(FactKey<T> key, T? value) => WriteAsync(key.Name, value);
 
-    internal void CancelIfChanged(string? name = null)
+    internal async Task CancelIfChangedAsync(string? name = null)
     {
         if (Token.IsCancellationRequested)
         {
@@ -125,7 +127,7 @@ public sealed class Desk
 
         var pending = Volatile.Read(ref resolving);
         var inputs = Volatile.Read(ref taken).Where(input => (name is null || input.Name == name) && !pending.ContainsKey(input.Name));
-        if (scope.InputsChanged(inputs, Who))
+        if (await scope.InputsChangedAsync(inputs, Who).ConfigureAwait(false))
         {
             Cancel();
         }
@@ -135,7 +137,7 @@ public sealed class Desk
     {
         if (scope.Accumulates(name))
         {
-            var facts = await scope.ReadAllAsync(name, Token).ConfigureAwait(false);
+            var facts = await scope.ReadAllAsync(name, accumulates: true, Token).ConfigureAwait(false);
             return facts.Count > 0 ? facts : [Fact.EmptySlot(name)];
         }
 

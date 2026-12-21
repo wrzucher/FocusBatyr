@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Reflection.Emit;
 using ControlBatyr.Requirements;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -6,7 +8,10 @@ namespace FocusBatyr.Tests;
 
 public sealed class FloorRequirements
 {
-    /// <summary>F1. `Scope.Open` opens a root floor under the root scope and an `IFloor&lt;TParent&gt;` under its declared parent.</summary>
+    /// <summary>
+    /// F1. `Scope.Open` opens a root floor under the root scope and an `IFloor&lt;TParent&gt;` under its declared
+    /// parent.
+    /// </summary>
     [FactAttribute]
     [Requirement<Scope>(nameof(Scope.Open))]
     public async Task Floors_open_under_their_declared_parents()
@@ -15,15 +20,14 @@ public sealed class FloorRequirements
         using var services = Dealership.BuildServices();
         var root = services.GetRequiredService<Scope>();
 
-        // The dealer opens the floors in order.
+        // The dealer opens the floors in order and records the first reply.
         var company = root.Open(new Company("showroom"));
         var client = company.Open(new Client("inquiry"));
         var turn = client.Open(new Turn("first"));
+        var reply = await turn.Desk(Roles.Consultant).PutAsync(new Answer("The showroom opens at nine."));
 
-        // Each floor carries its own identity.
-        Assert.Equal("showroom", (await company.GetAsync<Company>())?.Value?.Key);
-        Assert.Equal("inquiry", (await client.GetAsync<Client>())?.Value?.Key);
-        Assert.Equal("first", (await turn.GetAsync<Turn>())?.Value?.Key);
+        // The reply is on the opened turn.
+        Assert.Equal(reply.Id, (await turn.GetAsync<Answer>())?.Id);
     }
 
     /// <summary>F2. `Scope.Open` throws `FocusException` when asked to open a child floor under a different parent type.</summary>
@@ -40,27 +44,6 @@ public sealed class FloorRequirements
 
         // The error identifies the misplaced turn.
         Assert.Contains(nameof(Turn), error.Message);
-    }
-
-    /// <summary>
-    /// F3. After `Scope.Open`, `Scope.GetAsync` on a descendant returns the ancestor floor itself as a fact of the floor's
-    /// type, with its original key.
-    /// </summary>
-    [FactAttribute]
-    [Requirement<Scope>(nameof(Scope.GetAsync))]
-    public async Task A_turn_reads_its_client_floor_as_a_fact()
-    {
-        // The dealer opens a visit for a specific client.
-        using var services = Dealership.BuildServices();
-        var client = new Client("returning-buyer");
-        var turn = Dealership.OpenCompany(services).Open(client).Open(new Turn("first"));
-
-        // The consultant's turn reads the client identity.
-        var currentClient = await turn.GetAsync<Client>();
-
-        // The identity is the opened client, with its original key.
-        Assert.Same(client, currentClient?.Value);
-        Assert.Equal("returning-buyer", currentClient?.Value?.Key);
     }
 
     /// <summary>
@@ -111,5 +94,77 @@ public sealed class FloorRequirements
         // The supervisor sees the original answer.
         Assert.Equal(answer.Id, stored?.Id);
         Assert.Null(await client.Open(new Turn("second")).GetAsync<Answer>());
+    }
+
+    /// <summary>
+    /// F6. `ScopeAddress.Floors` lists the short floor names and keys from the top floor down.
+    /// `ScopeAddress.ToString` gives the canonical address using those names and keys.
+    /// </summary>
+    [FactAttribute]
+    [Requirement<ScopeAddress>(nameof(ScopeAddress.Floors))]
+    public async Task The_address_uses_short_names_and_keys_from_top_to_bottom()
+    {
+        // The dealership opens a client file with a separator in its key.
+        var store = new CountingFactStore();
+        using var services = store.BuildServices();
+        var client = Dealership.OpenCompany(services).Open(new Client("buyer/returning"));
+
+        // The manager records the client's preference.
+        await client.Desk(Roles.Manager).PutAsync(new Preference("Blue"));
+
+        // The store gets the same address components the dealership opened.
+        var address = Assert.Single(store.Saves).Floor;
+        Assert.Equal(new[] { ("Company", "showroom"), ("Client", "buyer/returning") }, address.Floors);
+        Assert.Equal("Company:showroom/Client:buyer%2Freturning", address.ToString());
+    }
+
+    /// <summary>
+    /// F7. `AddFocusBatyr` rejects floor types with duplicate short names so that their `Scope.Open` addresses are
+    /// unambiguous.
+    /// </summary>
+    [FactAttribute]
+    [Requirement<Scope>(nameof(Scope.Open))]
+    public void Registration_rejects_floor_types_with_the_same_short_name()
+    {
+        // An extension defines a client floor whose namespace differs from the showroom's client.
+        var extension = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("ShowroomExtension"), AssemblyBuilderAccess.Run);
+        var type = extension.DefineDynamicModule("Floors").DefineType("Extension.Client", TypeAttributes.Public);
+        type.AddInterfaceImplementation(typeof(IFloor));
+        var key = type.DefineMethod("get_Key", MethodAttributes.Public | MethodAttributes.Virtual, typeof(string), Type.EmptyTypes);
+        var body = key.GetILGenerator();
+        body.Emit(OpCodes.Ldstr, "extension");
+        body.Emit(OpCodes.Ret);
+        type.DefineMethodOverride(key, typeof(IFloor).GetProperty(nameof(IFloor.Key))!.GetMethod!);
+        type.CreateType();
+
+        // The dealership tries to register both floor types.
+        var error = Assert.Throws<FocusException>(() =>
+            new ServiceCollection().AddFocusBatyr(typeof(Dealership).Assembly, extension));
+
+        // The conflict identifies the short name.
+        Assert.Contains(nameof(Client), error.Message);
+    }
+
+    /// <summary>
+    /// F8. `Scope.GetAsync` returns null for an absent floor type. `Desk.PutAsync` rejects an `IFloor` value with
+    /// `FocusException` and saves nothing.
+    /// </summary>
+    [FactAttribute]
+    [Requirement<Desk>(nameof(Desk.PutAsync))]
+    public async Task Floor_values_are_absent_and_cannot_be_saved_as_facts()
+    {
+        // The dealership has opened a turn for one client.
+        var store = new CountingFactStore();
+        using var services = store.BuildServices();
+        var turn = Dealership.OpenTurn(services);
+
+        // The consultant looks up the client and tries to write a floor value through an object key.
+        var read = await turn.GetAsync<Client>();
+        await Assert.ThrowsAsync<FocusException>(() =>
+            turn.Desk(Roles.Consultant).PutAsync(new FactKey<object>("ClientProfile"), new Client("buyer")));
+
+        // The floor did not yield a fact and no floor value reached storage.
+        Assert.Null(read);
+        Assert.Empty(store.Saves);
     }
 }
