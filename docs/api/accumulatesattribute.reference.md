@@ -8,14 +8,8 @@
 
 ### AccumulatesAttribute
 
-[Source](../../src/FocusBatyr/FactKinds.cs)
-
-Declares that a kind keeps all entries active when new facts are appended.
+Keeps each decision for this fact available in floor reads.
 
 <a id="type-focusbatyr-accumulatesattribute-ctor"></a>
 
 #### AccumulatesAttribute
-
-Declares that appending a fact keeps earlier entries of the kind active.
-
-[Source](../../src/FocusBatyr/FactKinds.cs)

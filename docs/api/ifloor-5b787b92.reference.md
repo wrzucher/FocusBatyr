@@ -6,4 +6,4 @@
 
 ### IFloor&lt;TParent&gt;
 
-Marks a floor nested directly under TParent.
+Declares the floor type immediately above this floor.

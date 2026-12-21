@@ -1,120 +1,125 @@
-# Requirements (0.2)
+# Requirements (0.3)
 
-What the library guarantees. Each requirement is one test: the test's `<summary>` is the ID and the text below, word for word, and `[Requirement<T>(nameof(T.Member))]` links it to the public member it is about. Adding or changing a requirement requires the owner's approval.
+Each requirement is one test. The test's `<summary>` is the requirement's ID and text, word for word. Use `[Requirement<T>(nameof(T.Member))]` to link it to the public member. Adding or changing a requirement requires the owner's approval.
 
-> The released `0.1.0-preview.1` follows this file as of tag `v0.1.0-preview.1`.
+Words used below
 
-Words used below:
+- **Floor** means a level of the scope hierarchy. An `IFloor` supplies its key, and `IFloor<TParent>` declares the parent type.
+- **Scope** means an opened floor and its path to the root. The root `Scope` comes from dependency injection.
+- **Desk** means a specialist's access to a scope. It records the specialist's identity and what the specialist read.
+- **Fact** means one recorded decision in a `Fact<T>`. Its value may be `null`.
+- **Fact key** means the name and value type in a `FactKey<T>`. A fact can also be addressed by its value type.
+- **Description** means a fact's home floor, whether it accumulates, and who can see it.
+- **Empty slot** means a named input that was absent when the desk read it.
 
-- **floor** — a level of the scope hierarchy: a root type implementing `IFloor` or a child type implementing `IFloor<TParent>`;
-- **chain** — the opened floors from the root floor down to the current floor (`Scope`);
-- **fact** — an immutable value of a declared **kind** (its CLR type);
-- **provider** — a method marked `[Provides]` or `[Provides<TView>]` on a DI-registered service, or a function registered with `.Provide<TView, TFloor, TFact>()`, that computes one kind of fact;
-- **view** — a marker type implementing `IView` whose access and formatting of facts are defined by projections;
-- **projection** — a method marked `[Projects<TView>]` on a DI-registered service (or `.AllowAsIs<TView, TFact>()`) translating one existing `TFact` for `TView`;
-- **operation** — one top-level read or compute call on `Scope` or `IFacts<TView>` (`ResolveAsync`, `ResolveRequiredAsync`, `ResolveRequiredEntryAsync`, `GetAllAsync`, `ResolveTextsAsync`, `ReadAsync`, `ReadEntryAsync`, `ReadAllAsync`, `ReadTextsAsync`), owning one DI service scope and cycle/null-result tracking across nested calls.
-- **local area** — the private single-value entries of one provider call. The call creates it before filling parameters. After the call returns, ordinary reads no longer search it; its entries stay reachable by `EntryId`.
-- **registration** — ends at the first resolution of `ScopeStore`, when the final service collection is used to build and validate the configuration.
+## F. Floors and scope reads
 
-## F. Floors and chains
+<!-- ticket 2 -->
 
-- **F1.** Floor nesting is declared in types (`IFloor` for a root, `IFloor<TParent>` for a nested floor); an unregistered parent floor or a cycle in floor types fails at registration.
-- **F2.** Opening a floor with the same type and key (`Open<TFloor>(key)` / `Then<TFloor>(key)`) under the same parent accesses the same floor: a fact written through one scope handle is read through the other.
-- **F3.** `NextAsync<TFloor>()` opens the next sequential key under that parent (`turn-01`, `turn-02`, and so on).
-- **F4.** A fact written on a floor is visible from that floor and every floor below it, and never from its parent or a sibling floor.
-- **F5.** When several floors of a chain hold active entries of the same single-value kind, the floor nearest to the reader wins.
-- **F6.** `At<TFloor>()` returns the chain cut at `TFloor`; requesting a floor type not present in the chain throws an error.
-- **F7.** `Key<TFloor>` supplies the string key of `TFloor` from the current chain (or `null` when requested as `Key<TFloor>?` and `TFloor` is not in the chain); requesting required `Key<TFloor>` when `TFloor` is not in the chain throws an error.
+- **F1.** `Scope.Open` opens a root floor under the root scope and an `IFloor<TParent>` under its declared parent.
+- **F2.** `Scope.Open` throws `FocusException` when asked to open a child floor under a different parent type.
+- **F3.** After `Scope.Open`, `Scope.GetAsync` on a descendant returns the ancestor floor itself as a fact of the floor's type, with its original key.
+- **F4.** `Scope.GetAsync` reads a fact on the current floor or an ancestor floor. An ancestor or a sibling cannot read a fact written only on the current floor.
+- **F5.** After reopening a floor with `Scope.Open` using the same floor type and key under the same parent, a read through the reopened scope returns the fact written through the original scope.
 
-## K. Fact kinds and storage
+## D. Fact descriptions
 
-- **K1.** Every non-local fact kind declares its home floor and options (`[LivesOn<TFloor>]`, `[Accumulates]`, `[StaleAfter]`, `[StaleBehavior]`) via attributes, fluent `Kind<T>(...)`, or both when identical; a non-local kind without a home floor or with conflicting declarations fails at registration.
-- **K2.** Two fact kinds sharing the same simple type name across different namespaces fail at registration.
-- **K3.** `scope.SetAsync` writes the fact directly to `scope`'s own floor, never mutating a parent floor.
-- **K4.** Setting a single-value kind on a floor again appends a newer version on that floor; reads return the newest version, while older versions remain reachable by `EntryId`.
-- **K5.** Setting an `[Accumulates]` kind appends to `scope`'s floor in chronological order; `ReadAllAsync<T>()` and `GetAllAsync<T>()` return all active entries from root floor to leaf floor in order, while single-value `ReadAsync<T>()` and `ResolveAsync<T>()` on an `[Accumulates]` kind throw an error.
-- **K6.** `ReadAsync<T>()`, `ReadEntryAsync<T>()`, and `ReadAllAsync<T>()` return only facts already stored in the chain without invoking any fact provider.
+<!-- ticket 2 -->
 
-## N. Named facts
+- **D1.** After `AddFocusBatyr` scans a supplied assembly, `Desk.PutAsync` places a class-based fact on the floor declared by its class's `[LivesOn<TFloor>]` attribute.
+- **D2.** After `AddFocusBatyr` scans a supplied assembly, `Desk.PutAsync` places a named fact on the floor declared by the `[LivesOn<TFloor>]` attribute on its `FactKey<T>` field.
+- **D3.** `Desk.PutAsync` keeps only the latest current fact for an undescribed fact on the writing desk's floor. The fact is visible to nobody on an automatically assembled desk.
+- **D4.** `Scope.Declare` applies the nearest description's supplied settings and takes omitted settings from the descriptions above it, including attributes discovered at registration.
+- **D5.** `Scope.Declare` can describe a new named fact with no attributed declaration, so a desk can write it by key and read it according to that description.
+- **D6.** `Scope.Declare` throws `FocusException` on a second description of the same fact on the same floor.
+- **D7.** With two attributed descriptions of the same fact in the assemblies supplied to `AddFocusBatyr`, resolving the root `Scope` throws `FocusException` under the same duplicate-description rule as `Scope.Declare`.
+- **D8.** Sibling turns can each use `Scope.Declare` to set different descriptions for the same fact. Declaring settings on a subsequent turn leaves the first turn's settings in effect on that turn.
 
-- **N1.** A named fact has a nonblank, case-sensitive ordinal name. Within a store, the first write binds that name to its value type. Conflicting reads and writes fail without changing the stored value.
-- **N2.** ReadAsync and ReadEntryAsync return null for a missing named fact without binding its type or invoking a provider. An empty string is a present value.
-- **N3.** Each named write to the current floor records the author and returns a new EntryId, even for identical text. It replaces only that name on that floor and leaves type-based facts unchanged.
-- **N4.** A passive named read selects the nearest visible version. A child write is invisible to its parent, siblings and other roots.
-- **N5.** GetEntryAsync with a named fact and its EntryId returns the original version and author without invoking a provider or changing the current version. A different name, a different value type or a type-only lookup cannot retrieve that named version.
-- **N6.** WithAuthor binds an author to a separate handle for the same scope. Then, NextAsync and At preserve that author for named writes. Other handles and provider attribution remain unchanged.
-- **N7.** AcceptAsync activates only the named entry identified by the supplied EntryId on the receiving floor. It reuses the original entry with its ID, author, creation floor and history. Until acceptance, the child write leaves the receiving floor unchanged.
-- **N8.** AcceptAsync can select a child version that has already been replaced. Later child writes leave the accepted version active on the receiving floor.
-- **N9.** Sequential AcceptAsync calls for the same name make the last accepted entry active, even when acceptance reverses creation order.
-- **N10.** After AcceptAsync, named reads still select the nearest active entry. A child keeps its own override, a sibling can inherit the accepted version, and each unaccepted child value stays visible only in its own chain.
-- **N11.** A write on the receiving floor after AcceptAsync leaves the child's active entry and historical versions unchanged.
-- **N12.** AcceptAsync throws InvalidCastException for a different name, a different value type or a type-only entry, and KeyNotFoundException for an unknown ID or an entry from another store. Failed acceptance leaves the receiving floor unchanged.
-- **N13.** AcceptAsync throws InvalidOperationException when the entry was created on the receiving floor, under a different parent or on a deeper descendant, even if the direct child has accepted it. Failed acceptance leaves the receiving floor unchanged.
-- **N14.** AcceptAsync throws InvalidOperationException for a default fact handle and OperationCanceledException for a canceled token, leaving the receiving floor unchanged.
+## K. Fact identity and writes
 
-## P. Providers
+<!-- ticket 2 -->
 
-- **P1.** A method marked `[Provides]` or `[Provides<TView>]` computes the kind of its return type (`T`, `T?`, `Task<T>`, `Task<T?>`, `ValueTask<T>`, `ValueTask<T?>`); two providers for the same kind fail at registration, naming both.
-- **P2.** Providers are resolved from DI within the current operation's service scope; the author recorded on a computed entry is the provider class's type name.
-- **P3.** A required parameter (`T`) whose fact cannot be obtained stops the provider: the provider does not run, and its kind is not produced.
-- **P4.** An optional parameter (`T?`) whose fact is absent arrives as `null`, and the provider runs.
-- **P5.** An `IReadOnlyList<T>` parameter for an `[Accumulates]` kind receives all active entries in order (empty list when none exist).
-- **P6.** Inside the computation of kind `T`, reading `T` (as parameter `T?`, via `IFacts`, or through a projection) returns the previous version stored on its home floor (or `null` on first computation) without invoking `T`'s provider; declaring own kind `T` as a required non-nullable parameter fails at registration.
-- **P7.** Service parameters `CancellationToken`, `Key<TFloor>`, `Key<TFloor>?`, and `IFacts` (on `[Provides]`) or `IFacts<TView>` (on `[Provides<TView>]`) are supplied by the library; any unregistered parameter type fails at registration.
-- **P8.** A provider returning `null` writes no fact and is not invoked again on that floor within the same operation.
-- **P9.** A computed fact is written to its kind's declared home floor (`[LivesOn<TFloor>]`): a `Case` fact is computed once and reused by subsequent turns, while a `Turn` fact lives only on that turn.
-- **P10.** An active fact set on a floor below the kind's home floor overrides the provider (the provider does not run); a fact set above the home floor does not prevent the provider from computing on its home floor (and serves as fallback if the provider does not produce a value).
-- **P11.** When a kind's home floor is not in the chain, its provider does not run; the kind is only read from floors present in the chain.
-- **P12.** Providers forming a dependency cycle fail with `FocusCycleException` naming the cycle instead of hanging.
-- **P13.** An exception thrown by a provider or projection is wrapped in `FocusException` naming the service and fact kind, preserving the inner exception.
-- **P14.** `ResolveAsync<T>()` computes the fact and its missing or stale dependencies on demand and returns `null` when unavailable; `ResolveRequiredAsync<T>()` and `ResolveRequiredEntryAsync<T>()` throw `FocusMissingFactException` with the `Explain` trace of why the fact could not be produced.
-- **P15.** `.Provide<TView, TFloor, TFact>(provide)` registers `provide` as a provider of `TFact` for `TView` that follows the rules of `[Provides<TView>]`. It receives the operation's service scope, `IFacts<TView>`, `Key<TFloor>` and the `CancellationToken`, and records the delegate method's declaring type as author. A `TFloor` other than `TFact`'s home floor fails at registration.
+- **K1.** A `FactKey<T>` field initialized without an explicit name exposes the field name through `FactKey.Name` and the value type `T` through `FactKey.Type`.
+- **K2.** `Desk.GetAsync` reads two class-based facts independently when their distinct types wrap values of the same type.
+- **K3.** `Desk.GetAsync` reads named facts by their `FactKey<T>`. Two keys with different names can identify separate facts of the same value type.
+- **K4.** `Desk.PutAsync` records `Desk.Who` as `Fact.Author` and records the time of the decision as `Fact.CreatedAt`.
+- **K5.** `Scope.GetAllAsync` returns every decision written for an `[Accumulates]` fact in the current scope's floor chain.
+- **K6.** `Scope.FindAsync` returns a superseded fact by its original `Fact.Id` after `Desk.PutAsync` replaces the current fact.
+- **K7.** `Desk.PutAsync` gives a new decision a different `Fact.Id` even when its value equals the previous decision's value.
+- **K8.** `Scope.GetAsync` returns `null` for an absent fact and returns a fact with a `null` value after `Desk.PutAsync` explicitly writes that value.
+- **K9.** `Scope.Declare` can change the home floor for a subsequent write. A previously written fact stays on its original floor.
+- **K10.** `Desk.PutAsync` throws `FocusException` when `[LivesOn<TFloor>]` assigns a fact's home above an `[Isolated]` floor that contains the desk.
+- **K11.** `Desk.PutAsync` throws `FocusException` when a description supplied through `Scope.Declare` assigns a fact's home above an `[Isolated]` floor that contains the desk.
+- **K12.** `Scope.GetAsync` and `Desk.GetAsync` return the latest decision for an accumulating fact.
+- **K13.** `Scope.GetAllAsync` and `Desk.GetAllAsync` return the decisions for an accumulating fact in write order on each floor, starting with the farthest floor.
 
-## A. Staleness, confirmation, and retraction
+## V. Desk visibility and reads
 
-- **A1.** A fact without staleness rules stays fresh until replaced, marked stale, or retracted.
-- **A2.** A fact with `[StaleAfter]` (or `staleAfter` on `SetAsync`) becomes stale after that period measured by `TimeProvider`. `ReadAsync<T>()` and `ReadEntryAsync<T>()` still return the expired entry, marked stale; `ResolveAsync<T>()` recomputes it on the kind's home floor when the kind has a provider, and otherwise treats the expired entry as absent: it reads further up the chain or from the home floor's provider, and returns `null` when neither yields a value.
-- **A3.** `scope.StaleAsync<T>(author)` and `scope.StaleAsync<T>(author, because)` mark the active entry on `scope`'s floor stale with author and optional cause `EntryId` (`ReadAsync<T>()` still returns its value, while the next `ResolveAsync<T>()` handles it as A2 handles an expired entry, on any floor); when `scope`'s floor has no active entry, `StaleAsync` is a no-op on `T`'s home floor and throws an error on any other floor.
-- **A4.** When a kind is configured with `StaleBehavior.Cascade`, its entry is stale as soon as any input it was computed from is no longer the entry the chain serves (a newer version on any floor of the chain, an override on a lower floor, or a retraction). Before serving such a kind, `ResolveAsync<T>()` first refreshes its stale inputs (marked by `StaleAsync` or expired by `StaleAfter`) through `ResolveAsync`: an input whose refreshed entry keeps the same `EntryId` leaves the derived entry fresh, while an input recomputed into a new entry or withdrawn makes `ResolveAsync<T>()` recompute the derived entry. When configured with `StaleBehavior.NoAction` (the default), changes of its inputs leave the derived entry fresh.
-- **A5.** `scope.ConfirmAsync<T>(author)` appends a confirmation with author and timestamp to the active entry on `scope`'s floor (restoring freshness if stale and resetting `StaleAfter` without running the provider); confirming when `scope`'s floor has no active entry throws an error.
-- **A6.** `scope.RetractAsync<T>(author)` and `scope.RetractAsync<T>(author, because)` withdraw the active entry on `scope`'s floor (falling back to any entry on a higher floor) while preserving history by `EntryId`; when `scope`'s floor has no active entry, `RetractAsync` is a no-op on `T`'s home floor and throws an error on any other floor.
-- **A7.** When recomputing a stale entry on its home floor produces `null` or lacks a required input, the stale entry is withdrawn on its home floor so neither `ResolveAsync` nor `ReadAsync` serves the invalidated value.
+<!-- ticket 2 -->
 
-## V. Views, projections, and `Text`
+- **V1.** `Scope.Desk` uses `[SeenBy]` to expose a fact to the listed specialists. A fact without a visibility setting is absent from automatically assembled desks.
+- **V2.** `Scope.Desk` exposes a fact marked `[SeenBy(SeenByAttribute.Everyone)]` to any specialist.
+- **V3.** `Scope.Desk` with an explicit fact list uses that list in place of automatic visibility. The list can include both class-based facts and named facts.
+- **V4.** `Desk.GetAsync` throws `FocusException` for a request outside the desk's fact list.
+- **V5.** `Desk.GetAllAsync` returns the available facts on the desk in one read, including all current decisions for a visible accumulating fact.
+- **V6.** `Desk.GetAllAsync` leaves out facts whose value is `null`. The next `Desk.PutAsync` records those facts as taken in `Fact.BasedOn`.
 
-- **V1.** `[Provides<TView>]` and `scope.As<TView>()` read every fact through `TView`'s projections; there are no global viewless projections — every projection names an explicit `TView` (a single method may carry multiple `[Projects<...>]` attributes to share logic across views). Raw `[Provides]` receives raw facts and fails at registration if it requests `Text` or `Text<TFact>`.
-- **V2.** A method marked `[Projects<TView>(Order = 0)]` (or registered fluently with optional `Order`) translates one existing `TFact` parameter into a non-nullable `TShown` return type (`TShown`, `Task<TShown>`, or `ValueTask<TShown>`), optionally accepting `Key<TFloor>`, `Key<TFloor>?`, and `CancellationToken`; declaring zero or multiple fact parameters, `IFacts`, or a nullable return on `[Projects<TView>]` fails at registration. When `TFact` is absent, the projection is not called.
-- **V3.** `.AllowAsIs<TView, TFact>()` permits `TView` to read `TFact` unchanged without a `[Projects<TView>]` method.
-- **V4.** Requesting a parameter (`TFact`, `TShown`, or `Text<TFact>`) in `[Provides<TView>]` when `TView` has no matching projection fails at registration (and throws `FocusConfigurationException` when called on `As<TView>()`). Duplicate projections for `(TView, TFact, TShown)` or two projections producing the same custom `TShown` for `TView` fail at registration.
-- **V5.** `Text<TFact>` derives from `Text`, exposing `string Value` and `Type FactType` equal to `typeof(TFact)`.
-- **V6.** An `IReadOnlyList<Text>` parameter on `[Provides<TView>]` resolves (via `ResolveAsync`, invoking providers for missing or stale kinds) every kind that has a `Text<TFact>` projection for `TView` **except** kinds requested by other parameters of the same method, projects all resulting non-`null` facts, and omits absent ones.
-- **V7.** `As<TView>().ResolveTextsAsync()` resolves (via `ResolveAsync`, invoking providers for missing or stale kinds) and projects all kinds with a `Text<TFact>` projection for `TView`; `As<TView>().ReadTextsAsync()` projects only facts already stored in the chain without invoking any fact provider.
-- **V8.** For an `[Accumulates]` kind projected to `Text<TFact>`, `IReadOnlyList<Text<TFact>>` (and `IReadOnlyList<Text>` when not requested separately) yields one `Text<TFact>` per active entry in chronological order.
-- **V9.** Elements in `IReadOnlyList<Text>` are ordered deterministically regardless of assembly reflection order: from root floor to leaf floor by each kind's home floor, then by the projection's `Order` (default `0`), then by `FactType.Name` (`StringComparer.Ordinal`).
+## B. What the author read
 
-## E. Episodes and explanation
+<!-- ticket 3 -->
 
-- **E1.** Every `[Provides]` execution records the exact `EntryId`s of the facts it received or read.
-- **E2.** Every `[Provides<TView>]` execution and every `As<TView>().Resolve*Async` or `As<TView>().GetAllAsync` call records an `Episode`: the view type, each projected input (both explicit parameters and every item in `IReadOnlyList<Text>`), its source `EntryId`, the projection used, and any `Text` value produced; a computed fact links to that `EpisodeId`. Passive `As<TView>().Read*Async` calls (`ReadAsync`, `ReadEntryAsync`, `ReadAllAsync`, `ReadTextsAsync`) are read-only and record no episode.
-- **E3.** `ExplainAsync(entryId)` formats the causal tree down to external givens: providers, episodes and shown texts, staleness causes (`because`), confirmations, and retractions.
-- **E4.** A raw `Entry<T>` produced through a view exposes that version's text projections in `ShownCards`. Each card preserves its original text, source `EntryId` and fact type in projection order. Reading the cards runs no providers or projections.
-- **E5.** A view result with no text cards has an empty `ShownCards` list. Entries written directly, computed without a view or read through a projection have null `ShownCards`.
+- **B1.** `Desk.PutAsync` records in `Fact.BasedOn` the exact versions taken through individual `Desk.GetAsync` calls. An eligible fact the author did not take is absent from this record.
+- **B2.** `Desk.PutAsync` records the facts taken through `Desk.GetAllAsync` and the named empty slots for facts missing from that read in `Fact.BasedOn`.
+- **B3.** When `Desk.GetAsync` asks for a fact on the desk that remains absent, the next `Desk.PutAsync` records its named empty slot in `Fact.BasedOn`.
+- **B4.** When an author reads a fact written with a `null` value, `Desk.PutAsync` records that fact's ID in `Fact.BasedOn`.
+- **B5.** `Fact.BasedOn` retains the original inputs after replacement, including each input's value, author, and own `BasedOn`.
 
-## D. Discovery from service registrations
+## O. One-step staleness
 
-- **D1.** The configuration is built and validated when `ScopeStore` is first resolved, from the final `IServiceCollection`; a service registered before or after `AddFocusBatyr` takes part, and declaration errors are thrown at that resolution.
-- **D2.** A closed service registered in `IServiceCollection` whose implementation type declares `[Provides]`, `[Provides<TView>]`, or `[Projects<TView>]` methods takes part as a provider or projection without `ProvidersFromAssemblyOf` or `ProjectionsFromAssemblyOf`, including a closed generic type, and is resolved by its registered service type.
-- **D3.** An implementation type found through several registrations, or through a registration and `…FromAssemblyOf`, takes part once.
-- **D4.** Open generic and keyed registrations are ignored unless their implementation type declares `[Provides]`, `[Provides<TView>]`, or `[Projects<TView>]`, in which case building the configuration fails, naming the registration; building also fails, naming both registrations, when every registration of such an implementation is shadowed by a later registration of the same service type with a different implementation.
-- **D5.** Every view named by `[Provides<TView>]`, `[Projects<TView>]`, `.AllowAsIs<TView, TFact>()`, `.Project<TView, TFact, TShown>()`, or `.Provide<TView, TFloor, TFact>()` is known without `ViewsFromAssemblyOf`.
+<!-- ticket 3 -->
 
-## L. Call-local kinds
+Flow refreshes each specialist's derived inputs before checking that specialist's decision, working through the chain one step at a time. Each call checks the original author's direct inputs.
 
-- **L1.** A `[Local]` kind has no home floor. Combining `[Local]` with `[LivesOn<TFloor>]`, `[Accumulates]`, `[StaleAfter]`, `[StaleBehavior]`, a fluent home floor or a floor-bound `Provide` fails at registration. Setting, confirming, retracting or marking a local kind stale on a floor fails.
-- **L2.** Each provider call has a local area before parameter binding. Typed parameters and `IFacts` look there first, then in the calling local chain up to the first floor provider. A newly computed local result belongs to the requesting call.
-- **L3.** After a call returns, its private entries remain reachable by `EntryId` and in `ExplainAsync`. Ordinary reads and sibling calls cannot see them. Resolving a local kind directly from a scope returns it for that operation only.
-- **L4.** A floor provider sees its own local results and reads floor facts from its home. It cannot inherit the caller's local results.
-- **L5.** `StaleBehavior.Cascade` follows local inputs to the first floor entries. Repeated resolutions reuse the result until a floor input changes, then recompute it once. `InputIds` still refer to the original direct inputs.
-- **L6.** A cycle of local providers throws `FocusCycleException` with the cycle. An intervening floor provider starts its own local chain.
-- **L7.** A local provider reading its own kind receives no previous version. A null result suppresses repeat computation in the same requesting call only.
-- **L8.** Open text lists place local projections after floor projections. The episode records the exact shown text and the local source entry. Passive reads after the call show only stored floor facts.
+- **O1.** `Scope.IsOutdatedAsync` reports a decision as outdated when another author supplies a fact for a direct input recorded as an empty slot.
+- **O2.** `Scope.IsOutdatedAsync` reports a decision as outdated when another author replaces a direct input with a new decision, even if its value is equal.
+- **O3.** `Scope.IsOutdatedAsync` keeps a decision current when only an input of one of its direct inputs has changed. It reports the decision as outdated once that direct input is replaced.
+- **O4.** `Scope.IsOutdatedAsync` ignores a replacement of a direct input when the replacing fact's author is the decision's own author.
+
+## C. Cancellation
+
+<!-- ticket 3 -->
+
+- **C1.** `Desk.Token` is canceled when another author replaces a direct input already taken at that desk.
+- **C2.** `Desk.Token` is canceled when another author writes a fact for an empty slot already recorded at that desk.
+- **C3.** `Desk.Token` stays active when the desk's own specialist writes a decision that changes an input the desk took.
+- **C4.** `Scope.Cancel` cancels the scope's `Token`, its descendant scope tokens, and the desk tokens on those scopes. Ancestor and sibling scope tokens stay active.
+- **C5.** `Desk.Cancel` cancels only that desk's `Token`. Its scope and other desks stay active.
+- **C6.** `Desk.PutAsync` on a canceled desk fails without writing the late decision. Facts already written by that desk remain available in history.
+
+## M. Missing facts
+
+<!-- ticket 4 -->
+
+- **M1.** On an allowed request for an absent fact, `Desk.GetAsync` awaits `IFactResolver.ResolveAsync` with the request's scope and key, then returns the fact if it was written. It does not raise `Scope.Missing` in that case.
+- **M2.** If the fact remains absent after `IFactResolver.ResolveAsync` completes, `Desk.GetAsync` raises `Scope.Missing` for the requesting desk and key, then returns `null`.
+- **M3.** With no resolver registered, an allowed request for an absent fact through `Desk.GetAsync` raises `Scope.Missing` for the requesting desk and key and returns `null`.
+- **M4.** `Desk.GetAsync` returns an existing fact with a `null` value without calling `IFactResolver.ResolveAsync` or raising `Scope.Missing`.
+- **M5.** `Desk.GetAllAsync` leaves absent facts out of its result without calling `IFactResolver.ResolveAsync` or raising `Scope.Missing`.
+- **M6.** An absent fact read through `Scope.GetAsync` returns `null` without calling `IFactResolver.ResolveAsync` or raising `Scope.Missing`.
+- **M7.** `Desk.GetAsync` raises `Scope.Missing` on the requesting desk's scope and on every ancestor scope when the requested fact remains absent.
+- **M8.** An exception thrown by `IFactResolver.ResolveAsync` propagates out of `Desk.GetAsync` unchanged.
+
+## S. Fact storage
+
+<!-- ticket 4 -->
+
+- **S1.** With no registered `IFactStore`, a scope resolved after `AddFocusBatyr` serves facts written in the running process through `Scope.GetAsync`.
+- **S2.** With a registered `IFactStore`, `Desk.PutAsync` sends the fact to `IFactStore.SaveAsync` for its home floor. The new fact becomes visible through `Scope.GetAsync` only after the save succeeds.
+- **S3.** When `IFactStore.SaveAsync` fails, `Desk.PutAsync` fails and the unsaved decision does not become visible.
+- **S4.** `Scope.Open` does not call `IFactStore.LoadAsync`. The first `Scope.GetAsync` read loads the opened floor's saved facts.
+- **S5.** After a fresh root scope opens the same floor path in the same store, `Scope.GetAsync` restores the stored fact's ID, name, value, author, creation time, and references to its original inputs by ID and name.
+- **S6.** `Scope.FindAsync` uses `IFactStore.FindAsync` to recover a historical fact by ID when the fact has not been loaded into the current process's scopes.
+- **S7.** After reopening the same floor path from persistent storage, `Scope.IsOutdatedAsync` still reports a decision as outdated when a previously empty input now has a fact. The saved `StoredFact.BasedOn` preserves that empty slot alongside references to actual facts.
+- **S8.** After a fresh root scope reopens a saved floor path, `Scope.Desk` creates a new desk for the same specialist with no reads inherited from the previous desk.
+- **S9.** After a fresh root scope reopens a saved floor path, `Scope.Token` starts active even if the previous process canceled that floor.
+- **S10.** After a fresh root scope reopens a saved floor path, `Scope.Desk` uses the descriptions in the fresh scope chain. Overrides made with `Scope.Declare` in the previous process must be supplied again to take effect.

@@ -1,32 +1,12 @@
 namespace FocusBatyr;
 
-/// <summary>Reports an error while resolving a fact.</summary>
-public class FocusException : InvalidOperationException
+/// <summary>Reports a violation of a FocusBatyr rule.</summary>
+public sealed class FocusException : Exception
 {
-    internal FocusException(string message, Exception? inner = null) : base(message, inner) { }
-}
-
-/// <summary>Reports a cycle in fact computation.</summary>
-public sealed class FocusCycleException : FocusException
-{
-    internal FocusCycleException(string cycle) : base($"Fact dependency cycle: {cycle}.") { }
-}
-
-/// <summary>Reports that a required fact could not be obtained.</summary>
-public sealed class FocusMissingFactException : FocusException
-{
-    internal FocusMissingFactException(Type kind, MissingFact missing, string explain)
-        : base($"Required fact {kind} is unavailable.{Environment.NewLine}{explain}")
+    /// <summary>Creates a FocusBatyr exception with the reason for the failure.</summary>
+    /// <param name="message">The reason for the failure.</param>
+    public FocusException(string message)
+        : base(message)
     {
-        Missing = missing;
-        Explain = explain;
     }
-
-    /// <summary>Gets the trace of why the fact was unavailable.</summary>
-    public string Explain { get; }
-
-    internal MissingFact Missing { get; }
 }
-
-internal sealed record MissingFact(string Detail, MissingFact? Cause = null,
-    Episode? Episode = null, IReadOnlyList<StoredEntry>? Inputs = null);

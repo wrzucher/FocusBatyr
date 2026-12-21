@@ -2,60 +2,34 @@
 
 ## Domains
 
-- [AccumulatesAttribute](accumulatesattribute.md) — Declares that a kind keeps all entries active when new facts are appended.
+- [AccumulatesAttribute](accumulatesattribute.md) — Keeps each decision for this fact available in floor reads.
 
-- [AuthoredScope](authoredscope.md) — A scope handle that supplies the author for named writes.
+- [Desk](desk.md) — A specialist's list of available facts and the inputs the specialist took.
 
-- [Entry&lt;T&gt;](entry.md) — A stored version of a fact and its write metadata.
+- [Fact](fact-3577e6d4.md) — A recorded fact and its original inputs.
 
-- [FocusBatyrBuilder](focusbatyrbuilder.md) — Collects floor and fact-kind declarations for a FocusBatyr store.
+- [FactKey](factkey-4b75ed49.md) — Identifies a fact by name and value type.
 
-- [FocusBatyrServiceCollectionExtensions](focusbatyrservicecollectionextensions.md) — Registers FocusBatyr services in a dependency injection container.
+- [FactKey&lt;T&gt;](factkey-8c5a4534.md) — Identifies a named fact with a typed value.
 
-- [FocusConfigurationException](focusconfigurationexception.md) — Reports an invalid FocusBatyr declaration.
+- [Fact&lt;T&gt;](fact-6dff18cb.md) — A fact with a typed value.
 
-- [FocusCycleException](focuscycleexception.md) — Reports a cycle in fact computation.
+- [FocusBatyrServiceCollectionExtensions](focusbatyrservicecollectionextensions.md) — Registers FocusBatyr in a dependency injection container.
 
-- [FocusException](focusexception.md) — Reports an error while resolving a fact.
+- [FocusException](focusexception.md) — Reports a violation of a FocusBatyr rule.
 
-- [FocusMissingFactException](focusmissingfactexception.md) — Reports that a required fact could not be obtained.
+- [IFactResolver](ifactresolver.md) — Lets the application supply a fact requested by a desk.
 
-- [IFacts](ifacts-8baa54ce.md) — Reads facts within the current chain and operation.
+- [IFactStore](ifactstore.md) — Persists and restores fact versions for an application.
 
-- [IFacts&lt;TView&gt;](ifacts-dd9494ef.md) — Reads facts through the projections declared for TView.
+- [IFloor](ifloor-da70da46.md) — Identifies a floor within its parent scope.
 
-- [IFloor](ifloor-da70da46.md) — Marks a root floor when the type declares no parent.
+- [IFloor&lt;TParent&gt;](ifloor-5b787b92.md) — Declares the floor type immediately above this floor.
 
-- [IFloor&lt;TParent&gt;](ifloor-5b787b92.md) — Marks a floor nested directly under TParent.
+- [IsolatedAttribute](isolatedattribute.md) — Prevents desks on or below this floor from writing to floors above it.
 
-- [IView](iview.md) — Marks a view whose projections define what its consumers can read.
+- [LivesOnAttribute&lt;TFloor&gt;](livesonattribute.md) — Assigns the floor on which decisions for this fact are written.
 
-- [KindBuilder&lt;T&gt;](kindbuilder.md) — Declares the home floor and options for fact kind T.
+- [Scope](scope.md) — An opened floor with access to its ancestors' facts and descriptions.
 
-- [LivesOnAttribute&lt;TFloor&gt;](livesonattribute.md) — Declares the home floor for a fact kind.
-
-- [LocalAttribute](localattribute.md) — Declares that a fact kind lives in the calling provider's local area instead of on a floor.
-
-- [ProjectsAttribute&lt;TView&gt;](projectsattribute.md) — Marks a service method as a projection for TView.
-
-- [ProvidesAttribute](providesattribute-8622ad08.md) — Marks a service method as the provider for its return fact kind.
-
-- [ProvidesAttribute&lt;TView&gt;](providesattribute-8563b797.md) — Marks a service method as a fact provider that reads through TView.
-
-- [Scope](scope.md) — A handle to the chain of floors ending at the current floor.
-
-- [ScopeStore](scopestore.md) — Owns the in-memory floors and entry history for a FocusBatyr registration.
-
-- [StaleAfterAttribute](staleafterattribute.md) — Declares the period after which an entry of the kind is stale.
-
-- [StaleBehaviorAttribute](stalebehaviorattribute.md) — Declares the kind's response to changes in its input facts.
-
-- [Text](text-8fc434df.md) — Text shown for a fact in a view.
-
-- [Text&lt;TFact&gt;](text-f5222214.md) — Text shown for a fact of kind TFact.
-
-## Models
-
-- [EntryId](shared.md#type-focusbatyr-entryid) — Identifies a fact entry, including a replaced version.
-
-- [Fact&lt;T&gt;](shared.md#type-focusbatyr-fact-1) — Identifies a runtime-named fact with a specific value type.
+- [SeenByAttribute](seenbyattribute.md) — Includes this fact on the automatic desks of the specified specialists.

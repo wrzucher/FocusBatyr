@@ -1,83 +1,118 @@
+using System.Globalization;
 using FocusBatyr;
 using Microsoft.Extensions.DependencyInjection;
 
+Listing[] inventory = [new("Cedar hatchback", 18500), new("Harbor wagon", 22000)];
+
 var services = new ServiceCollection();
-services.AddFocusBatyr(focus => focus
-    .FloorsFromAssemblyOf<Inquiry>()
-    .FactsFromAssemblyOf<Draft>());
+services.AddSingleton<IFactResolver>(new CatalogResolver(inventory));
+services.AddFocusBatyr(typeof(Turn).Assembly);
+using var provider = services.BuildServiceProvider();
 
-if (!args.Contains("--no-warehouse"))
-    services.AddScoped<Warehouse>();
+var company = provider.GetRequiredService<Scope>().Open(new Company("showroom"));
+await company.Desk(Roles.Stockroom).PutAsync(inventory[0]);
 
-services.AddScoped<ConsultantCards>();
-services.AddScoped<Consultant>();
-services.AddScoped<Supervisor>();
+var client = company.Open(new Client("buyer"));
+var first = client.Open(new Turn("first"));
+var inquiry = new Inquiry("Cedar hatchback");
+Console.WriteLine("Turn 1");
+await first.Desk(Roles.Customer).PutAsync(inquiry);
+Console.WriteLine($"Customer: Is the {inquiry.Model} available?");
 
-await using var provider = services.BuildServiceProvider();
-var store = provider.GetRequiredService<ScopeStore>();
-var inquiry = store.Open<Inquiry>("riverside-autos");
-await inquiry.SetAsync(new Question("Is the blue sedan you offered yesterday still available?"), "customer");
-await inquiry.SetAsync(new PreviousOffer("Blue Sedan"), "sales");
-await inquiry.SetAsync(new Inventory([
-    new Car("Blue Sedan", Available: false),
-    new Car("Silver Hatch", Available: true),
-    new Car("White Estate", Available: true)
-]), "lot");
+// FlowBatyr would choose the next specialist and repeat outdated decisions.
+var answer = await AnswerAsync(first.Desk(Roles.Consultant));
+Console.WriteLine($"Consultant: {answer.Value?.Text}");
 
-var first = await inquiry.NextAsync<Attempt>();
-var draft = await first.ResolveRequiredEntryAsync<Draft>();
-ShowDraft(1, draft);
-if (await first.ReadAsync<Candidates>() is not null)
-    throw new InvalidOperationException("The warehouse exposed its private candidates.");
-
-// The promotion arrives after the draft. A fresh view would now support the claim.
-await inquiry.SetAsync(new Promotion(Promotion.ZeroInterest), "finance");
-Console.WriteLine($"New information after draft 1: {Promotion.ZeroInterest}");
-
-var review = await first.ResolveRequiredEntryAsync<Review>();
-if (review.Value.Remark is null)
+var supervisor = first.Desk(Roles.Supervisor);
+var reviewed = (await supervisor.GetAsync<Answer>())?.Value
+    ?? throw new InvalidOperationException("The consultant's answer is missing.");
+if (!reviewed.Text.Contains('$'))
 {
-    if (draft.Value.Answer.Contains(Promotion.ZeroInterest, StringComparison.Ordinal))
-        throw new InvalidOperationException("Later evidence must not justify an earlier claim.");
-
-    Console.WriteLine("Supervisor: Approved.");
-    Console.WriteLine(await store.ExplainAsync(review.Id));
-    return;
+    var remark = new Remark("Please include the price.");
+    await supervisor.PutAsync(remark);
+    Console.WriteLine($"Supervisor: {remark.Text}");
 }
 
-Console.WriteLine($"Supervisor: {review.Value.Remark.Instruction}");
-
-var second = await inquiry.NextAsync<Attempt>();
-await second.SetAsync(review.Value.Remark, "supervisor");
-var revision = await second.ResolveRequiredEntryAsync<Draft>();
-ShowDraft(2, revision);
-var final = await second.ResolveRequiredEntryAsync<Review>();
-
-var original = await store.GetEntryAsync<Draft>(draft.Id);
-if (HasPromotion(original) || !HasPromotion(revision))
-    throw new InvalidOperationException("Only the second draft should see the promotion.");
-
-if (final.Value.Remark is not null ||
-    revision.Value.Answer.Contains(Promotion.ZeroInterest, StringComparison.Ordinal))
-    throw new InvalidOperationException("The correction must cover availability only.");
-
-Console.WriteLine("Supervisor: Approved.");
-Console.WriteLine();
-Console.WriteLine("How the first review was reached");
-Console.WriteLine(await store.ExplainAsync(review.Id));
-
-static bool HasPromotion(Entry<Draft> draft) =>
-    Cards(draft).Any(card => card.FactType == typeof(Promotion));
-
-static IReadOnlyList<ShownCard> Cards(Entry<Draft> draft) =>
-    draft.ShownCards ?? throw new InvalidOperationException("Missing original consultant cards.");
-
-static void ShowDraft(int number, Entry<Draft> draft)
+while (await first.IsOutdatedAsync(answer))
 {
-    Console.WriteLine();
-    Console.WriteLine($"Attempt {number}");
-    foreach (var card in Cards(draft))
-        Console.WriteLine($"  {card.FactType.Name}: {card.Text}");
+    Console.WriteLine("The answer is outdated.");
+    answer = await AnswerAsync(first.Desk(Roles.Consultant));
+    Console.WriteLine($"Consultant: {answer.Value?.Text}");
+}
 
-    Console.WriteLine($"Consultant: {draft.Value.Answer}");
+var next = client.Open(new Turn("second"));
+next.Declare(nameof(Catalog), seenBy: [Roles.Consultant]);
+var request = new CatalogRequest("Can I see the current catalog?");
+Console.WriteLine();
+Console.WriteLine("Turn 2");
+await next.Desk(Roles.Customer).PutAsync(request);
+Console.WriteLine($"Customer: {request.Text}");
+
+var nextConsultant = next.Desk(Roles.Consultant);
+if ((await nextConsultant.GetAsync<CatalogRequest>())?.Value is not null)
+{
+    Console.WriteLine("Consultant: requesting the catalog.");
+    var catalog = (await nextConsultant.GetAsync<Catalog>())?.Value
+        ?? throw new InvalidOperationException("The local stockroom did not supply a catalog.");
+    Console.WriteLine($"Consultant: the catalog contains {string.Join(", ", catalog.Listings.Select(listing => listing.Model))}.");
+}
+
+static async Task<Fact<Answer>> AnswerAsync(Desk desk)
+{
+    var facts = await desk.GetAllAsync();
+    var inquiry = facts.Select(fact => fact.Value).OfType<Inquiry>().Single();
+    var listing = facts.Select(fact => fact.Value).OfType<Listing>().Single();
+    if (inquiry.Model != listing.Model)
+    {
+        return await desk.PutAsync(new Answer("I'll check availability."));
+    }
+
+    var includePrice = facts.Any(fact => fact.Value is Remark);
+    var price = includePrice ? $" for ${listing.Price.ToString("N0", CultureInfo.InvariantCulture)}" : string.Empty;
+    return await desk.PutAsync(new Answer($"The {listing.Model} is available{price}."));
+}
+
+internal static class Roles
+{
+    internal const string Customer = "customer";
+    internal const string Consultant = "consultant";
+    internal const string Supervisor = "supervisor";
+    internal const string Stockroom = "stockroom";
+}
+
+internal sealed record Company(string Key) : IFloor;
+
+[Isolated]
+internal sealed record Client(string Key) : IFloor<Company>;
+
+internal sealed record Turn(string Key) : IFloor<Client>;
+
+[LivesOn<Company>, SeenBy(Roles.Consultant)]
+internal sealed record Listing(string Model, int Price);
+
+[SeenBy(Roles.Consultant)]
+internal sealed record Inquiry(string Model);
+
+[SeenBy(Roles.Consultant, Roles.Supervisor)]
+internal sealed record Answer(string Text);
+
+[SeenBy(Roles.Consultant)]
+internal sealed record Remark(string Text);
+
+[SeenBy(Roles.Consultant)]
+internal sealed record CatalogRequest(string Text);
+
+internal sealed record Catalog(IReadOnlyList<Listing> Listings);
+
+internal sealed class CatalogResolver(IReadOnlyList<Listing> inventory) : IFactResolver
+{
+    public async Task ResolveAsync(Scope scope, FactKey key, CancellationToken ct)
+    {
+        if (key.Type == typeof(Catalog) && key.Name == nameof(Catalog))
+        {
+            ct.ThrowIfCancellationRequested();
+            await scope.Desk(Roles.Stockroom).PutAsync(new Catalog(inventory));
+            Console.WriteLine("Stockroom: wrote the local catalog.");
+        }
+    }
 }

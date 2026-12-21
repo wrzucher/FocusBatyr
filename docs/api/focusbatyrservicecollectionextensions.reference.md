@@ -10,21 +10,23 @@
 
 [Source](../../src/FocusBatyr/FocusBatyrServiceCollectionExtensions.cs)
 
-Registers FocusBatyr services in a dependency injection container.
+Registers FocusBatyr in a dependency injection container.
 
 <a id="type-focusbatyr-focusbatyrservicecollectionextensions-addfocusbatyr"></a>
 
 #### AddFocusBatyr
 
-Registers a singleton FocusBatyr.ScopeStore that discovers services and validates declarations when first resolved.
+Registers the root scope and discovers fact descriptions when it is resolved.
 
 [Source](../../src/FocusBatyr/FocusBatyrServiceCollectionExtensions.cs)
 
 **Parameters**
 
-| Name | Type |
-| --- | --- |
-| services | IServiceCollection |
-| configure | Action&lt;FocusBatyrBuilder&gt; |
+| Name | Type | Description |
+| --- | --- | --- |
+| services | IServiceCollection | The application's service collection. |
+| assemblies | Assembly[] | Assemblies containing attributed fact types and key fields. |
 
 **Returns:** IServiceCollection
+
+The service collection.
