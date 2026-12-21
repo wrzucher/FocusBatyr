@@ -6,6 +6,8 @@ An opened floor with access to its ancestors' facts and descriptions.
 
 ## Operations
 
+- [Cancel](scope.reference.md#type-focusbatyr-scope-cancel) — Cancels this scope and the scopes and desks below it.
+
 - [Open](scope.reference.md#type-focusbatyr-scope-open) — Opens the floor identified by its type and key under this scope.
 
 - [Desk](scope.reference.md#type-focusbatyr-scope-desk-73bda23f) — Opens a desk with the facts visible to the specialist.
@@ -18,4 +20,8 @@ An opened floor with access to its ancestors' facts and descriptions.
 
 - [FindAsync](scope.reference.md#type-focusbatyr-scope-findasync) — Finds a fact by version ID, including a decision that has been superseded.
 
+- [IsOutdatedAsync](scope.reference.md#type-focusbatyr-scope-isoutdatedasync) — Checks whether another author changed an input the decision directly relied on.
+
 - [Declare](scope.reference.md#type-focusbatyr-scope-declare) — Declares a fact on this scope, inheriting settings left unspecified.
+
+- [Token](scope.reference.md#type-focusbatyr-scope-token) — Gets the token canceled when this scope or one of its ancestors is canceled.

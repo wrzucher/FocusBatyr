@@ -42,6 +42,34 @@
       "operations": [
         {
           "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Desk.Cancel",
+            "name": "Cancel",
+            "summary": "Cancels this desk.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Desk.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CancellationRequirements.Canceling_a_desk_leaves_the_turn_and_other_desks_active",
+                "name": "Canceling_a_desk_leaves_the_turn_and_other_desks_active",
+                "summary": "C5. `Desk.Cancel` cancels only that desk's `Token`. Its scope and other desks stay active.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CancellationRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
             "id": "A:FocusBatyr|M:FocusBatyr.Desk.GetAsync``1(FocusBatyr.FactKey{``0})",
             "name": "GetAsync&lt;T&gt;",
             "summary": "Reads one fact on the desk and records it as an input.",
@@ -200,6 +228,47 @@
           "requirements": [
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.BasedOnRequirements.An_answer_records_the_versions_the_consultant_asked_for",
+                "name": "An_answer_records_the_versions_the_consultant_asked_for",
+                "summary": "B1. `Desk.PutAsync` records in `Fact.BasedOn` the exact versions taken through individual `Desk.GetAsync` calls. An eligible fact the author did not take is absent from this record.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.BasedOnRequirements.A_bulk_read_records_taken_facts_and_names_of_empty_slots",
+                "name": "A_bulk_read_records_taken_facts_and_names_of_empty_slots",
+                "summary": "B2. `Desk.PutAsync` records the facts taken through `Desk.GetAllAsync` and the named empty slots for facts missing from that read in `Fact.BasedOn`.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.BasedOnRequirements.An_individual_request_records_the_empty_named_slot",
+                "name": "An_individual_request_records_the_empty_named_slot",
+                "summary": "B3. When `Desk.GetAsync` asks for a fact on the desk that remains absent, the next `Desk.PutAsync` records its named empty slot in `Fact.BasedOn`.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.BasedOnRequirements.A_recorded_null_is_taken_under_its_fact_id",
+                "name": "A_recorded_null_is_taken_under_its_fact_id",
+                "summary": "B4. When an author reads a fact written with a `null` value, `Desk.PutAsync` records that fact's ID in `Fact.BasedOn`.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CancellationRequirements.A_late_write_is_canceled_and_the_earlier_answer_stays_in_history",
+                "name": "A_late_write_is_canceled_and_the_earlier_answer_stays_in_history",
+                "summary": "C6. `Desk.PutAsync` on a canceled desk fails without writing the late decision. Facts already written by that desk remain available in history.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CancellationRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DescriptionRequirements.A_class_attribute_places_messages_on_the_client_floor",
                 "name": "A_class_attribute_places_messages_on_the_client_floor",
                 "summary": "D1. After `AddFocusBatyr` scans a supplied assembly, `Desk.PutAsync` places a class-based fact on the floor declared by its class's `[LivesOn<TFloor>]` attribute.",
@@ -319,6 +388,47 @@
           "requirements": [
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.BasedOnRequirements.An_answer_records_the_versions_the_consultant_asked_for",
+                "name": "An_answer_records_the_versions_the_consultant_asked_for",
+                "summary": "B1. `Desk.PutAsync` records in `Fact.BasedOn` the exact versions taken through individual `Desk.GetAsync` calls. An eligible fact the author did not take is absent from this record.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.BasedOnRequirements.A_bulk_read_records_taken_facts_and_names_of_empty_slots",
+                "name": "A_bulk_read_records_taken_facts_and_names_of_empty_slots",
+                "summary": "B2. `Desk.PutAsync` records the facts taken through `Desk.GetAllAsync` and the named empty slots for facts missing from that read in `Fact.BasedOn`.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.BasedOnRequirements.An_individual_request_records_the_empty_named_slot",
+                "name": "An_individual_request_records_the_empty_named_slot",
+                "summary": "B3. When `Desk.GetAsync` asks for a fact on the desk that remains absent, the next `Desk.PutAsync` records its named empty slot in `Fact.BasedOn`.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.BasedOnRequirements.A_recorded_null_is_taken_under_its_fact_id",
+                "name": "A_recorded_null_is_taken_under_its_fact_id",
+                "summary": "B4. When an author reads a fact written with a `null` value, `Desk.PutAsync` records that fact's ID in `Fact.BasedOn`.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CancellationRequirements.A_late_write_is_canceled_and_the_earlier_answer_stays_in_history",
+                "name": "A_late_write_is_canceled_and_the_earlier_answer_stays_in_history",
+                "summary": "C6. `Desk.PutAsync` on a canceled desk fails without writing the late decision. Facts already written by that desk remain available in history.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CancellationRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DescriptionRequirements.A_class_attribute_places_messages_on_the_client_floor",
                 "name": "A_class_attribute_places_messages_on_the_client_floor",
                 "summary": "D1. After `AddFocusBatyr` scans a supplied assembly, `Desk.PutAsync` places a class-based fact on the floor declared by its class's `[LivesOn<TFloor>]` attribute.",
@@ -400,6 +510,52 @@
           "returns": "",
           "requirements": [],
           "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Desk.Token",
+            "name": "Token",
+            "summary": "Gets the token canceled when this desk or its scope is canceled, or another specialist changes a taken input.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Desk.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "CancellationToken",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CancellationRequirements.Replacing_a_promotion_cancels_the_desk_that_took_it",
+                "name": "Replacing_a_promotion_cancels_the_desk_that_took_it",
+                "summary": "C1. `Desk.Token` is canceled when another author replaces a direct input already taken at that desk.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CancellationRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CancellationRequirements.Filling_an_empty_slot_cancels_the_desk_that_took_it",
+                "name": "Filling_an_empty_slot_cancels_the_desk_that_took_it",
+                "summary": "C2. `Desk.Token` is canceled when another author writes a fact for an empty slot already recorded at that desk.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CancellationRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CancellationRequirements.An_input_replaced_by_the_same_specialist_leaves_the_desk_active",
+                "name": "An_input_replaced_by_the_same_specialist_leaves_the_desk_active",
+                "summary": "C3. `Desk.Token` stays active when the desk's own specialist writes a decision that changes an input the desk took.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CancellationRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
         }
       ],
       "publishers": [],
@@ -419,7 +575,7 @@
           "node": {
             "id": "A:FocusBatyr|P:FocusBatyr.Fact.Id",
             "name": "Id",
-            "summary": "Gets the identity of this version.",
+            "summary": "Gets the identity of this version, or System.Guid.Empty for an empty input slot.",
             "remarks": "",
             "sourceFile": "../../src/FocusBatyr/Fact.cs"
           },
@@ -509,7 +665,7 @@
           "node": {
             "id": "A:FocusBatyr|P:FocusBatyr.Fact.BasedOn",
             "name": "BasedOn",
-            "summary": "Gets the inputs recorded when the fact was written.",
+            "summary": "Gets the inputs recorded when the fact was written, including named empty slots.",
             "remarks": "",
             "sourceFile": "../../src/FocusBatyr/Fact.cs"
           },
@@ -526,7 +682,16 @@
             "suffix": ""
           },
           "returns": "",
-          "requirements": [],
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.BasedOnRequirements.History_keeps_the_original_answer_and_its_inputs_after_replacement",
+                "name": "History_keeps_the_original_answer_and_its_inputs_after_replacement",
+                "summary": "B5. `Fact.BasedOn` retains the original inputs after replacement, including each input's value, author, and own `BasedOn`.",
+                "remarks": ""
+              }
+            }
+          ],
           "raises": []
         }
       ],
@@ -908,6 +1073,34 @@
       "operations": [
         {
           "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.Cancel",
+            "name": "Cancel",
+            "summary": "Cancels this scope and the scopes and desks below it.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CancellationRequirements.Canceling_a_client_cancels_its_turns_and_desks_only",
+                "name": "Canceling_a_client_cancels_its_turns_and_desks_only",
+                "summary": "C4. `Scope.Cancel` cancels the scope's `Token`, its descendant scope tokens, and the desk tokens on those scopes. Ancestor and sibling scope tokens stay active.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CancellationRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
             "id": "A:FocusBatyr|M:FocusBatyr.Scope.Open(FocusBatyr.IFloor)",
             "name": "Open",
             "summary": "Opens the floor identified by its type and key under this scope.",
@@ -1283,6 +1476,73 @@
         },
         {
           "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.IsOutdatedAsync(FocusBatyr.Fact)",
+            "name": "IsOutdatedAsync",
+            "summary": "Checks whether another author changed an input the decision directly relied on.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "fact",
+              "type": {
+                "name": "Fact",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": "The decision to check against this scope."
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "bool",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "Whether a direct input has changed.",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.OutdatedRequirements.Filling_an_empty_input_slot_makes_the_answer_outdated",
+                "name": "Filling_an_empty_input_slot_makes_the_answer_outdated",
+                "summary": "O1. `Scope.IsOutdatedAsync` reports a decision as outdated when another author supplies a fact for a direct input recorded as an empty slot.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.OutdatedRequirements.A_new_input_decision_makes_the_review_outdated_even_if_the_value_is_equal",
+                "name": "A_new_input_decision_makes_the_review_outdated_even_if_the_value_is_equal",
+                "summary": "O2. `Scope.IsOutdatedAsync` reports a decision as outdated when another author replaces a direct input with a new decision, even if its value is equal.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.OutdatedRequirements.Only_a_change_to_the_direct_input_makes_the_answer_outdated",
+                "name": "Only_a_change_to_the_direct_input_makes_the_answer_outdated",
+                "summary": "O3. `Scope.IsOutdatedAsync` keeps a decision current when only an input of one of its direct inputs has changed. It reports the decision as outdated once that direct input is replaced.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.OutdatedRequirements.An_author_does_not_make_its_own_answer_outdated",
+                "name": "An_author_does_not_make_its_own_answer_outdated",
+                "summary": "O4. `Scope.IsOutdatedAsync` ignores a replacement of a direct input when the replacing fact's author is the decision's own author.",
+                "remarks": ""
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
             "id": "A:FocusBatyr|M:FocusBatyr.Scope.Declare(System.String,System.Type,System.Nullable{System.Boolean},System.Collections.Generic.IReadOnlyList{System.String})",
             "name": "Declare",
             "summary": "Declares a fact on this scope, inheriting settings left unspecified.",
@@ -1401,6 +1661,24 @@
               }
             }
           ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Scope.Token",
+            "name": "Token",
+            "summary": "Gets the token canceled when this scope or one of its ancestors is canceled.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "CancellationToken",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
           "raises": []
         }
       ],

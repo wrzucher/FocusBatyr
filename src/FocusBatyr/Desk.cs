@@ -6,16 +6,24 @@ public sealed class Desk
     private readonly Scope scope;
     private readonly string[] names;
     private readonly List<Fact> taken = [];
+    private readonly CancellationTokenSource cancellation;
 
     internal Desk(Scope scope, string who, IEnumerable<string> names)
     {
         this.scope = scope;
         Who = who;
         this.names = names.ToArray();
+        cancellation = CancellationTokenSource.CreateLinkedTokenSource(scope.Token);
     }
 
     /// <summary>Gets the specialist's name.</summary>
     public string Who { get; }
+
+    /// <summary>Gets the token canceled when this desk or its scope is canceled, or another specialist changes a taken input.</summary>
+    public CancellationToken Token => cancellation.Token;
+
+    /// <summary>Cancels this desk.</summary>
+    public void Cancel() => cancellation.Cancel();
 
     /// <summary>Reads one fact on the desk and records it as an input.</summary>
     /// <typeparam name="T">The value type.</typeparam>
@@ -31,11 +39,8 @@ public sealed class Desk
 
         var fact = await scope.GetAsync(key).ConfigureAwait(false);
         taken.RemoveAll(input => input.Name == name);
-        if (fact is not null)
-        {
-            taken.Add(fact);
-        }
-
+        taken.Add((Fact?)fact ?? Fact.EmptySlot(name));
+        scope.Observe(this);
         return fact;
     }
 
@@ -46,18 +51,16 @@ public sealed class Desk
         var facts = new List<Fact>();
         foreach (var name in names)
         {
-            if (scope.Accumulates(name))
-            {
-                facts.AddRange(await scope.ReadAllAsync(name).ConfigureAwait(false));
-            }
-            else if (await scope.ReadLatestAsync(name).ConfigureAwait(false) is { } fact)
-            {
-                facts.Add(fact);
-            }
+            facts.AddRange(await ReadSlotAsync(name).ConfigureAwait(false));
         }
 
         taken.Clear();
         taken.AddRange(facts);
+        if (taken.Count > 0)
+        {
+            scope.Observe(this);
+        }
+
         return facts.Where(fact => fact.Value is not null).ToArray();
     }
 
@@ -74,8 +77,30 @@ public sealed class Desk
     /// <returns>The new fact.</returns>
     public Task<Fact<T>> PutAsync<T>(FactKey<T> key, T? value) => WriteAsync(key.Name, value);
 
+    internal async Task CancelIfChangedAsync(string name)
+    {
+        if (!Token.IsCancellationRequested &&
+            await scope.InputsChangedAsync(taken.Where(input => input.Name == name), Who).ConfigureAwait(false))
+        {
+            Cancel();
+        }
+    }
+
+    private async Task<IReadOnlyList<Fact>> ReadSlotAsync(string name)
+    {
+        if (scope.Accumulates(name))
+        {
+            var facts = await scope.ReadAllAsync(name).ConfigureAwait(false);
+            return facts.Count > 0 ? facts : [Fact.EmptySlot(name)];
+        }
+
+        var fact = await scope.ReadLatestAsync(name).ConfigureAwait(false);
+        return [fact ?? Fact.EmptySlot(name)];
+    }
+
     private Task<Fact<T>> WriteAsync<T>(string name, T? value)
     {
+        Token.ThrowIfCancellationRequested();
         var fact = new Fact<T>(Guid.NewGuid(), name, value, Who, DateTimeOffset.UtcNow, Array.AsReadOnly(taken.ToArray()));
         return scope.WriteAsync(fact);
     }

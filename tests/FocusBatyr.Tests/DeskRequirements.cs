@@ -140,7 +140,7 @@ public sealed class DeskRequirements
 
         // The desk shows no answer, and the review records the decision it saw.
         Assert.Empty(visible);
-        var input = Assert.Single(review.BasedOn);
+        var input = Assert.Single(review.BasedOn, fact => fact.Name == nameof(Answer));
         Assert.Equal(empty.Id, input.Id);
         Assert.Null(input.Value);
     }

@@ -6,6 +6,8 @@ A specialist's list of available facts and the inputs the specialist took.
 
 ## Operations
 
+- [Cancel](desk.reference.md#type-focusbatyr-desk-cancel) — Cancels this desk.
+
 - [GetAsync&lt;T&gt;](desk.reference.md#type-focusbatyr-desk-getasync) — Reads one fact on the desk and records it as an input.
 
 - [GetAllAsync](desk.reference.md#type-focusbatyr-desk-getallasync) — Reads all visible values and records the facts taken from the desk.
@@ -15,3 +17,5 @@ A specialist's list of available facts and the inputs the specialist took.
 - [PutAsync&lt;T&gt;](desk.reference.md#type-focusbatyr-desk-putasync-b6768c0e) — Records a decision under an explicit fact key.
 
 - [Who](desk.reference.md#type-focusbatyr-desk-who) — Gets the specialist's name.
+
+- [Token](desk.reference.md#type-focusbatyr-desk-token) — Gets the token canceled when this desk or its scope is canceled, or another specialist changes a taken input.

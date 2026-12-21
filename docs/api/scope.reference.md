@@ -12,6 +12,18 @@
 
 An opened floor with access to its ancestors' facts and descriptions.
 
+<a id="type-focusbatyr-scope-cancel"></a>
+
+#### Cancel
+
+Cancels this scope and the scopes and desks below it.
+
+[Source](../../src/FocusBatyr/Scope.cs)
+
+**Requirements**
+
+- C4. `Scope.Cancel` cancels the scope's `Token`, its descendant scope tokens, and the desk tokens on those scopes. Ancestor and sibling scope tokens stay active. — [Source](../../tests/FocusBatyr.Tests/CancellationRequirements.cs)
+
 <a id="type-focusbatyr-scope-open"></a>
 
 #### Open
@@ -155,6 +167,31 @@ The fact if found.
 
 - K6. `Scope.FindAsync` returns a superseded fact by its original `Fact.Id` after `Desk.PutAsync` replaces the current fact. — [Source](../../tests/FocusBatyr.Tests/FactRequirements.cs)
 
+<a id="type-focusbatyr-scope-isoutdatedasync"></a>
+
+#### IsOutdatedAsync
+
+Checks whether another author changed an input the decision directly relied on.
+
+[Source](../../src/FocusBatyr/Scope.cs)
+
+**Parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| fact | Fact | The decision to check against this scope. |
+
+**Returns:** Task&lt;bool&gt;
+
+Whether a direct input has changed.
+
+**Requirements**
+
+- O1. `Scope.IsOutdatedAsync` reports a decision as outdated when another author supplies a fact for a direct input recorded as an empty slot.
+- O2. `Scope.IsOutdatedAsync` reports a decision as outdated when another author replaces a direct input with a new decision, even if its value is equal.
+- O3. `Scope.IsOutdatedAsync` keeps a decision current when only an input of one of its direct inputs has changed. It reports the decision as outdated once that direct input is replaced.
+- O4. `Scope.IsOutdatedAsync` ignores a replacement of a direct input when the replacing fact's author is the decision's own author.
+
 <a id="type-focusbatyr-scope-declare"></a>
 
 #### Declare
@@ -180,3 +217,13 @@ Declares a fact on this scope, inheriting settings left unspecified.
 - D7. With two attributed descriptions of the same fact in the assemblies supplied to `AddFocusBatyr`, resolving the root `Scope` throws `FocusException` under the same duplicate-description rule as `Scope.Declare`. — [Source](../../tests/FocusBatyr.Tests/DescriptionRequirements.cs)
 - D8. Sibling turns can each use `Scope.Declare` to set different descriptions for the same fact. Declaring settings on a subsequent turn leaves the first turn's settings in effect on that turn. — [Source](../../tests/FocusBatyr.Tests/DescriptionRequirements.cs)
 - K9. `Scope.Declare` can change the home floor for a subsequent write. A previously written fact stays on its original floor. — [Source](../../tests/FocusBatyr.Tests/FactRequirements.cs)
+
+<a id="type-focusbatyr-scope-token"></a>
+
+#### Token
+
+Gets the token canceled when this scope or one of its ancestors is canceled.
+
+[Source](../../src/FocusBatyr/Scope.cs)
+
+**Returns:** CancellationToken

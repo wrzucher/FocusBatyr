@@ -12,6 +12,18 @@
 
 A specialist's list of available facts and the inputs the specialist took.
 
+<a id="type-focusbatyr-desk-cancel"></a>
+
+#### Cancel
+
+Cancels this desk.
+
+[Source](../../src/FocusBatyr/Desk.cs)
+
+**Requirements**
+
+- C5. `Desk.Cancel` cancels only that desk's `Token`. Its scope and other desks stay active. — [Source](../../tests/FocusBatyr.Tests/CancellationRequirements.cs)
+
 <a id="type-focusbatyr-desk-getasync"></a>
 
 #### GetAsync&lt;T&gt;
@@ -73,6 +85,11 @@ The new fact.
 
 **Requirements**
 
+- B1. `Desk.PutAsync` records in `Fact.BasedOn` the exact versions taken through individual `Desk.GetAsync` calls. An eligible fact the author did not take is absent from this record.
+- B2. `Desk.PutAsync` records the facts taken through `Desk.GetAllAsync` and the named empty slots for facts missing from that read in `Fact.BasedOn`.
+- B3. When `Desk.GetAsync` asks for a fact on the desk that remains absent, the next `Desk.PutAsync` records its named empty slot in `Fact.BasedOn`.
+- B4. When an author reads a fact written with a `null` value, `Desk.PutAsync` records that fact's ID in `Fact.BasedOn`.
+- C6. `Desk.PutAsync` on a canceled desk fails without writing the late decision. Facts already written by that desk remain available in history. — [Source](../../tests/FocusBatyr.Tests/CancellationRequirements.cs)
 - D1. After `AddFocusBatyr` scans a supplied assembly, `Desk.PutAsync` places a class-based fact on the floor declared by its class's `[LivesOn<TFloor>]` attribute. — [Source](../../tests/FocusBatyr.Tests/DescriptionRequirements.cs)
 - D2. After `AddFocusBatyr` scans a supplied assembly, `Desk.PutAsync` places a named fact on the floor declared by the `[LivesOn<TFloor>]` attribute on its `FactKey<T>` field. — [Source](../../tests/FocusBatyr.Tests/DescriptionRequirements.cs)
 - D3. `Desk.PutAsync` keeps only the latest current fact for an undescribed fact on the writing desk's floor. The fact is visible to nobody on an automatically assembled desk. — [Source](../../tests/FocusBatyr.Tests/DescriptionRequirements.cs)
@@ -102,6 +119,11 @@ The new fact.
 
 **Requirements**
 
+- B1. `Desk.PutAsync` records in `Fact.BasedOn` the exact versions taken through individual `Desk.GetAsync` calls. An eligible fact the author did not take is absent from this record.
+- B2. `Desk.PutAsync` records the facts taken through `Desk.GetAllAsync` and the named empty slots for facts missing from that read in `Fact.BasedOn`.
+- B3. When `Desk.GetAsync` asks for a fact on the desk that remains absent, the next `Desk.PutAsync` records its named empty slot in `Fact.BasedOn`.
+- B4. When an author reads a fact written with a `null` value, `Desk.PutAsync` records that fact's ID in `Fact.BasedOn`.
+- C6. `Desk.PutAsync` on a canceled desk fails without writing the late decision. Facts already written by that desk remain available in history. — [Source](../../tests/FocusBatyr.Tests/CancellationRequirements.cs)
 - D1. After `AddFocusBatyr` scans a supplied assembly, `Desk.PutAsync` places a class-based fact on the floor declared by its class's `[LivesOn<TFloor>]` attribute. — [Source](../../tests/FocusBatyr.Tests/DescriptionRequirements.cs)
 - D2. After `AddFocusBatyr` scans a supplied assembly, `Desk.PutAsync` places a named fact on the floor declared by the `[LivesOn<TFloor>]` attribute on its `FactKey<T>` field. — [Source](../../tests/FocusBatyr.Tests/DescriptionRequirements.cs)
 - D3. `Desk.PutAsync` keeps only the latest current fact for an undescribed fact on the writing desk's floor. The fact is visible to nobody on an automatically assembled desk. — [Source](../../tests/FocusBatyr.Tests/DescriptionRequirements.cs)
@@ -119,3 +141,19 @@ Gets the specialist's name.
 [Source](../../src/FocusBatyr/Desk.cs)
 
 **Returns:** string
+
+<a id="type-focusbatyr-desk-token"></a>
+
+#### Token
+
+Gets the token canceled when this desk or its scope is canceled, or another specialist changes a taken input.
+
+[Source](../../src/FocusBatyr/Desk.cs)
+
+**Returns:** CancellationToken
+
+**Requirements**
+
+- C1. `Desk.Token` is canceled when another author replaces a direct input already taken at that desk. — [Source](../../tests/FocusBatyr.Tests/CancellationRequirements.cs)
+- C2. `Desk.Token` is canceled when another author writes a fact for an empty slot already recorded at that desk. — [Source](../../tests/FocusBatyr.Tests/CancellationRequirements.cs)
+- C3. `Desk.Token` stays active when the desk's own specialist writes a decision that changes an input the desk took. — [Source](../../tests/FocusBatyr.Tests/CancellationRequirements.cs)

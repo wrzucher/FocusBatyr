@@ -13,7 +13,7 @@ public class Fact
         BasedOn = basedOn;
     }
 
-    /// <summary>Gets the identity of this version.</summary>
+    /// <summary>Gets the identity of this version, or <see cref="Guid.Empty"/> for an empty input slot.</summary>
     public Guid Id { get; }
 
     /// <summary>Gets the fact's name.</summary>
@@ -28,8 +28,10 @@ public class Fact
     /// <summary>Gets the time the fact was created.</summary>
     public DateTimeOffset CreatedAt { get; }
 
-    /// <summary>Gets the inputs recorded when the fact was written.</summary>
+    /// <summary>Gets the inputs recorded when the fact was written, including named empty slots.</summary>
     public IReadOnlyList<Fact> BasedOn { get; }
+
+    internal static Fact EmptySlot(string name) => new(Guid.Empty, name, null, null, default, []);
 
     internal Fact<T> As<T>()
     {

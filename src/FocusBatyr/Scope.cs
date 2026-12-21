@@ -6,12 +6,15 @@ public sealed class Scope
     private readonly FactMemory memory;
     private readonly Scope? parent;
     private readonly Type? floorType;
+    private readonly CancellationTokenSource cancellation;
     private readonly Dictionary<(Type Type, string Key), Scope> children = [];
     private readonly Dictionary<string, Description> descriptions = new(StringComparer.Ordinal);
+    private readonly HashSet<Desk> observingDesks = [];
 
     internal Scope()
     {
         memory = new FactMemory();
+        cancellation = new CancellationTokenSource();
     }
 
     private Scope(Scope parent, IFloor floor)
@@ -19,9 +22,16 @@ public sealed class Scope
         this.parent = parent;
         memory = parent.memory;
         floorType = floor.GetType();
+        cancellation = CancellationTokenSource.CreateLinkedTokenSource(parent.Token);
         var fact = new Fact(Guid.NewGuid(), floorType.Name, floor, null, DateTimeOffset.UtcNow, []);
         memory.Open(this, fact);
     }
+
+    /// <summary>Gets the token canceled when this scope or one of its ancestors is canceled.</summary>
+    public CancellationToken Token => cancellation.Token;
+
+    /// <summary>Cancels this scope and the scopes and desks below it.</summary>
+    public void Cancel() => cancellation.Cancel();
 
     /// <summary>Opens the floor identified by its type and key under this scope.</summary>
     /// <param name="floor">The floor to open.</param>
@@ -99,6 +109,11 @@ public sealed class Scope
     /// <returns>The fact if found.</returns>
     public Task<Fact?> FindAsync(Guid id) => memory.FindAsync(id);
 
+    /// <summary>Checks whether another author changed an input the decision directly relied on.</summary>
+    /// <param name="fact">The decision to check against this scope.</param>
+    /// <returns>Whether a direct input has changed.</returns>
+    public Task<bool> IsOutdatedAsync(Fact fact) => InputsChangedAsync(fact.BasedOn, fact.Author);
+
     /// <summary>Declares a fact on this scope, inheriting settings left unspecified.</summary>
     /// <param name="name">The fact's name.</param>
     /// <param name="livesOn">The home floor type.</param>
@@ -113,6 +128,28 @@ public sealed class Scope
     }
 
     internal bool Accumulates(string name) => Describe(name).Many == true;
+
+    internal void Observe(Desk desk)
+    {
+        if (!desk.Token.IsCancellationRequested && observingDesks.Add(desk))
+        {
+            desk.Token.Register(() => observingDesks.Remove(desk));
+        }
+    }
+
+    internal async Task<bool> InputsChangedAsync(IEnumerable<Fact> inputs, string? author)
+    {
+        foreach (var slot in inputs.GroupBy(input => input.Name, StringComparer.Ordinal))
+        {
+            var current = await ReadLatestAsync(slot.Key).ConfigureAwait(false);
+            if (current is not null && current.Author != author && slot.All(input => input.Id != current.Id))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     internal async Task<Fact?> ReadLatestAsync(string name)
     {
@@ -145,7 +182,21 @@ public sealed class Scope
         var description = Describe(fact.Name);
         var home = FindHome(fact.Name, description.LivesOn);
         await memory.SaveAsync(home, fact, description.Many == true).ConfigureAwait(false);
+        await home.CancelChangedDesksAsync(fact.Name).ConfigureAwait(false);
         return fact;
+    }
+
+    private async Task CancelChangedDesksAsync(string name)
+    {
+        foreach (var desk in observingDesks.ToArray())
+        {
+            await desk.CancelIfChangedAsync(name).ConfigureAwait(false);
+        }
+
+        foreach (var child in children.Values.ToArray())
+        {
+            await child.CancelChangedDesksAsync(name).ConfigureAwait(false);
+        }
     }
 
     private Scope FindHome(string name, Type? livesOn)
