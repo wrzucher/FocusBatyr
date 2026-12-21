@@ -114,9 +114,9 @@
           "requirements": [
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Canceling_one_reader_leaves_the_other_reader_on_the_same_load",
-                "name": "Canceling_one_reader_leaves_the_other_reader_on_the_same_load",
-                "summary": "P6. Canceling a desk waiting on the first floor load through `Desk.GetAsync` leaves another reader able to finish using the same load.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Canceling_one_pending_reader_leaves_the_other_reader_active",
+                "name": "Canceling_one_pending_reader_leaves_the_other_reader_active",
+                "summary": "P6. Canceling a desk waiting on a store read through `Desk.GetAsync` leaves another desk able to finish reading the same fact.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
               }
@@ -200,6 +200,14 @@
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/MissingRequirements.cs"
               }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_single_answer_read_does_not_query_the_thirty_messages",
+                "name": "A_single_answer_read_does_not_query_the_thirty_messages",
+                "summary": "S12. `Desk.GetAsync` issues name queries only for the requested fact, even if the floor holds many messages.",
+                "remarks": ""
+              }
             }
           ],
           "raises": []
@@ -255,6 +263,14 @@
                 "summary": "M5. `Desk.GetAllAsync` leaves absent facts out of its result without calling `IFactResolver.ResolveAsync` or raising `Scope.Missing`.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/MissingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.The_consultants_bulk_read_queries_only_its_visible_names",
+                "name": "The_consultants_bulk_read_queries_only_its_visible_names",
+                "summary": "S13. `Desk.GetAllAsync` issues name queries only for the names visible on the desk.",
+                "remarks": ""
               }
             }
           ],
@@ -350,6 +366,15 @@
             },
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Writing_through_a_reopened_address_cancels_its_live_observer",
+                "name": "Writing_through_a_reopened_address_cancels_its_live_observer",
+                "summary": "P8. `Desk.PutAsync` cancels a live desk that observed the replaced input, even when the writer opened a scope at the same address in a separate `Scope.Open` call.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DescriptionRequirements.A_class_attribute_places_messages_on_the_client_floor",
                 "name": "A_class_attribute_places_messages_on_the_client_floor",
                 "summary": "D1. After `AddFocusBatyr` scans a supplied assembly, `Desk.PutAsync` places a class-based fact on the floor declared by its class's `[LivesOn<TFloor>]` attribute.",
@@ -413,11 +438,19 @@
             },
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FloorRequirements.Floor_values_are_absent_and_cannot_be_saved_as_facts",
+                "name": "Floor_values_are_absent_and_cannot_be_saved_as_facts",
+                "summary": "F8. `Scope.GetAsync` returns null for an absent floor type. `Desk.PutAsync` rejects an `IFloor` value with `FocusException` and saves nothing.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/FloorRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_fact_becomes_visible_on_its_home_floor_only_after_saving",
                 "name": "A_fact_becomes_visible_on_its_home_floor_only_after_saving",
-                "summary": "S2. With a registered `IFactStore`, `Desk.PutAsync` sends the fact to `IFactStore.SaveAsync` for its home floor. The new fact becomes visible through `Scope.GetAsync` only after the save succeeds.",
-                "remarks": "",
-                "sourceFile": "../../tests/FocusBatyr.Tests/StorageRequirements.cs"
+                "summary": "S2. With a registered `IFactStore`, `Desk.PutAsync` sends the fact to `IFactStore.SaveAsync` with its home `ScopeAddress`. The new fact becomes visible through `Scope.GetAsync` only after the save succeeds.",
+                "remarks": ""
               }
             },
             {
@@ -425,8 +458,7 @@
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_failed_save_leaves_the_previous_answer_visible",
                 "name": "A_failed_save_leaves_the_previous_answer_visible",
                 "summary": "S3. When `IFactStore.SaveAsync` fails, `Desk.PutAsync` fails and the unsaved decision does not become visible.",
-                "remarks": "",
-                "sourceFile": "../../tests/FocusBatyr.Tests/StorageRequirements.cs"
+                "remarks": ""
               }
             }
           ],
@@ -537,6 +569,15 @@
             },
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Writing_through_a_reopened_address_cancels_its_live_observer",
+                "name": "Writing_through_a_reopened_address_cancels_its_live_observer",
+                "summary": "P8. `Desk.PutAsync` cancels a live desk that observed the replaced input, even when the writer opened a scope at the same address in a separate `Scope.Open` call.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DescriptionRequirements.A_class_attribute_places_messages_on_the_client_floor",
                 "name": "A_class_attribute_places_messages_on_the_client_floor",
                 "summary": "D1. After `AddFocusBatyr` scans a supplied assembly, `Desk.PutAsync` places a class-based fact on the floor declared by its class's `[LivesOn<TFloor>]` attribute.",
@@ -600,11 +641,19 @@
             },
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FloorRequirements.Floor_values_are_absent_and_cannot_be_saved_as_facts",
+                "name": "Floor_values_are_absent_and_cannot_be_saved_as_facts",
+                "summary": "F8. `Scope.GetAsync` returns null for an absent floor type. `Desk.PutAsync` rejects an `IFloor` value with `FocusException` and saves nothing.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/FloorRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_fact_becomes_visible_on_its_home_floor_only_after_saving",
                 "name": "A_fact_becomes_visible_on_its_home_floor_only_after_saving",
-                "summary": "S2. With a registered `IFactStore`, `Desk.PutAsync` sends the fact to `IFactStore.SaveAsync` for its home floor. The new fact becomes visible through `Scope.GetAsync` only after the save succeeds.",
-                "remarks": "",
-                "sourceFile": "../../tests/FocusBatyr.Tests/StorageRequirements.cs"
+                "summary": "S2. With a registered `IFactStore`, `Desk.PutAsync` sends the fact to `IFactStore.SaveAsync` with its home `ScopeAddress`. The new fact becomes visible through `Scope.GetAsync` only after the save succeeds.",
+                "remarks": ""
               }
             },
             {
@@ -612,8 +661,7 @@
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_failed_save_leaves_the_previous_answer_visible",
                 "name": "A_failed_save_leaves_the_previous_answer_visible",
                 "summary": "S3. When `IFactStore.SaveAsync` fails, `Desk.PutAsync` fails and the unsaved decision does not become visible.",
-                "remarks": "",
-                "sourceFile": "../../tests/FocusBatyr.Tests/StorageRequirements.cs"
+                "remarks": ""
               }
             }
           ],
@@ -820,9 +868,9 @@
           "requirements": [
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.BasedOnRequirements.History_keeps_the_original_answer_and_its_inputs_after_replacement",
-                "name": "History_keeps_the_original_answer_and_its_inputs_after_replacement",
-                "summary": "B5. `Fact.BasedOn` retains the original inputs after replacement, including each input's value, author, and own `BasedOn`.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.BasedOnRequirements.History_keeps_the_original_answer_one_step_deep_after_replacement",
+                "name": "History_keeps_the_original_answer_one_step_deep_after_replacement",
+                "summary": "B5. `Fact.BasedOn` retains each original input's ID, name, value, and author after replacement. Each input's own `BasedOn` is empty.",
                 "remarks": ""
               }
             }
@@ -1036,7 +1084,7 @@
                 ],
                 "suffix": "[]"
               },
-              "description": "Assemblies containing attributed fact types and key fields."
+              "description": "Assemblies containing floor types and attributed fact types and key fields."
             }
           ],
           "returnType": {
@@ -1157,26 +1205,26 @@
       "node": {
         "id": "A:FocusBatyr|T:FocusBatyr.IFactStore",
         "name": "IFactStore",
-        "summary": "Persists and restores fact versions for an application.",
+        "summary": "Appends and reads fact versions for an application.",
         "remarks": ""
       },
       "operations": [
         {
           "node": {
-            "id": "A:FocusBatyr|M:FocusBatyr.IFactStore.SaveAsync(System.String,FocusBatyr.StoredFact,System.Threading.CancellationToken)",
+            "id": "A:FocusBatyr|M:FocusBatyr.IFactStore.SaveAsync(FocusBatyr.ScopeAddress,FocusBatyr.StoredFact,System.Threading.CancellationToken)",
             "name": "SaveAsync",
-            "summary": "Saves a fact version on its home floor.",
+            "summary": "Appends a fact version on its home floor.",
             "remarks": ""
           },
           "parameters": [
             {
               "name": "floor",
               "type": {
-                "name": "string",
+                "name": "ScopeAddress",
                 "arguments": [],
                 "suffix": ""
               },
-              "description": "The stable path of the home floor."
+              "description": "The address of the home floor."
             },
             {
               "name": "fact",
@@ -1209,20 +1257,29 @@
         },
         {
           "node": {
-            "id": "A:FocusBatyr|M:FocusBatyr.IFactStore.LoadAsync(System.String,System.Threading.CancellationToken)",
-            "name": "LoadAsync",
-            "summary": "Loads a floor's saved versions in write order.",
+            "id": "A:FocusBatyr|M:FocusBatyr.IFactStore.LatestAsync(FocusBatyr.ScopeAddress,System.String,System.Threading.CancellationToken)",
+            "name": "LatestAsync",
+            "summary": "Reads the latest saved version of a named fact on a floor.",
             "remarks": ""
           },
           "parameters": [
             {
               "name": "floor",
               "type": {
+                "name": "ScopeAddress",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": "The floor address."
+            },
+            {
+              "name": "name",
+              "type": {
                 "name": "string",
                 "arguments": [],
                 "suffix": ""
               },
-              "description": "The stable path of the floor to load."
+              "description": "The fact name."
             },
             {
               "name": "ct",
@@ -1231,7 +1288,59 @@
                 "arguments": [],
                 "suffix": ""
               },
-              "description": "The cancellation token for the load."
+              "description": "The cancellation token for the read."
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "StoredFact",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.StoredFact",
+                "arguments": [],
+                "suffix": "?"
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "The latest version or null if it is absent.",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IFactStore.AllAsync(FocusBatyr.ScopeAddress,System.String,System.Threading.CancellationToken)",
+            "name": "AllAsync",
+            "summary": "Reads all saved versions of a named fact on a floor in write order.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "floor",
+              "type": {
+                "name": "ScopeAddress",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": "The floor address."
+            },
+            {
+              "name": "name",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": "The fact name."
+            },
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": "The cancellation token for the read."
             }
           ],
           "returnType": {
@@ -1252,7 +1361,7 @@
             ],
             "suffix": ""
           },
-          "returns": "The floor's saved versions.",
+          "returns": "The saved versions for that name and address.",
           "requirements": [],
           "raises": []
         },
@@ -1473,7 +1582,16 @@
               "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Concurrent_openers_share_one_scope_for_the_same_buyer",
                 "name": "Concurrent_openers_share_one_scope_for_the_same_buyer",
-                "summary": "P3. Concurrent calls to `Scope.Open` for the same floor type and key under the same parent return the same scope instance.",
+                "summary": "P3. Calls to `Scope.Open` for the same address return the same scope object while it is reachable, including concurrent opens.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Ten_thousand_finished_clients_leave_no_live_scopes_or_desks",
+                "name": "Ten_thousand_finished_clients_leave_no_live_scopes_or_desks",
+                "summary": "P9. After 10,000 clients each open a turn with `Scope.Open`, write, and are dropped, the client scopes, turn scopes, and desks are collectible while the company remains reachable.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
               }
@@ -1507,11 +1625,19 @@
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_floor_and_its_ancestors_load_at_the_first_read",
-                "name": "A_floor_and_its_ancestors_load_at_the_first_read",
-                "summary": "S4. `Scope.Open` does not call `IFactStore.LoadAsync`. The first `Scope.GetAsync` read loads the opened floor's saved facts.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FloorRequirements.Registration_rejects_floor_types_with_the_same_short_name",
+                "name": "Registration_rejects_floor_types_with_the_same_short_name",
+                "summary": "F7. `AddFocusBatyr` rejects floor types with duplicate short names so that their `Scope.Open` addresses are unambiguous.",
                 "remarks": "",
-                "sourceFile": "../../tests/FocusBatyr.Tests/StorageRequirements.cs"
+                "sourceFile": "../../tests/FocusBatyr.Tests/FloorRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.Opening_a_floor_performs_no_io_and_a_read_asks_for_one_name",
+                "name": "Opening_a_floor_performs_no_io_and_a_read_asks_for_one_name",
+                "summary": "S4. `Scope.Open` performs no store I/O. `Scope.GetAsync` asks `IFactStore.LatestAsync` for the requested name at the opened `ScopeAddress`.",
+                "remarks": ""
               }
             }
           ],
@@ -1545,6 +1671,15 @@
           "requirements": [
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.An_uncanceled_desk_can_be_collected_while_its_turn_stays_open",
+                "name": "An_uncanceled_desk_can_be_collected_while_its_turn_stays_open",
+                "summary": "P10. A `Scope.Desk` that has taken an input is collectible after its caller drops it, even if its scope is still reachable and the desk was never canceled.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskRequirements.Automatic_desks_show_facts_to_the_listed_specialists",
                 "name": "Automatic_desks_show_facts_to_the_listed_specialists",
                 "summary": "V1. `Scope.Desk` uses `[SeenBy]` to expose a fact to the listed specialists. A fact without a visibility setting is absent from automatically assembled desks.",
@@ -1571,18 +1706,16 @@
               "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_reopened_desk_does_not_inherit_the_previous_specialists_reads",
                 "name": "A_reopened_desk_does_not_inherit_the_previous_specialists_reads",
-                "summary": "S8. After a fresh root scope reopens a saved floor path, `Scope.Desk` creates a new desk for the same specialist with no reads inherited from the previous desk.",
-                "remarks": "",
-                "sourceFile": "../../tests/FocusBatyr.Tests/StorageRequirements.cs"
+                "summary": "S8. After a fresh root scope reopens a saved `ScopeAddress`, `Scope.Desk` creates a new desk for the same specialist with no reads inherited from the previous desk.",
+                "remarks": ""
               }
             },
             {
               "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_reopened_scope_uses_fresh_descriptions_for_its_desks",
                 "name": "A_reopened_scope_uses_fresh_descriptions_for_its_desks",
-                "summary": "S10. After a fresh root scope reopens a saved floor path, `Scope.Desk` uses the descriptions in the fresh scope chain. Overrides made with `Scope.Declare` in the previous process must be supplied again to take effect.",
-                "remarks": "",
-                "sourceFile": "../../tests/FocusBatyr.Tests/StorageRequirements.cs"
+                "summary": "S10. After a fresh root scope reopens a saved `ScopeAddress`, `Scope.Desk` uses the descriptions in the fresh scope chain. Overrides made with `Scope.Declare` in the previous process must be supplied again to take effect.",
+                "remarks": ""
               }
             }
           ],
@@ -1631,6 +1764,15 @@
           "requirements": [
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.An_uncanceled_desk_can_be_collected_while_its_turn_stays_open",
+                "name": "An_uncanceled_desk_can_be_collected_while_its_turn_stays_open",
+                "summary": "P10. A `Scope.Desk` that has taken an input is collectible after its caller drops it, even if its scope is still reachable and the desk was never canceled.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskRequirements.Automatic_desks_show_facts_to_the_listed_specialists",
                 "name": "Automatic_desks_show_facts_to_the_listed_specialists",
                 "summary": "V1. `Scope.Desk` uses `[SeenBy]` to expose a fact to the listed specialists. A fact without a visibility setting is absent from automatically assembled desks.",
@@ -1657,18 +1799,16 @@
               "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_reopened_desk_does_not_inherit_the_previous_specialists_reads",
                 "name": "A_reopened_desk_does_not_inherit_the_previous_specialists_reads",
-                "summary": "S8. After a fresh root scope reopens a saved floor path, `Scope.Desk` creates a new desk for the same specialist with no reads inherited from the previous desk.",
-                "remarks": "",
-                "sourceFile": "../../tests/FocusBatyr.Tests/StorageRequirements.cs"
+                "summary": "S8. After a fresh root scope reopens a saved `ScopeAddress`, `Scope.Desk` creates a new desk for the same specialist with no reads inherited from the previous desk.",
+                "remarks": ""
               }
             },
             {
               "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_reopened_scope_uses_fresh_descriptions_for_its_desks",
                 "name": "A_reopened_scope_uses_fresh_descriptions_for_its_desks",
-                "summary": "S10. After a fresh root scope reopens a saved floor path, `Scope.Desk` uses the descriptions in the fresh scope chain. Overrides made with `Scope.Declare` in the previous process must be supplied again to take effect.",
-                "remarks": "",
-                "sourceFile": "../../tests/FocusBatyr.Tests/StorageRequirements.cs"
+                "summary": "S10. After a fresh root scope reopens a saved `ScopeAddress`, `Scope.Desk` uses the descriptions in the fresh scope chain. Overrides made with `Scope.Declare` in the previous process must be supplied again to take effect.",
+                "remarks": ""
               }
             }
           ],
@@ -1720,15 +1860,6 @@
           "requirements": [
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Concurrent_first_readers_share_the_turns_store_load",
-                "name": "Concurrent_first_readers_share_the_turns_store_load",
-                "summary": "P4. Concurrent first reads through `Scope.GetAsync` of the same floor share one call to `IFactStore.LoadAsync` for that floor.",
-                "remarks": "",
-                "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
-              }
-            },
-            {
-              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FactRequirements.An_explicitly_empty_answer_is_a_fact_and_an_unwritten_answer_is_absent",
                 "name": "An_explicitly_empty_answer_is_a_fact_and_an_unwritten_answer_is_absent",
                 "summary": "K8. `Scope.GetAsync` returns `null` for an absent fact and returns a fact with a `null` value after `Desk.PutAsync` explicitly writes that value.",
@@ -1743,15 +1874,6 @@
                 "summary": "K12. `Scope.GetAsync` and `Desk.GetAsync` return the latest decision for an accumulating fact.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/FactRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FloorRequirements.A_turn_reads_its_client_floor_as_a_fact",
-                "name": "A_turn_reads_its_client_floor_as_a_fact",
-                "summary": "F3. After `Scope.Open`, `Scope.GetAsync` on a descendant returns the ancestor floor itself as a fact of the floor's type, with its original key.",
-                "remarks": "",
-                "sourceFile": "../../tests/FocusBatyr.Tests/FloorRequirements.cs"
               }
             },
             {
@@ -1777,17 +1899,23 @@
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.The_default_in_memory_store_serves_a_saved_answer",
                 "name": "The_default_in_memory_store_serves_a_saved_answer",
                 "summary": "S1. With no registered `IFactStore`, a scope resolved after `AddFocusBatyr` serves facts written in the running process through `Scope.GetAsync`.",
-                "remarks": "",
-                "sourceFile": "../../tests/FocusBatyr.Tests/StorageRequirements.cs"
+                "remarks": ""
               }
             },
             {
               "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_fresh_scope_restores_metadata_and_original_input_references",
                 "name": "A_fresh_scope_restores_metadata_and_original_input_references",
-                "summary": "S5. After a fresh root scope opens the same floor path in the same store, `Scope.GetAsync` restores the stored fact's ID, name, value, author, creation time, and references to its original inputs by ID and name.",
-                "remarks": "",
-                "sourceFile": "../../tests/FocusBatyr.Tests/StorageRequirements.cs"
+                "summary": "S5. After a fresh root scope opens the same `ScopeAddress` in the same store, `Scope.GetAsync` restores the stored fact's ID, name, value, author, creation time, and references to its original inputs by ID and name.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.Already_open_scopes_read_new_writes_from_another_root",
+                "name": "Already_open_scopes_read_new_writes_from_another_root",
+                "summary": "S11. Two roots sharing one store read each other's completed writes through `Scope.GetAsync` on the same `ScopeAddress`, even when both scopes are already open.",
+                "remarks": ""
               }
             }
           ],
@@ -1907,15 +2035,6 @@
           "requirements": [
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Concurrent_decisions_can_restore_their_shared_floor_fact",
-                "name": "Concurrent_decisions_can_restore_their_shared_floor_fact",
-                "summary": "P7. After concurrent writes that reference the same floor fact, `Scope.FindAsync` on a fresh root can restore each decision and its original floor fact by ID.",
-                "remarks": "",
-                "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
-              }
-            },
-            {
-              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FactRequirements.A_superseded_answer_is_findable_by_its_original_id",
                 "name": "A_superseded_answer_is_findable_by_its_original_id",
                 "summary": "K6. `Scope.FindAsync` returns a superseded fact by its original `Fact.Id` after `Desk.PutAsync` replaces the current fact.",
@@ -1925,11 +2044,10 @@
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_fresh_root_finds_an_old_answer_and_its_unopened_floor_input",
-                "name": "A_fresh_root_finds_an_old_answer_and_its_unopened_floor_input",
-                "summary": "S6. `Scope.FindAsync` uses `IFactStore.FindAsync` to recover a historical fact by ID when the fact has not been loaded into the current process's scopes.",
-                "remarks": "",
-                "sourceFile": "../../tests/FocusBatyr.Tests/StorageRequirements.cs"
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_fresh_root_finds_an_old_answer_without_opening_its_floor",
+                "name": "A_fresh_root_finds_an_old_answer_without_opening_its_floor",
+                "summary": "S6. `Scope.FindAsync` uses `IFactStore.FindAsync` to recover a historical fact by ID without opening its original floor.",
+                "remarks": ""
               }
             }
           ],
@@ -2003,9 +2121,8 @@
               "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_saved_empty_slot_still_makes_the_answer_outdated_after_restart",
                 "name": "A_saved_empty_slot_still_makes_the_answer_outdated_after_restart",
-                "summary": "S7. After reopening the same floor path from persistent storage, `Scope.IsOutdatedAsync` still reports a decision as outdated when a previously empty input now has a fact. The saved `StoredFact.BasedOn` preserves that empty slot alongside references to actual facts.",
-                "remarks": "",
-                "sourceFile": "../../tests/FocusBatyr.Tests/StorageRequirements.cs"
+                "summary": "S7. After reopening the same `ScopeAddress` from persistent storage, `Scope.IsOutdatedAsync` still reports a decision as outdated when a previously empty input now has a fact. The saved `StoredFact.BasedOn` preserves that empty slot alongside references to actual facts.",
+                "remarks": ""
               }
             }
           ],
@@ -2153,9 +2270,171 @@
               "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_fresh_scope_does_not_inherit_prior_cancellation",
                 "name": "A_fresh_scope_does_not_inherit_prior_cancellation",
-                "summary": "S9. After a fresh root scope reopens a saved floor path, `Scope.Token` starts active even if the previous process canceled that floor.",
+                "summary": "S9. After a fresh root scope reopens a saved `ScopeAddress`, `Scope.Token` starts active even if the previous process canceled that floor.",
+                "remarks": ""
+              }
+            }
+          ],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "ScopeAddress",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.ScopeAddress",
+        "name": "ScopeAddress",
+        "summary": "Identifies a floor by the names and keys from the top floor to that floor.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/ScopeAddress.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.ScopeAddress.ToString",
+            "name": "ToString",
+            "summary": "Returns the canonical address with escaped names and keys.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/ScopeAddress.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.ScopeAddress.Equals(FocusBatyr.ScopeAddress)",
+            "name": "Equals",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/ScopeAddress.cs"
+          },
+          "parameters": [
+            {
+              "name": "other",
+              "type": {
+                "name": "ScopeAddress",
+                "arguments": [],
+                "suffix": "?"
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "bool",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.ScopeAddress.Equals(System.Object)",
+            "name": "Equals",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/ScopeAddress.cs"
+          },
+          "parameters": [
+            {
+              "name": "obj",
+              "type": {
+                "name": "object",
+                "arguments": [],
+                "suffix": "?"
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "bool",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.ScopeAddress.GetHashCode",
+            "name": "GetHashCode",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/ScopeAddress.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "int",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.ScopeAddress.Floors",
+            "name": "Floors",
+            "summary": "Gets the floor names and keys in order from the top floor.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/ScopeAddress.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "(",
+                "arguments": [
+                  {
+                    "name": "",
+                    "arguments": [
+                      {
+                        "name": "string",
+                        "arguments": [],
+                        "suffix": ""
+                      }
+                    ],
+                    "suffix": " Name"
+                  },
+                  {
+                    "name": "",
+                    "arguments": [
+                      {
+                        "name": "string",
+                        "arguments": [],
+                        "suffix": ""
+                      }
+                    ],
+                    "suffix": " Key"
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FloorRequirements.The_address_uses_short_names_and_keys_from_top_to_bottom",
+                "name": "The_address_uses_short_names_and_keys_from_top_to_bottom",
+                "summary": "F6. `ScopeAddress.Floors` lists the short floor names and keys from the top floor down. `ScopeAddress.ToString` gives the canonical address using those names and keys.",
                 "remarks": "",
-                "sourceFile": "../../tests/FocusBatyr.Tests/StorageRequirements.cs"
+                "sourceFile": "../../tests/FocusBatyr.Tests/FloorRequirements.cs"
               }
             }
           ],

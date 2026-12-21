@@ -142,7 +142,9 @@ public sealed class FactRequirements
         var historical = await turn.FindAsync(original.Id);
 
         // The supervisor can distinguish the original and current answers.
-        Assert.Same(original, historical);
+        Assert.NotNull(historical);
+        Assert.Equal(original.Id, historical.Id);
+        Assert.Equal(original.Value, historical.Value);
         Assert.Equal(revised.Id, (await turn.GetAsync<Answer>())?.Id);
     }
 

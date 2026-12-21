@@ -112,35 +112,40 @@ public sealed class BasedOnRequirements
     }
 
     /// <summary>
-    /// B5. `Fact.BasedOn` retains the original inputs after replacement, including each input's value, author, and
-    /// own `BasedOn`.
+    /// B5. `Fact.BasedOn` retains each original input's ID, name, value, and author after replacement. Each input's
+    /// own `BasedOn` is empty.
     /// </summary>
     [FactAttribute]
     [Requirement<Fact>(nameof(Fact.BasedOn))]
-    public async Task History_keeps_the_original_answer_and_its_inputs_after_replacement()
+    public async Task History_keeps_the_original_answer_one_step_deep_after_replacement()
     {
         // The consultant answers a buyer's message, and the supervisor reviews that answer.
-        using var services = Dealership.BuildServices();
+        var store = new CountingFactStore();
+        using var services = store.BuildServices();
         var turn = Dealership.OpenTurn(services);
-        var message = await turn.Desk(Roles.Customer).PutAsync(new Message("Can I collect it tomorrow?"));
+        await turn.Desk(Roles.Customer).PutAsync(new Message("Can I collect it tomorrow?"));
         var consultant = turn.Desk(Roles.Consultant);
         await consultant.GetAsync<Message>();
         var original = await consultant.PutAsync(new Answer("Collect it after noon."));
+        Assert.Single(original.BasedOn);
         var supervisor = turn.Desk(Roles.Supervisor);
         await supervisor.GetAsync<Answer>();
         var review = await supervisor.PutAsync(new Review("Confirm the pickup time."));
 
         // The consultant revises the answer, and the supervisor looks up the recorded review.
         var revised = await turn.Desk(Roles.Consultant).PutAsync(new Answer("Collect it after three."));
+        store.Finds.Clear();
         var historicalReview = await turn.FindAsync(review.Id);
+        Assert.Equal(new[] { review.Id, original.Id }, store.Finds);
 
-        // The review still points to the answer and message that existed when it was written.
+        // The review still points to the original answer.
         Assert.NotNull(historicalReview);
         Assert.Equal(revised.Id, (await turn.GetAsync<Answer>())?.Id);
         var input = Assert.Single(historicalReview.BasedOn);
         Assert.Equal(original.Id, input.Id);
+        Assert.Equal(original.Name, input.Name);
         Assert.Equal(new Answer("Collect it after noon."), input.Value);
         Assert.Equal(Roles.Consultant, input.Author);
-        Assert.Equal(message.Id, Assert.Single(input.BasedOn).Id);
+        Assert.Empty(input.BasedOn);
     }
 }

@@ -5,18 +5,19 @@ namespace FocusBatyr;
 internal sealed class MemoryFactStore : IFactStore
 {
     private StoreState state = new(
-        ImmutableDictionary.Create<string, ImmutableList<StoredFact>>(StringComparer.Ordinal),
+        ImmutableDictionary<(ScopeAddress Floor, string Name), ImmutableList<StoredFact>>.Empty,
         ImmutableDictionary<Guid, StoredFact>.Empty);
 
-    public Task SaveAsync(string floor, StoredFact fact, CancellationToken ct)
+    public Task SaveAsync(ScopeAddress floor, StoredFact fact, CancellationToken ct)
     {
+        var slot = (floor, fact.Name);
         while (true)
         {
             ct.ThrowIfCancellationRequested();
             var current = Volatile.Read(ref state);
-            var versions = current.Floors.GetValueOrDefault(floor) ?? [];
+            var versions = current.Slots.GetValueOrDefault(slot) ?? [];
             var updated = new StoreState(
-                current.Floors.SetItem(floor, versions.Add(fact)),
+                current.Slots.SetItem(slot, versions.Add(fact)),
                 current.Facts.Add(fact.Id, fact));
             if (ReferenceEquals(Interlocked.CompareExchange(ref state, updated, current), current))
             {
@@ -25,10 +26,17 @@ internal sealed class MemoryFactStore : IFactStore
         }
     }
 
-    public Task<IReadOnlyList<StoredFact>> LoadAsync(string floor, CancellationToken ct)
+    public Task<StoredFact?> LatestAsync(ScopeAddress floor, string name, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        IReadOnlyList<StoredFact> versions = Volatile.Read(ref state).Floors.GetValueOrDefault(floor) ?? [];
+        var versions = Volatile.Read(ref state).Slots.GetValueOrDefault((floor, name));
+        return Task.FromResult<StoredFact?>(versions is null ? null : versions[^1]);
+    }
+
+    public Task<IReadOnlyList<StoredFact>> AllAsync(ScopeAddress floor, string name, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        IReadOnlyList<StoredFact> versions = Volatile.Read(ref state).Slots.GetValueOrDefault((floor, name)) ?? [];
         return Task.FromResult(versions);
     }
 
@@ -39,6 +47,6 @@ internal sealed class MemoryFactStore : IFactStore
     }
 
     private sealed record StoreState(
-        ImmutableDictionary<string, ImmutableList<StoredFact>> Floors,
+        ImmutableDictionary<(ScopeAddress Floor, string Name), ImmutableList<StoredFact>> Slots,
         ImmutableDictionary<Guid, StoredFact> Facts);
 }

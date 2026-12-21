@@ -8,19 +8,19 @@
 
 ### IFactStore
 
-Persists and restores fact versions for an application.
+Appends and reads fact versions for an application.
 
 <a id="type-focusbatyr-ifactstore-saveasync"></a>
 
 #### SaveAsync
 
-Saves a fact version on its home floor.
+Appends a fact version on its home floor.
 
 **Parameters**
 
 | Name | Type | Description |
 | --- | --- | --- |
-| floor | string | The stable path of the home floor. |
+| floor | ScopeAddress | The address of the home floor. |
 | fact | [StoredFact](#type-focusbatyr-storedfact) | The version to save. |
 | ct | CancellationToken | The cancellation token for the save. |
 
@@ -28,22 +28,41 @@ Saves a fact version on its home floor.
 
 A task that completes when the version is saved.
 
-<a id="type-focusbatyr-ifactstore-loadasync"></a>
+<a id="type-focusbatyr-ifactstore-latestasync"></a>
 
-#### LoadAsync
+#### LatestAsync
 
-Loads a floor's saved versions in write order.
+Reads the latest saved version of a named fact on a floor.
 
 **Parameters**
 
 | Name | Type | Description |
 | --- | --- | --- |
-| floor | string | The stable path of the floor to load. |
-| ct | CancellationToken | The cancellation token for the load. |
+| floor | ScopeAddress | The floor address. |
+| name | string | The fact name. |
+| ct | CancellationToken | The cancellation token for the read. |
+
+**Returns:** Task&lt;[StoredFact](#type-focusbatyr-storedfact)?&gt;
+
+The latest version or null if it is absent.
+
+<a id="type-focusbatyr-ifactstore-allasync"></a>
+
+#### AllAsync
+
+Reads all saved versions of a named fact on a floor in write order.
+
+**Parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| floor | ScopeAddress | The floor address. |
+| name | string | The fact name. |
+| ct | CancellationToken | The cancellation token for the read. |
 
 **Returns:** Task&lt;IReadOnlyList&lt;[StoredFact](#type-focusbatyr-storedfact)&gt;&gt;
 
-The floor's saved versions.
+The saved versions for that name and address.
 
 <a id="type-focusbatyr-ifactstore-findasync"></a>
 

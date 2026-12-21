@@ -149,6 +149,6 @@ public sealed class CancellationRequirements
 
         // The earlier answer is still current and remains findable by its ID.
         Assert.Equal(saved.Id, (await turn.GetAsync<Answer>())?.Id);
-        Assert.Same(saved, await turn.FindAsync(saved.Id));
+        Assert.Equal(saved.Id, (await turn.FindAsync(saved.Id))?.Id);
     }
 }

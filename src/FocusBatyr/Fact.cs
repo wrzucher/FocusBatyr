@@ -33,6 +33,8 @@ public class Fact
 
     internal static Fact EmptySlot(string name) => new(Guid.Empty, name, null, null, default, []);
 
+    internal Fact WithoutInputs() => BasedOn.Count == 0 ? this : new Fact(Id, Name, Value, Author, CreatedAt, []);
+
     internal Fact<T> As<T>()
     {
         if (this is Fact<T> typed)

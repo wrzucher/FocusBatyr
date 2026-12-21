@@ -14,7 +14,7 @@ Register Focus with `services.AddFocusBatyr(typeof(Turn).Assembly)` and resolve 
 
 ## Floors
 
-A scope is an opened floor, such as a company, client, or turn. Implement `IFloor` for a top-level floor and `IFloor<TParent>` for its children. Open floors by passing a value with a `Key` to `Scope.Open`. Reads see the current floor and its ancestors. The floor itself is also a fact, so a turn can read its client with `GetAsync<Client>()`.
+A scope is an opened floor, such as a company, client, or turn. Implement `IFloor` for a top-level floor and `IFloor<TParent>` for its children. `Scope.Open` takes the value's type and key to form an address. Reads see the current floor and its ancestors. Write a client ID or profile as an ordinary fact when a specialist needs it.
 
 ## Describe facts
 
@@ -29,7 +29,7 @@ Use `Scope.Declare` to describe a new fact or override settings for a scope, for
 
 ## Work at a desk
 
-Open a desk with `turn.Desk("consultant")` to use the visibility settings, or pass an explicit list of fact types and keys. Use `GetAsync<T>()` to take one fact or `GetAllAsync()` to take the desk's contents. `PutAsync(value)` records the specialist as the author and keeps the inputs in `Fact.BasedOn`, including empty slots for absent inputs. Writing a null value records a decision. `Scope.FindAsync(id)` retrieves earlier versions.
+Open a desk with `turn.Desk("consultant")` to use the visibility settings, or pass an explicit list of fact types and keys. Use `GetAsync<T>()` to take one fact or `GetAllAsync()` to take the desk's visible facts. `PutAsync(value)` records the specialist as the author and keeps the direct inputs in `Fact.BasedOn`, including empty slots for absent inputs. Writing a null value records a decision. `Scope.FindAsync(id)` retrieves earlier versions. Inputs returned in `BasedOn` have an empty input list of their own.
 
 ## Staleness and cancellation
 
@@ -43,7 +43,9 @@ When `Desk.GetAsync` asks for an allowed fact that is absent, Focus awaits the o
 
 ## Store
 
-Facts live in memory by default. Register an `IFactStore` to save facts and their input references across runs. The store handles value serialization. Opening a floor is synchronous, and reads and writes load saved facts as needed. A successful save makes the new fact visible.
+The default store keeps facts in memory. Register an append-only `IFactStore` to save them across runs or share facts across processes. Focus queries the store by address and fact name on each read, and the store handles value serialization. `ScopeAddress` uses short floor type names and keys, such as `Company:showroom/Client:buyer`. Use unique short names for the floor types in the registered assemblies.
+
+Opening a scope is synchronous. Holding a scope or one of its desks keeps its live settings and cancellation state available. Cancellation affects living scopes and desks in the same process.
 
 ## Public API
 
@@ -59,6 +61,10 @@ Attributes
 IFloor
     string Key
 IFloor<TParent> : IFloor
+
+ScopeAddress
+    Floors
+    ToString()
 
 Scope
     Scope Open(floor)
@@ -92,8 +98,9 @@ IFactResolver
     ResolveAsync(scope, key, ct)
 
 IFactStore
-    SaveAsync(floor, fact, ct)
-    IReadOnlyList<StoredFact> LoadAsync(floor, ct)
+    SaveAsync(ScopeAddress floor, fact, ct)
+    StoredFact? LatestAsync(ScopeAddress floor, name, ct)
+    IReadOnlyList<StoredFact> AllAsync(ScopeAddress floor, name, ct)
     StoredFact? FindAsync(id, ct)
 
 StoredFact

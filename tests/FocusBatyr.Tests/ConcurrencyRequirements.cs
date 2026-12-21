@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using ControlBatyr.Requirements;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -59,18 +59,18 @@ public sealed class ConcurrencyRequirements
     public async Task Concurrent_turns_keep_both_messages_on_the_client_floor()
     {
         // A buyer is talking to the dealer from two turns.
-        var store = new DealershipStore();
-        using var services = BuildServices(store);
+        var store = new CountingFactStore();
+        using var services = store.BuildServices();
         var client = Dealership.OpenClient(services);
         var first = client.Open(new Turn("first")).Desk(Roles.Customer);
         var second = client.Open(new Turn("second")).Desk(Roles.Customer);
         var allowSaves = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        store.BeforeSave = _ => allowSaves.Task;
+        store.BeforeSave = (_, _) => allowSaves.Task;
 
         // The two messages are both ready to save.
         var firstWrite = first.PutAsync(new Message("Can I see the hatchback?"));
         var secondWrite = second.PutAsync(new Message("I also need a delivery quote."));
-        var savesInProgress = store.SaveCalls.Count;
+        var savesInProgress = store.Saves.Count;
         allowSaves.SetResult();
         var written = await Task.WhenAll(firstWrite, secondWrite);
 
@@ -78,14 +78,14 @@ public sealed class ConcurrencyRequirements
         Assert.Equal(2, savesInProgress);
         var messages = await client.GetAllAsync<Message>();
         Assert.Equal(written.Select(fact => fact.Id).Order(), messages.Select(fact => fact.Id).Order());
-        using var fresh = BuildServices(store);
+        using var fresh = store.BuildServices();
         var restored = await Dealership.OpenClient(fresh).GetAllAsync<Message>();
         Assert.Equal(written.Select(fact => fact.Id).Order(), restored.Select(fact => fact.Id).Order());
     }
 
     /// <summary>
-    /// P3. Concurrent calls to `Scope.Open` for the same floor type and key under the same parent return the same
-    /// scope instance.
+    /// P3. Calls to `Scope.Open` for the same address return the same scope object while it is reachable, including
+    /// concurrent opens.
     /// </summary>
     [FactAttribute]
     [Requirement<Scope>(nameof(Scope.Open))]
@@ -107,37 +107,6 @@ public sealed class ConcurrencyRequirements
 
         // Every desk uses the same scope.
         Assert.All(scopes, scope => Assert.Same(scopes[0], scope));
-    }
-
-    /// <summary>
-    /// P4. Concurrent first reads through `Scope.GetAsync` of the same floor share one call to `IFactStore.LoadAsync`
-    /// for that floor.
-    /// </summary>
-    [FactAttribute]
-    [Requirement<Scope>(nameof(Scope.GetAsync))]
-    public async Task Concurrent_first_readers_share_the_turns_store_load()
-    {
-        // An answer is on file and the reopened turn's load is paused.
-        var store = new DealershipStore();
-        using var previous = BuildServices(store);
-        var saved = await Dealership.OpenTurn(previous).Desk(Roles.Consultant).PutAsync(new Answer("Visit after noon."));
-        var floor = Assert.Single(store.SaveCalls).Floor;
-        store.LoadCalls.Clear();
-        var allowLoad = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        store.BeforeLoad = path => path == floor ? allowLoad.Task : Task.CompletedTask;
-        using var fresh = BuildServices(store);
-        var turn = Dealership.OpenTurn(fresh);
-
-        // Several desks ask the turn for the answer while the store is still loading it.
-        var reads = Enumerable.Range(0, 32).Select(_ => turn.GetAsync<Answer>()).ToArray();
-        var callsWhileLoading = store.LoadCalls.Count(path => path == floor);
-        allowLoad.SetResult();
-        var answers = await Task.WhenAll(reads);
-
-        // All readers receive the one saved answer from the one load.
-        Assert.Equal(1, callsWhileLoading);
-        Assert.Single(store.LoadCalls, path => path == floor);
-        Assert.All(answers, answer => Assert.Equal(saved.Id, answer?.Id));
     }
 
     /// <summary>
@@ -171,130 +140,135 @@ public sealed class ConcurrencyRequirements
     }
 
     /// <summary>
-    /// P6. Canceling a desk waiting on the first floor load through `Desk.GetAsync` leaves another reader able to
-    /// finish using the same load.
+    /// P6. Canceling a desk waiting on a store read through `Desk.GetAsync` leaves another desk able to finish
+    /// reading the same fact.
     /// </summary>
     [FactAttribute]
     [Requirement<Desk>(nameof(Desk.GetAsync))]
-    public async Task Canceling_one_reader_leaves_the_other_reader_on_the_same_load()
+    public async Task Canceling_one_pending_reader_leaves_the_other_reader_active()
     {
-        // Two specialists need a saved answer and the stockroom load is paused.
-        var store = new DealershipStore();
-        using var previous = BuildServices(store);
+        // The saved answer is waiting behind a gate in the dealership store.
+        var store = new CountingFactStore();
+        using var previous = store.BuildServices();
         var saved = await Dealership.OpenTurn(previous).Desk(Roles.Consultant).PutAsync(new Answer("Visit after noon."));
-        var floor = Assert.Single(store.SaveCalls).Floor;
-        store.LoadCalls.Clear();
-        var allowLoad = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        store.BeforeLoad = path => path == floor ? allowLoad.Task : Task.CompletedTask;
-        using var fresh = BuildServices(store);
+        var floor = Assert.Single(store.Saves).Floor;
+        var allowRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.BeforeRead = (address, _, token) => address.Equals(floor) ? allowRead.Task.WaitAsync(token) : Task.CompletedTask;
+        using var fresh = store.BuildServices();
         var turn = Dealership.OpenTurn(fresh);
         var first = turn.Desk(Roles.Supervisor);
         var second = turn.Desk(Roles.Supervisor);
 
-        // The first specialist stops while the other is still waiting for the answer.
+        // Both desks ask for the answer, then one of them stops.
         var canceled = first.GetAsync<Answer>();
         var waiting = second.GetAsync<Answer>();
         first.Cancel();
-        allowLoad.SetResult();
+        allowRead.SetResult();
 
-        // The second specialist finishes the shared load.
+        // The live desk finishes its own read.
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => canceled);
         Assert.Equal(saved.Id, (await waiting)?.Id);
-        Assert.Single(store.LoadCalls, path => path == floor);
+        Assert.Equal(2, store.Reads.Count);
     }
 
     /// <summary>
-    /// P7. After concurrent writes that reference the same floor fact, `Scope.FindAsync` on a fresh root can restore
-    /// each decision and its original floor fact by ID.
+    /// P8. `Desk.PutAsync` cancels a live desk that observed the replaced input, even when the writer opened a scope
+    /// at the same address in a separate `Scope.Open` call.
     /// </summary>
     [FactAttribute]
-    [Requirement<Scope>(nameof(Scope.FindAsync))]
-    public async Task Concurrent_decisions_can_restore_their_shared_floor_fact()
+    [Requirement<Desk>(nameof(Desk.PutAsync))]
+    public async Task Writing_through_a_reopened_address_cancels_its_live_observer()
     {
-        // Two turns read the same client identity before either answer is saved.
-        var store = new DealershipStore();
-        using var services = BuildServices(store);
-        var client = Dealership.OpenClient(services);
-        var first = client.Open(new Turn("first")).Desk(Roles.Consultant, typeof(Client));
-        var second = client.Open(new Turn("second")).Desk(Roles.Consultant, typeof(Client));
-        var identity = await first.GetAsync<Client>();
-        Assert.NotNull(identity);
-        Assert.Equal(identity.Id, (await second.GetAsync<Client>())?.Id);
-        var allowIdentitySave = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        store.BeforeSave = fact => fact.Id == identity.Id ? allowIdentitySave.Task : Task.CompletedTask;
+        // The consultant is holding a desk after reading a message.
+        using var services = Dealership.BuildServices();
+        var company = Dealership.OpenCompany(services);
+        var original = company.Open(new Client("buyer")).Open(new Turn("first"));
+        await original.Desk(Roles.Customer).PutAsync(new Message("I want a hatchback."));
+        var consultant = original.Desk(Roles.Consultant);
+        await consultant.GetAsync<Message>();
 
-        // Both consultants answer while the store holds the shared identity save.
-        var firstWrite = first.PutAsync(new Answer("Visit after noon."));
-        var secondWrite = second.PutAsync(new Answer("Bring your trade-in."));
-        allowIdentitySave.SetResult();
-        var answers = await Task.WhenAll(firstWrite, secondWrite);
+        // An independent opener uses the same address to record a change.
+        var reopened = company.Open(new Client("buyer")).Open(new Turn("first"));
+        await reopened.Desk(Roles.Customer).PutAsync(new Message("I want a wagon."));
 
-        // A fresh showroom can find each answer and its shared client identity.
-        Assert.Single(store.SaveCalls, call => call.Id == identity.Id);
-        using var fresh = BuildServices(store);
-        var root = fresh.GetRequiredService<Scope>();
-        foreach (var answer in answers)
-        {
-            var restored = await root.FindAsync(answer.Id);
-            Assert.NotNull(restored);
-            Assert.Equal(identity.Id, Assert.Single(restored.BasedOn).Id);
-        }
+        // The live consultant was working with the earlier message.
+        Assert.True(consultant.Token.IsCancellationRequested);
     }
 
-    private static ServiceProvider BuildServices(IFactStore store)
+    /// <summary>
+    /// P9. After 10,000 clients each open a turn with `Scope.Open`, write, and are dropped, the client scopes, turn
+    /// scopes, and desks are collectible while the company remains reachable.
+    /// </summary>
+    [FactAttribute]
+    [Requirement<Scope>(nameof(Scope.Open))]
+    public async Task Ten_thousand_finished_clients_leave_no_live_scopes_or_desks()
     {
-        return new ServiceCollection()
-            .AddSingleton<IFactStore>(store)
-            .AddFocusBatyr(typeof(Dealership).Assembly)
-            .BuildServiceProvider();
+        // The dealership keeps its company open while serving 10,000 buyers.
+        using var services = Dealership.BuildServices();
+        var company = Dealership.OpenCompany(services);
+        var finished = new List<WeakReference>(30000);
+
+        // Each buyer finishes a turn and the dealership drops the client, turn, and desk.
+        for (var buyer = 0; buyer < 10000; buyer++)
+        {
+            var (client, turn, desk) = await FinishTurnAsync(company, buyer);
+            finished.Add(client);
+            finished.Add(turn);
+            finished.Add(desk);
+        }
+
+        CollectFinishedWork();
+
+        // The company survives and the finished work can be collected.
+        Assert.All(finished, reference => Assert.False(reference.IsAlive));
+        GC.KeepAlive(company);
     }
 
-    private sealed class DealershipStore : IFactStore
+    /// <summary>
+    /// P10. A `Scope.Desk` that has taken an input is collectible after its caller drops it, even if its scope is
+    /// still reachable and the desk was never canceled.
+    /// </summary>
+    [FactAttribute]
+    [Requirement<Scope>(nameof(Scope.Desk))]
+    public async Task An_uncanceled_desk_can_be_collected_while_its_turn_stays_open()
     {
-        private readonly ConcurrentDictionary<string, ConcurrentQueue<StoredFact>> floors = new(StringComparer.Ordinal);
-        private readonly ConcurrentDictionary<Guid, StoredFact> facts = new();
+        // The dealer keeps the turn open with a message on file.
+        using var services = Dealership.BuildServices();
+        var turn = Dealership.OpenTurn(services);
+        await turn.Desk(Roles.Customer).PutAsync(new Message("Do you have a wagon?"));
 
-        internal ConcurrentQueue<(string Floor, Guid Id)> SaveCalls { get; } = new();
+        // The consultant reads the message and leaves without canceling.
+        var abandoned = await LeaveDeskAsync(turn);
+        CollectFinishedWork();
 
-        internal ConcurrentQueue<string> LoadCalls { get; } = new();
+        // The desk can be collected even though the turn is still open.
+        Assert.False(abandoned.IsAlive);
+        GC.KeepAlive(turn);
+    }
 
-        internal Func<StoredFact, Task>? BeforeSave { get; set; }
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task<(WeakReference Client, WeakReference Turn, WeakReference Desk)> FinishTurnAsync(Scope company, int buyer)
+    {
+        var client = company.Open(new Client($"buyer-{buyer}"));
+        var turn = client.Open(new Turn("first"));
+        var desk = turn.Desk(Roles.Consultant);
+        await desk.PutAsync(new Answer("A test drive is available."));
+        return (new WeakReference(client), new WeakReference(turn), new WeakReference(desk));
+    }
 
-        internal Func<string, Task>? BeforeLoad { get; set; }
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task<WeakReference> LeaveDeskAsync(Scope turn)
+    {
+        var desk = turn.Desk(Roles.Consultant);
+        await desk.GetAsync<Message>();
+        Assert.False(desk.Token.IsCancellationRequested);
+        return new WeakReference(desk);
+    }
 
-        public async Task SaveAsync(string floor, StoredFact fact, CancellationToken ct)
-        {
-            SaveCalls.Enqueue((floor, fact.Id));
-            if (BeforeSave is { } beforeSave)
-            {
-                await beforeSave(fact);
-            }
-
-            ct.ThrowIfCancellationRequested();
-            if (!facts.TryAdd(fact.Id, fact))
-            {
-                throw new InvalidOperationException($"A saved fact already has ID {fact.Id}.");
-            }
-
-            floors.GetOrAdd(floor, _ => new ConcurrentQueue<StoredFact>()).Enqueue(fact);
-        }
-
-        public async Task<IReadOnlyList<StoredFact>> LoadAsync(string floor, CancellationToken ct)
-        {
-            LoadCalls.Enqueue(floor);
-            if (BeforeLoad is { } beforeLoad)
-            {
-                await beforeLoad(floor);
-            }
-
-            ct.ThrowIfCancellationRequested();
-            return floors.TryGetValue(floor, out var versions) ? versions.ToArray() : [];
-        }
-
-        public Task<StoredFact?> FindAsync(Guid id, CancellationToken ct)
-        {
-            ct.ThrowIfCancellationRequested();
-            return Task.FromResult(facts.GetValueOrDefault(id));
-        }
+    private static void CollectFinishedWork()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
     }
 }

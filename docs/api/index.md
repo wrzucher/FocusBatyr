@@ -20,7 +20,7 @@
 
 - [IFactResolver](ifactresolver.md) — Lets the application supply a fact requested by a desk.
 
-- [IFactStore](ifactstore.md) — Persists and restores fact versions for an application.
+- [IFactStore](ifactstore.md) — Appends and reads fact versions for an application.
 
 - [IFloor](ifloor-da70da46.md) — Identifies a floor within its parent scope.
 
@@ -31,5 +31,7 @@
 - [LivesOnAttribute&lt;TFloor&gt;](livesonattribute.md) — Assigns the floor on which decisions for this fact are written.
 
 - [Scope](scope.md) — An opened floor with access to its ancestors' facts and descriptions.
+
+- [ScopeAddress](scopeaddress.md) — Identifies a floor by the names and keys from the top floor to that floor.
 
 - [SeenByAttribute](seenbyattribute.md) — Includes this fact on the automatic desks of the specified specialists.
