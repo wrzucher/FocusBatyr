@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace FocusBatyr;
 
 /// <summary>A specialist's list of available facts and the inputs the specialist took.</summary>
@@ -5,9 +7,9 @@ public sealed class Desk
 {
     private readonly Scope scope;
     private readonly string[] names;
-    private readonly List<Fact> taken = [];
     private readonly CancellationTokenSource cancellation;
-    private string? resolving;
+    private ImmutableList<Fact> taken = ImmutableList<Fact>.Empty;
+    private ImmutableDictionary<string, int> resolving = ImmutableDictionary.Create<string, int>(StringComparer.Ordinal);
 
     internal Desk(Scope scope, string who, IEnumerable<string> names)
     {
@@ -40,29 +42,42 @@ public sealed class Desk
         }
 
         var fact = await scope.ReadLatestAsync(name, Token).ConfigureAwait(false);
-        if (fact is null && scope.Resolver is { } resolver)
+        var resolver = fact is null ? scope.Resolver : null;
+        if (resolver is not null)
         {
-            resolving = name;
-            try
+            ImmutableInterlocked.Update(ref resolving, (pending, slot) => pending.SetItem(slot, pending.GetValueOrDefault(slot) + 1), name);
+        }
+
+        Fact<T>? typed;
+        try
+        {
+            if (resolver is not null)
             {
                 await resolver.ResolveAsync(scope, requested, Token).ConfigureAwait(false);
                 fact = await scope.ReadLatestAsync(name, Token).ConfigureAwait(false);
             }
-            finally
+
+            typed = fact?.As<T>();
+            if (typed is null)
             {
-                resolving = null;
+                scope.ReportMissing(this, requested);
+            }
+
+            var observation = (Fact?)typed ?? Fact.EmptySlot(name);
+            ImmutableInterlocked.Update(ref taken, (inputs, input) =>
+                inputs.RemoveAll(previous => previous.Name == input.Name).Add(input), observation);
+        }
+        finally
+        {
+            if (resolver is not null)
+            {
+                ImmutableInterlocked.Update(ref resolving, (pending, slot) =>
+                    pending[slot] == 1 ? pending.Remove(slot) : pending.SetItem(slot, pending[slot] - 1), name);
             }
         }
 
-        var typed = fact?.As<T>();
-        if (typed is null)
-        {
-            scope.ReportMissing(this, requested);
-        }
-
-        taken.RemoveAll(input => input.Name == name);
-        taken.Add((Fact?)typed ?? Fact.EmptySlot(name));
         scope.Observe(this);
+        CancelIfChanged(name);
         return typed;
     }
 
@@ -71,20 +86,21 @@ public sealed class Desk
     public async Task<IReadOnlyList<Fact>> GetAllAsync()
     {
         await scope.LoadAsync(Token).ConfigureAwait(false);
-        var facts = new List<Fact>();
+        var facts = ImmutableList.CreateBuilder<Fact>();
         foreach (var name in names)
         {
             facts.AddRange(await ReadSlotAsync(name).ConfigureAwait(false));
         }
 
-        taken.Clear();
-        taken.AddRange(facts);
-        if (taken.Count > 0)
+        var observations = facts.ToImmutable();
+        ImmutableInterlocked.Update(ref taken, (_, inputs) => inputs, observations);
+        if (observations.Count > 0)
         {
             scope.Observe(this);
+            CancelIfChanged();
         }
 
-        return facts.Where(fact => fact.Value is not null).ToArray();
+        return observations.Where(fact => fact.Value is not null).ToArray();
     }
 
     /// <summary>Records a decision using the value type's fact name.</summary>
@@ -100,10 +116,16 @@ public sealed class Desk
     /// <returns>The new fact.</returns>
     public Task<Fact<T>> PutAsync<T>(FactKey<T> key, T? value) => WriteAsync(key.Name, value);
 
-    internal async Task CancelIfChangedAsync(string name)
+    internal void CancelIfChanged(string? name = null)
     {
-        if (resolving != name && !Token.IsCancellationRequested &&
-            await scope.InputsChangedAsync(taken.Where(input => input.Name == name), Who).ConfigureAwait(false))
+        if (Token.IsCancellationRequested)
+        {
+            return;
+        }
+
+        var pending = Volatile.Read(ref resolving);
+        var inputs = Volatile.Read(ref taken).Where(input => (name is null || input.Name == name) && !pending.ContainsKey(input.Name));
+        if (scope.InputsChanged(inputs, Who))
         {
             Cancel();
         }
@@ -124,7 +146,7 @@ public sealed class Desk
     private Task<Fact<T>> WriteAsync<T>(string name, T? value)
     {
         Token.ThrowIfCancellationRequested();
-        var fact = new Fact<T>(Guid.NewGuid(), name, value, Who, DateTimeOffset.UtcNow, Array.AsReadOnly(taken.ToArray()));
+        var fact = new Fact<T>(Guid.NewGuid(), name, value, Who, DateTimeOffset.UtcNow, Volatile.Read(ref taken));
         return scope.WriteAsync(fact, Token);
     }
 }
