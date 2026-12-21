@@ -44,6 +44,7 @@ The opened scope.
 
 **Requirements**
 
+- P3. Concurrent calls to `Scope.Open` for the same floor type and key under the same parent return the same scope instance. — [Source](../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs)
 - F1. `Scope.Open` opens a root floor under the root scope and an `IFloor<TParent>` under its declared parent. — [Source](../../tests/FocusBatyr.Tests/FloorRequirements.cs)
 - F2. `Scope.Open` throws `FocusException` when asked to open a child floor under a different parent type. — [Source](../../tests/FocusBatyr.Tests/FloorRequirements.cs)
 - F5. After reopening a floor with `Scope.Open` using the same floor type and key under the same parent, a read through the reopened scope returns the fact written through the original scope. — [Source](../../tests/FocusBatyr.Tests/FloorRequirements.cs)
@@ -122,6 +123,7 @@ The current fact or null if it is absent.
 
 **Requirements**
 
+- P4. Concurrent first reads through `Scope.GetAsync` of the same floor share one call to `IFactStore.LoadAsync` for that floor. — [Source](../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs)
 - K8. `Scope.GetAsync` returns `null` for an absent fact and returns a fact with a `null` value after `Desk.PutAsync` explicitly writes that value. — [Source](../../tests/FocusBatyr.Tests/FactRequirements.cs)
 - K12. `Scope.GetAsync` and `Desk.GetAsync` return the latest decision for an accumulating fact. — [Source](../../tests/FocusBatyr.Tests/FactRequirements.cs)
 - F3. After `Scope.Open`, `Scope.GetAsync` on a descendant returns the ancestor floor itself as a fact of the floor's type, with its original key. — [Source](../../tests/FocusBatyr.Tests/FloorRequirements.cs)
@@ -150,6 +152,7 @@ The facts in the floor chain.
 
 **Requirements**
 
+- P1. When 64 clients under one company each run 30 turns in parallel, every client can read all 30 of its accumulating messages through `Scope.GetAllAsync` and each turn can read its own answer through `Scope.GetAsync`. — [Source](../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs)
 - K5. `Scope.GetAllAsync` returns every decision written for an `[Accumulates]` fact in the current scope's floor chain. — [Source](../../tests/FocusBatyr.Tests/FactRequirements.cs)
 - K13. `Scope.GetAllAsync` and `Desk.GetAllAsync` return the decisions for an accumulating fact in write order on each floor, starting with the farthest floor. — [Source](../../tests/FocusBatyr.Tests/FactRequirements.cs)
 
@@ -173,6 +176,7 @@ The fact if found.
 
 **Requirements**
 
+- P7. After concurrent writes that reference the same floor fact, `Scope.FindAsync` on a fresh root can restore each decision and its original floor fact by ID. — [Source](../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs)
 - K6. `Scope.FindAsync` returns a superseded fact by its original `Fact.Id` after `Desk.PutAsync` replaces the current fact. — [Source](../../tests/FocusBatyr.Tests/FactRequirements.cs)
 - S6. `Scope.FindAsync` uses `IFactStore.FindAsync` to recover a historical fact by ID when the fact has not been loaded into the current process's scopes. — [Source](../../tests/FocusBatyr.Tests/StorageRequirements.cs)
 

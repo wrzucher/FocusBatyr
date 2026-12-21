@@ -123,3 +123,17 @@ Flow refreshes each specialist's derived inputs before checking that specialist'
 - **S8.** After a fresh root scope reopens a saved floor path, `Scope.Desk` creates a new desk for the same specialist with no reads inherited from the previous desk.
 - **S9.** After a fresh root scope reopens a saved floor path, `Scope.Token` starts active even if the previous process canceled that floor.
 - **S10.** After a fresh root scope reopens a saved floor path, `Scope.Desk` uses the descriptions in the fresh scope chain. Overrides made with `Scope.Declare` in the previous process must be supplied again to take effect.
+
+## P. Concurrent floors and desks
+
+<!-- ticket 6 -->
+
+Flow serializes writes within a turn. Different turns and clients can run concurrently in the same process, and the application's store can receive overlapping calls. Live reads see concurrent decisions in publication order after their saves succeed.
+
+- **P1.** When 64 clients under one company each run 30 turns in parallel, every client can read all 30 of its accumulating messages through `Scope.GetAllAsync` and each turn can read its own answer through `Scope.GetAsync`.
+- **P2.** When two turns of one client call `Desk.PutAsync` concurrently for an accumulating message on the client floor, both messages are retained.
+- **P3.** Concurrent calls to `Scope.Open` for the same floor type and key under the same parent return the same scope instance.
+- **P4.** Concurrent first reads through `Scope.GetAsync` of the same floor share one call to `IFactStore.LoadAsync` for that floor.
+- **P5.** A write through `Desk.PutAsync` on one client leaves `Desk.Token` active on a desk that took an input with the same name on a sibling client.
+- **P6.** Canceling a desk waiting on the first floor load through `Desk.GetAsync` leaves another reader able to finish using the same load.
+- **P7.** After concurrent writes that reference the same floor fact, `Scope.FindAsync` on a fresh root can restore each decision and its original floor fact by ID.

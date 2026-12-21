@@ -114,6 +114,15 @@
           "requirements": [
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Canceling_one_reader_leaves_the_other_reader_on_the_same_load",
+                "name": "Canceling_one_reader_leaves_the_other_reader_on_the_same_load",
+                "summary": "P6. Canceling a desk waiting on the first floor load through `Desk.GetAsync` leaves another reader able to finish using the same load.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskRequirements.A_desk_rejects_an_individual_read_outside_its_list",
                 "name": "A_desk_rejects_an_individual_read_outside_its_list",
                 "summary": "V4. `Desk.GetAsync` throws `FocusException` for a request outside the desk's fact list.",
@@ -332,6 +341,15 @@
             },
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Concurrent_turns_keep_both_messages_on_the_client_floor",
+                "name": "Concurrent_turns_keep_both_messages_on_the_client_floor",
+                "summary": "P2. When two turns of one client call `Desk.PutAsync` concurrently for an accumulating message on the client floor, both messages are retained.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DescriptionRequirements.A_class_attribute_places_messages_on_the_client_floor",
                 "name": "A_class_attribute_places_messages_on_the_client_floor",
                 "summary": "D1. After `AddFocusBatyr` scans a supplied assembly, `Desk.PutAsync` places a class-based fact on the floor declared by its class's `[LivesOn<TFloor>]` attribute.",
@@ -510,6 +528,15 @@
             },
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Concurrent_turns_keep_both_messages_on_the_client_floor",
+                "name": "Concurrent_turns_keep_both_messages_on_the_client_floor",
+                "summary": "P2. When two turns of one client call `Desk.PutAsync` concurrently for an accumulating message on the client floor, both messages are retained.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DescriptionRequirements.A_class_attribute_places_messages_on_the_client_floor",
                 "name": "A_class_attribute_places_messages_on_the_client_floor",
                 "summary": "D1. After `AddFocusBatyr` scans a supplied assembly, `Desk.PutAsync` places a class-based fact on the floor declared by its class's `[LivesOn<TFloor>]` attribute.",
@@ -651,6 +678,15 @@
                 "summary": "C3. `Desk.Token` stays active when the desk's own specialist writes a decision that changes an input the desk took.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/CancellationRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.A_write_cancels_its_own_clients_observer_and_leaves_the_sibling_active",
+                "name": "A_write_cancels_its_own_clients_observer_and_leaves_the_sibling_active",
+                "summary": "P5. A write through `Desk.PutAsync` on one client leaves `Desk.Token` active on a desk that took an input with the same name on a sibling client.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
               }
             }
           ],
@@ -1435,6 +1471,15 @@
           "requirements": [
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Concurrent_openers_share_one_scope_for_the_same_buyer",
+                "name": "Concurrent_openers_share_one_scope_for_the_same_buyer",
+                "summary": "P3. Concurrent calls to `Scope.Open` for the same floor type and key under the same parent return the same scope instance.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FloorRequirements.Floors_open_under_their_declared_parents",
                 "name": "Floors_open_under_their_declared_parents",
                 "summary": "F1. `Scope.Open` opens a root floor under the root scope and an `IFloor<TParent>` under its declared parent.",
@@ -1675,6 +1720,15 @@
           "requirements": [
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Concurrent_first_readers_share_the_turns_store_load",
+                "name": "Concurrent_first_readers_share_the_turns_store_load",
+                "summary": "P4. Concurrent first reads through `Scope.GetAsync` of the same floor share one call to `IFactStore.LoadAsync` for that floor.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FactRequirements.An_explicitly_empty_answer_is_a_fact_and_an_unwritten_answer_is_absent",
                 "name": "An_explicitly_empty_answer_is_a_fact_and_an_unwritten_answer_is_absent",
                 "summary": "K8. `Scope.GetAsync` returns `null` for an absent fact and returns a fact with a `null` value after `Desk.PutAsync` explicitly writes that value.",
@@ -1791,6 +1845,15 @@
           "requirements": [
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Sixty_four_clients_keep_their_own_messages_and_answers",
+                "name": "Sixty_four_clients_keep_their_own_messages_and_answers",
+                "summary": "P1. When 64 clients under one company each run 30 turns in parallel, every client can read all 30 of its accumulating messages through `Scope.GetAllAsync` and each turn can read its own answer through `Scope.GetAsync`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FactRequirements.An_accumulating_fact_keeps_all_decisions_in_the_floor_chain",
                 "name": "An_accumulating_fact_keeps_all_decisions_in_the_floor_chain",
                 "summary": "K5. `Scope.GetAllAsync` returns every decision written for an `[Accumulates]` fact in the current scope's floor chain.",
@@ -1842,6 +1905,15 @@
           },
           "returns": "The fact if found.",
           "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Concurrent_decisions_can_restore_their_shared_floor_fact",
+                "name": "Concurrent_decisions_can_restore_their_shared_floor_fact",
+                "summary": "P7. After concurrent writes that reference the same floor fact, `Scope.FindAsync` on a fresh root can restore each decision and its original floor fact by ID.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
+              }
+            },
             {
               "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FactRequirements.A_superseded_answer_is_findable_by_its_original_id",
