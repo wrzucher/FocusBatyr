@@ -36,11 +36,13 @@ Open a desk with `turn.Desk("consultant")` to use the visibility settings, or pa
 
 Automatic desks order facts by ordinal name, and explicit desks use the supplied order. Accumulating facts keep their write order within each floor. `BasedOn` preserves the order of a bulk read.
 
+`Desk.ChangesAsync(ct)` lets a screen display untaken cards in desk order and follow writes within the process. A write wakes screens on its home floor and below. Pass a separate desk to the specialist writing a decision. A null-valued card removes a previously known card. Scope cancellation closes the stream, caller cancellation throws, and desk cancellation leaves the stream running.
+
 The application or FlowBatyr runs `ISpecialist.DecideAsync(Desk)`, and the specialist can record any number of decisions using `Desk.Token` for cancellation.
 
 ## Staleness and cancellation
 
-`Scope.IsOutdatedAsync(fact)` checks the author's direct inputs for a new version or a filled slot written by someone else. FlowBatyr, a separate library, refreshes inputs and walks the chain one step at a time.
+`Scope.UnseenAsync(fact)` returns changes by other authors to the decision's direct inputs, including unseen accumulated items. A returned fact with a null value records a withdrawal. `Scope.IsOutdatedAsync(fact)` and desk cancellation use the same check. FlowBatyr refreshes inputs and walks the chain one step at a time.
 
 Pass `Desk.Token` to the specialist's work. A changed input can cancel the desk, and a canceled desk rejects writes. `Desk.Cancel()` cancels that desk. `Scope.Cancel()` cancels the scope and everything below it.
 
@@ -82,6 +84,7 @@ Scope
     IReadOnlyList<Fact<T>> GetAllAsync<T>(key?)
     Fact? FindAsync(id)
     bool IsOutdatedAsync(fact)
+    IReadOnlyList<Fact> UnseenAsync(fact)
     event Missing(desk, key)
     CancellationToken Token
     Cancel()
@@ -91,6 +94,7 @@ Desk
     string Who
     Fact<T>? GetAsync<T>(key?)
     IReadOnlyList<Fact> GetAllAsync()
+    IAsyncEnumerable<Fact> ChangesAsync(ct?)
     Fact<T> PutAsync<T>(value)
     Fact<T> PutAsync<T>(key, value)
     CancellationToken Token

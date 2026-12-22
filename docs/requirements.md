@@ -87,6 +87,18 @@ Flow refreshes each specialist's derived inputs before checking that specialist'
 - **O2.** `Scope.IsOutdatedAsync` reports a decision as outdated when another author replaces a direct input with a new decision, even if its value is equal.
 - **O3.** `Scope.IsOutdatedAsync` keeps a decision current when only an input of one of its direct inputs has changed. It reports the decision as outdated once that direct input is replaced.
 - **O4.** `Scope.IsOutdatedAsync` ignores a replacement of a direct input when the replacing fact's author is the decision's own author.
+- **O5.** `Scope.UnseenAsync` returns the replacement of a single current input with its own direct inputs restored.
+- **O6.** `Scope.UnseenAsync` returns a fact from another author that fills a recorded empty slot.
+- **O7.** `Scope.UnseenAsync` returns the current null-valued fact when another author withdraws a direct input.
+- **O8.** `Scope.UnseenAsync` returns an empty list for a current decision, and `Scope.IsOutdatedAsync` returns false for it.
+- **O9.** `Scope.IsOutdatedAsync` reports an answer as outdated when an unseen buyer message precedes a newer message written by the answer's own author.
+- **O10.** `Scope.IsOutdatedAsync` reports an answer as outdated when an accumulating input gains an unseen item on a farther floor while the nearer floor's latest item stays the same.
+- **O11.** `Desk.PutAsync` on a still-open desk is rejected after an unseen item is added to an observed accumulating input on a farther floor.
+- **O12.** After `Desk.GetAsync` takes only the latest item of an accumulating input, `Scope.UnseenAsync` excludes the earlier items on its floor and returns new items from other authors.
+- **O13.** `Scope.UnseenAsync` returns the same ordered facts for a decision restored from a shared store through a fresh root.
+- **O14.** For an accumulating input on a floor the author did not take from, `Scope.UnseenAsync` includes all otherwise unseen items nearer than the nearest taken floor and only items created after the earliest taken item on farther floors.
+- **O15.** On a floor with a taken item, `Scope.UnseenAsync` uses append order even when an unseen item was created before the taken item.
+- **O16.** A write through `Desk.PutAsync` cancels a desk with an unseen accumulating input without reading the input's full history when the latest record proves the change.
 
 ## C. Cancellation
 
@@ -166,3 +178,26 @@ Flow serializes writes within a turn. Different turns and clients can run concur
 - **L9.** `Desk.PutAsync` rejects a non-string property marked with `OneOfAttribute<TSource>` at write time and identifies its type and property.
 - **L10.** `Desk.PutAsync` accepts a null limited string without reading the source list.
 - **L11.** `Desk.PutAsync` does not walk the properties of an ordinary decision with no limits.
+
+## W. Watching a desk
+
+<!-- ticket 11 -->
+
+- **W1.** `Desk.ChangesAsync` first returns the current cards on a fresh desk in desk order.
+- **W2.** `Desk.ChangesAsync` first returns the current cards the specialist has yet to take.
+- **W3.** `Desk.ChangesAsync` follows a changed card, a newly available card, and a withdrawal of a card it has shown.
+- **W4.** `Desk.ChangesAsync` returns the specialist's own cards both at the start and after a new write.
+- **W5.** `Desk.ChangesAsync` returns a withdrawal once for a card already taken or shown. Null items of accumulating facts and withdrawals of unknown cards are omitted.
+- **W6.** When `Desk.ChangesAsync` reports a change to a draft's inputs, the draft's late write is still refused. The canceled draft can start another watch.
+- **W7.** Showing a card through `Desk.ChangesAsync` leaves the desk's recorded inputs and token as they were.
+- **W8.** `Desk.ChangesAsync` delivers the latest value when a write lands during an earlier read of that card.
+- **W9.** Concurrent `Desk.ChangesAsync` watches on the same desk and on different desks independently receive the final cards after parallel writes.
+- **W10.** An active `Desk.ChangesAsync` watch keeps its desk and scope alive through garbage collection, and they are collectible after the watch ends.
+- **W11.** Canceling the caller's token ends `Desk.ChangesAsync` with `OperationCanceledException`.
+- **W12.** Canceling the scope ends `Desk.ChangesAsync` normally.
+- **W13.** Canceling the desk alone leaves its `Desk.ChangesAsync` watch running.
+- **W14.** `Desk.ChangesAsync` leaves absent cards out without calling the resolver or raising `Missing`.
+
+<!-- ticket 12 -->
+
+- **W15.** A stock write for one client causes no store reads by another client's `Desk.ChangesAsync` screen. A promotion written on their shared company floor wakes the screen.

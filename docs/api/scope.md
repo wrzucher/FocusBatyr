@@ -22,6 +22,8 @@ An opened floor with access to its ancestors' facts and descriptions.
 
 - [IsOutdatedAsync](scope.reference.md#type-focusbatyr-scope-isoutdatedasync) — Checks whether another author changed an input the decision directly relied on.
 
+- [UnseenAsync](scope.reference.md#type-focusbatyr-scope-unseenasync) — Returns the current replacements and accumulating items the decision's author did not take.
+
 - [Declare](scope.reference.md#type-focusbatyr-scope-declare) — Declares a fact on this scope, inheriting settings left unspecified.
 
 - [Token](scope.reference.md#type-focusbatyr-scope-token) — Gets the token canceled when this scope or one of its ancestors is canceled.

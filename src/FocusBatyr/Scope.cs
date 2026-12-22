@@ -16,6 +16,8 @@ public sealed class Scope
         ImmutableDictionary.Create<string, Description>(StringComparer.Ordinal);
     private int canceling;
     private long changes;
+    private TaskCompletionSource? watchSignal;
+    private ImmutableDictionary<WatchRegistration, Desk> activeWatches = ImmutableDictionary<WatchRegistration, Desk>.Empty;
 
     internal Scope(IFactStore store, IFactResolver? resolver)
     {
@@ -158,7 +160,21 @@ public sealed class Scope
     /// <summary>Checks whether another author changed an input the decision directly relied on.</summary>
     /// <param name="fact">The decision to check against this scope.</param>
     /// <returns>Whether a direct input has changed.</returns>
-    public Task<bool> IsOutdatedAsync(Fact fact) => InputsChangedAsync(fact.BasedOn, fact.Author);
+    public Task<bool> IsOutdatedAsync(Fact fact) => HasUnseenAsync(fact.BasedOn, fact.Author);
+
+    /// <summary>Returns the current replacements and accumulating items the decision's author did not take.</summary>
+    /// <param name="fact">The decision to check against this scope.</param>
+    /// <returns>The unseen facts in direct input order, with their own direct inputs restored.</returns>
+    public async Task<IReadOnlyList<Fact>> UnseenAsync(Fact fact)
+    {
+        var unseen = ImmutableArray.CreateBuilder<Fact>();
+        await foreach (var record in UnseenRecordsAsync(fact.BasedOn, fact.Author, firstOnly: false).ConfigureAwait(false))
+        {
+            unseen.Add(await RestoreAsync(record, default).ConfigureAwait(false));
+        }
+
+        return unseen.ToImmutable();
+    }
 
     /// <summary>Declares a fact on this scope, inheriting settings left unspecified.</summary>
     /// <param name="name">The fact's name.</param>
@@ -189,6 +205,31 @@ public sealed class Scope
         return version;
     }
 
+    internal IDisposable KeepWatchAlive(Desk desk)
+    {
+        var root = this;
+        while (root.parent is { } ancestor)
+        {
+            root = ancestor;
+        }
+
+        var registration = new WatchRegistration(root);
+        ImmutableInterlocked.TryAdd(ref root.activeWatches, registration, desk);
+        return registration;
+    }
+
+    internal Task NextWatchChange()
+    {
+        var current = Volatile.Read(ref watchSignal);
+        if (current is not null)
+        {
+            return current.Task;
+        }
+
+        var signal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        return (Interlocked.CompareExchange(ref watchSignal, signal, null) ?? signal).Task;
+    }
+
     internal void ReportMissing(Desk desk, FactKey key)
     {
         foreach (var scope in AncestorsAndSelf())
@@ -197,19 +238,107 @@ public sealed class Scope
         }
     }
 
-    internal async Task<bool> InputsChangedAsync(IEnumerable<Fact> inputs, string? author)
+    internal async Task<bool> HasUnseenAsync(IEnumerable<Fact> inputs, string? author)
     {
-        foreach (var slot in inputs.GroupBy(input => input.Name, StringComparer.Ordinal))
+        await foreach (var _ in UnseenRecordsAsync(inputs, author, firstOnly: true).ConfigureAwait(false))
         {
-            var current = await LatestRecordAsync(slot.Key, default).ConfigureAwait(false);
-            if (current is not null && current.Author != author && slot.All(input => input.Id != current.Id))
-            {
-                return true;
-            }
+            return true;
         }
 
         return false;
     }
+
+    private async IAsyncEnumerable<StoredFact> UnseenRecordsAsync(IEnumerable<Fact> inputs, string? author, bool firstOnly)
+    {
+        foreach (var slot in inputs.GroupBy(input => input.Name, StringComparer.Ordinal))
+        {
+            var observations = slot.Where(input => input.Id != Guid.Empty);
+            var taken = observations.Select(input => input.Id).ToHashSet();
+            if (Accumulates(slot.Key))
+            {
+                var earliestTaken = observations.Select(input => input.CreatedAt).DefaultIfEmpty(DateTimeOffset.MinValue).Min();
+                await foreach (var record in UnseenAccumulatedAsync(slot.Key, taken, earliestTaken, author, firstOnly).ConfigureAwait(false))
+                {
+                    yield return record;
+                }
+            }
+            else if (await LatestRecordAsync(slot.Key, default).ConfigureAwait(false) is { } current
+                && IsUnseenVersion(current, taken, author))
+            {
+                yield return current;
+            }
+        }
+    }
+
+    private async IAsyncEnumerable<StoredFact> UnseenAccumulatedAsync(
+        string name, HashSet<Guid> taken, DateTimeOffset earliestTaken, string? author, bool firstOnly)
+    {
+        var floors = AncestorsAndSelf().ToArray();
+        var nearestTaken = floors.Length;
+        var candidates = new List<int>();
+        for (var index = 0; index < floors.Length; index++)
+        {
+            var latest = await store.LatestAsync(floors[index].address, name, default).ConfigureAwait(false);
+            if (latest is null)
+            {
+                continue;
+            }
+
+            if (taken.Contains(latest.Id))
+            {
+                // A single take observes the latest item and a bulk take reads the whole floor.
+                nearestTaken = Math.Min(nearestTaken, index);
+                continue;
+            }
+
+            // A later creation time proves a new latest item even before locating the taken floor.
+            // Older creation times still need append order.
+            if (firstOnly && IsUnseenVersion(latest, taken, author)
+                && (taken.Count == 0 || latest.CreatedAt > earliestTaken))
+            {
+                yield return latest;
+                yield break;
+            }
+
+            candidates.Add(index);
+        }
+
+        var histories = new List<(int Floor, IReadOnlyList<StoredFact> Records, int FirstTaken)>();
+        foreach (var index in candidates)
+        {
+            var records = await store.AllAsync(floors[index].address, name, default).ConfigureAwait(false);
+            var firstTaken = 0;
+            while (firstTaken < records.Count && !taken.Contains(records[firstTaken].Id))
+            {
+                firstTaken++;
+            }
+
+            if (firstTaken < records.Count)
+            {
+                nearestTaken = Math.Min(nearestTaken, index);
+            }
+
+            histories.Add((index, records, firstTaken));
+        }
+
+        for (var index = histories.Count - 1; index >= 0; index--)
+        {
+            var (floor, records, firstTaken) = histories[index];
+            var hasTaken = firstTaken < records.Count;
+            var whollyNew = taken.Count == 0 || (nearestTaken < floors.Length && floor < nearestTaken);
+            for (var position = hasTaken ? firstTaken + 1 : 0; position < records.Count; position++)
+            {
+                var record = records[position];
+                if ((hasTaken || whollyNew || record.CreatedAt > earliestTaken) && IsUnseenVersion(record, taken, author))
+                {
+                    yield return record;
+                }
+            }
+        }
+    }
+
+    private static bool IsUnseenVersion(StoredFact record, HashSet<Guid> taken, string? author) =>
+        record.Author != author && !taken.Contains(record.Id);
 
     internal async Task<Fact?> ReadLatestAsync(string name, CancellationToken ct = default)
     {
@@ -253,7 +382,15 @@ public sealed class Scope
         await store.SaveAsync(home.address, record, ct).ConfigureAwait(false);
         // Readers that finish taking an input after notification can detect the overlapping save.
         Interlocked.Increment(ref home.changes);
-        await home.CancelChangedDesksAsync(fact.Name, fact.Author).ConfigureAwait(false);
+        try
+        {
+            await home.CancelChangedDesksAsync(fact.Name).ConfigureAwait(false);
+        }
+        finally
+        {
+            home.SignalWatches();
+        }
+
         return fact;
     }
 
@@ -368,11 +505,11 @@ public sealed class Scope
         }
     }
 
-    private async Task CancelChangedDesksAsync(string name, string? author)
+    private async Task CancelChangedDesksAsync(string name)
     {
         foreach (var reference in Volatile.Read(ref desks).Items)
         {
-            if (reference.TryGetTarget(out var desk) && desk.Who != author)
+            if (reference.TryGetTarget(out var desk))
             {
                 await desk.CancelIfChangedAsync(name).ConfigureAwait(false);
             }
@@ -382,7 +519,20 @@ public sealed class Scope
         {
             if (reference.TryGetTarget(out var child))
             {
-                await child.CancelChangedDesksAsync(name, author).ConfigureAwait(false);
+                await child.CancelChangedDesksAsync(name).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private void SignalWatches()
+    {
+        // Fan out the write so a watch never has to wait on an ancestor.
+        Interlocked.Exchange(ref watchSignal, null)?.TrySetResult();
+        foreach (var reference in Volatile.Read(ref children).Items.Values)
+        {
+            if (reference.TryGetTarget(out var child))
+            {
+                child.SignalWatches();
             }
         }
     }
@@ -430,6 +580,11 @@ public sealed class Scope
         {
             yield return scope;
         }
+    }
+
+    private sealed class WatchRegistration(Scope root) : IDisposable
+    {
+        public void Dispose() => ImmutableInterlocked.TryRemove(ref root.activeWatches, this, out _);
     }
 
     private sealed record ChildCache(

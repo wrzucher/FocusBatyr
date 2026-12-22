@@ -12,6 +12,8 @@ A specialist's list of available facts and the inputs the specialist took.
 
 - [GetAllAsync](desk.reference.md#type-focusbatyr-desk-getallasync) — Reads visible values in desk order and records the facts taken in the same order.
 
+- [ChangesAsync](desk.reference.md#type-focusbatyr-desk-changesasync) — Streams the cards not yet taken and follows their changes within this process.
+
 - [PutAsync&lt;T&gt;](desk.reference.md#type-focusbatyr-desk-putasync-7b7aa6c5) — Records a decision using the value type's fact name.
 
 - [PutAsync&lt;T&gt;](desk.reference.md#type-focusbatyr-desk-putasync-b6768c0e) — Records a decision under an explicit fact key.

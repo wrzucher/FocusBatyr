@@ -76,6 +76,46 @@ The taken facts that have non-null values.
 - M5. `Desk.GetAllAsync` leaves absent facts out of its result without calling `IFactResolver.ResolveAsync` or raising `Scope.Missing`. — [Source](../../tests/FocusBatyr.Tests/MissingRequirements.cs)
 - S13. `Desk.GetAllAsync` issues name queries only for the names visible on the desk.
 
+<a id="type-focusbatyr-desk-changesasync"></a>
+
+#### ChangesAsync
+
+Streams the cards not yet taken and follows their changes within this process.
+
+[Source](../../src/FocusBatyr/Desk.cs)
+
+**Parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| ct | CancellationToken | A token that ends the stream with System.OperationCanceledException. |
+
+**Returns:** IAsyncEnumerable&lt;Fact&gt;
+
+The cards in desk order on each read, including withdrawals of known cards.
+
+**Remarks**
+
+The watch survives desk cancellation. Canceling its scope ends the stream normally.
+
+**Requirements**
+
+- W1. `Desk.ChangesAsync` first returns the current cards on a fresh desk in desk order. — [Source](../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs)
+- W2. `Desk.ChangesAsync` first returns the current cards the specialist has yet to take. — [Source](../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs)
+- W3. `Desk.ChangesAsync` follows a changed card, a newly available card, and a withdrawal of a card it has shown. — [Source](../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs)
+- W4. `Desk.ChangesAsync` returns the specialist's own cards both at the start and after a new write. — [Source](../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs)
+- W5. `Desk.ChangesAsync` returns a withdrawal once for a card already taken or shown. Null items of accumulating facts and withdrawals of unknown cards are omitted. — [Source](../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs)
+- W6. When `Desk.ChangesAsync` reports a change to a draft's inputs, the draft's late write is still refused. The canceled draft can start another watch. — [Source](../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs)
+- W7. Showing a card through `Desk.ChangesAsync` leaves the desk's recorded inputs and token as they were. — [Source](../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs)
+- W8. `Desk.ChangesAsync` delivers the latest value when a write lands during an earlier read of that card. — [Source](../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs)
+- W9. Concurrent `Desk.ChangesAsync` watches on the same desk and on different desks independently receive the final cards after parallel writes. — [Source](../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs)
+- W10. An active `Desk.ChangesAsync` watch keeps its desk and scope alive through garbage collection, and they are collectible after the watch ends. — [Source](../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs)
+- W11. Canceling the caller's token ends `Desk.ChangesAsync` with `OperationCanceledException`. — [Source](../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs)
+- W12. Canceling the scope ends `Desk.ChangesAsync` normally. — [Source](../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs)
+- W13. Canceling the desk alone leaves its `Desk.ChangesAsync` watch running. — [Source](../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs)
+- W14. `Desk.ChangesAsync` leaves absent cards out without calling the resolver or raising `Missing`. — [Source](../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs)
+- W15. A stock write for one client causes no store reads by another client's `Desk.ChangesAsync` screen. A promotion written on their shared company floor wakes the screen. — [Source](../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs)
+
 <a id="type-focusbatyr-desk-putasync-7b7aa6c5"></a>
 
 #### PutAsync&lt;T&gt;
@@ -124,6 +164,8 @@ The new fact.
 - F8. `Scope.GetAsync` returns null for an absent floor type. `Desk.PutAsync` rejects an `IFloor` value with `FocusException` and saves nothing. — [Source](../../tests/FocusBatyr.Tests/FloorRequirements.cs)
 - S2. With a registered `IFactStore`, `Desk.PutAsync` sends the fact to `IFactStore.SaveAsync` with its home `ScopeAddress`. The new fact becomes visible through `Scope.GetAsync` only after the save succeeds.
 - S3. When `IFactStore.SaveAsync` fails, `Desk.PutAsync` fails and the unsaved decision does not become visible.
+- O11. `Desk.PutAsync` on a still-open desk is rejected after an unseen item is added to an observed accumulating input on a farther floor.
+- O16. A write through `Desk.PutAsync` cancels a desk with an unseen accumulating input without reading the input's full history when the latest record proves the change.
 
 <a id="type-focusbatyr-desk-putasync-b6768c0e"></a>
 
@@ -174,6 +216,8 @@ The new fact.
 - F8. `Scope.GetAsync` returns null for an absent floor type. `Desk.PutAsync` rejects an `IFloor` value with `FocusException` and saves nothing. — [Source](../../tests/FocusBatyr.Tests/FloorRequirements.cs)
 - S2. With a registered `IFactStore`, `Desk.PutAsync` sends the fact to `IFactStore.SaveAsync` with its home `ScopeAddress`. The new fact becomes visible through `Scope.GetAsync` only after the save succeeds.
 - S3. When `IFactStore.SaveAsync` fails, `Desk.PutAsync` fails and the unsaved decision does not become visible.
+- O11. `Desk.PutAsync` on a still-open desk is rejected after an unseen item is added to an observed accumulating input on a farther floor.
+- O16. A write through `Desk.PutAsync` cancels a desk with an unseen accumulating input without reading the input's full history when the latest record proves the change.
 
 <a id="type-focusbatyr-desk-who"></a>
 

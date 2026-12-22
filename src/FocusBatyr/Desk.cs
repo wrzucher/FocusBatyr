@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 
 namespace FocusBatyr;
 
@@ -95,12 +96,7 @@ public sealed class Desk
     public async Task<IReadOnlyList<Fact>> GetAllAsync()
     {
         var version = scope.ReadVersion();
-        var facts = ImmutableList.CreateBuilder<Fact>();
-        foreach (var name in names)
-        {
-            facts.AddRange(await ReadSlotAsync(name).ConfigureAwait(false));
-        }
-
+        var facts = await ReadDeskAsync(Token).ConfigureAwait(false);
         var observations = facts.Select(fact => fact.WithoutInputs()).ToImmutableList();
         ImmutableInterlocked.Update(ref taken, (_, inputs) => inputs, observations);
         if (version != scope.ReadVersion())
@@ -109,6 +105,76 @@ public sealed class Desk
         }
 
         return facts.Where(fact => fact.Value is not null).ToArray();
+    }
+
+    /// <summary>Streams the cards not yet taken and follows their changes within this process.</summary>
+    /// <remarks>The watch survives desk cancellation. Canceling its scope ends the stream normally.</remarks>
+    /// <param name="ct">A token that ends the stream with <see cref="OperationCanceledException"/>.</param>
+    /// <returns>The cards in desk order on each read, including withdrawals of known cards.</returns>
+    public async IAsyncEnumerable<Fact> ChangesAsync([EnumeratorCancellation] CancellationToken ct = default)
+    {
+        using var watch = scope.KeepWatchAlive(this);
+        var inputs = Volatile.Read(ref taken);
+        var seen = inputs.Select(fact => fact.Id).ToHashSet();
+        var shown = inputs.Where(fact => fact.Value is not null).Select(fact => fact.Name).ToHashSet(StringComparer.Ordinal);
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct, scope.Token);
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (scope.Token.IsCancellationRequested)
+            {
+                yield break;
+            }
+
+            // A write that overlaps the read must trigger another pass.
+            var changed = scope.NextWatchChange();
+            IReadOnlyList<Fact> cards;
+            try
+            {
+                cards = await ReadDeskAsync(lifetime.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested && scope.Token.IsCancellationRequested)
+            {
+                yield break;
+            }
+
+            foreach (var card in cards)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (scope.Token.IsCancellationRequested)
+                {
+                    yield break;
+                }
+
+                if (card.Id == Guid.Empty || !seen.Add(card.Id))
+                {
+                    continue;
+                }
+
+                if (card.Value is null)
+                {
+                    if (scope.Accumulates(card.Name) || !shown.Remove(card.Name))
+                    {
+                        continue;
+                    }
+                }
+                else
+                {
+                    shown.Add(card.Name);
+                }
+
+                yield return card;
+            }
+
+            try
+            {
+                await changed.WaitAsync(lifetime.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested && scope.Token.IsCancellationRequested)
+            {
+                yield break;
+            }
+        }
     }
 
     /// <summary>Records a decision using the value type's fact name.</summary>
@@ -133,22 +199,36 @@ public sealed class Desk
 
         var pending = Volatile.Read(ref resolving);
         var inputs = Volatile.Read(ref taken).Where(input => (name is null || input.Name == name) && !pending.ContainsKey(input.Name));
-        if (await scope.InputsChangedAsync(inputs, Who).ConfigureAwait(false))
+        if (await scope.HasUnseenAsync(inputs, Who).ConfigureAwait(false))
         {
             Cancel();
         }
     }
 
-    private async Task<IReadOnlyList<Fact>> ReadSlotAsync(string name)
+    private async Task<IReadOnlyList<Fact>> ReadDeskAsync(CancellationToken ct)
     {
-        if (scope.Accumulates(name))
+        var facts = new List<Fact>();
+        foreach (var name in names)
         {
-            var facts = await scope.ReadAllAsync(name, accumulates: true, Token).ConfigureAwait(false);
-            return facts.Count > 0 ? facts : [Fact.EmptySlot(name)];
+            if (scope.Accumulates(name))
+            {
+                var accumulated = await scope.ReadAllAsync(name, accumulates: true, ct).ConfigureAwait(false);
+                if (accumulated.Count > 0)
+                {
+                    facts.AddRange(accumulated);
+                    continue;
+                }
+            }
+            else if (await scope.ReadLatestAsync(name, ct).ConfigureAwait(false) is { } fact)
+            {
+                facts.Add(fact);
+                continue;
+            }
+
+            facts.Add(Fact.EmptySlot(name));
         }
 
-        var fact = await scope.ReadLatestAsync(name, Token).ConfigureAwait(false);
-        return [fact ?? Fact.EmptySlot(name)];
+        return facts;
     }
 
     private Task<Fact<T>> WriteAsync<T>(string name, T? value)

@@ -207,6 +207,37 @@ Whether a direct input has changed.
 - O3. `Scope.IsOutdatedAsync` keeps a decision current when only an input of one of its direct inputs has changed. It reports the decision as outdated once that direct input is replaced.
 - O4. `Scope.IsOutdatedAsync` ignores a replacement of a direct input when the replacing fact's author is the decision's own author.
 - S7. After reopening the same `ScopeAddress` from persistent storage, `Scope.IsOutdatedAsync` still reports a decision as outdated when a previously empty input now has a fact. The saved `StoredFact.BasedOn` preserves that empty slot alongside references to actual facts.
+- O9. `Scope.IsOutdatedAsync` reports an answer as outdated when an unseen buyer message precedes a newer message written by the answer's own author.
+- O10. `Scope.IsOutdatedAsync` reports an answer as outdated when an accumulating input gains an unseen item on a farther floor while the nearer floor's latest item stays the same.
+
+<a id="type-focusbatyr-scope-unseenasync"></a>
+
+#### UnseenAsync
+
+Returns the current replacements and accumulating items the decision's author did not take.
+
+[Source](../../src/FocusBatyr/Scope.cs)
+
+**Parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| fact | Fact | The decision to check against this scope. |
+
+**Returns:** Task&lt;IReadOnlyList&lt;Fact&gt;&gt;
+
+The unseen facts in direct input order, with their own direct inputs restored.
+
+**Requirements**
+
+- O5. `Scope.UnseenAsync` returns the replacement of a single current input with its own direct inputs restored.
+- O6. `Scope.UnseenAsync` returns a fact from another author that fills a recorded empty slot.
+- O7. `Scope.UnseenAsync` returns the current null-valued fact when another author withdraws a direct input.
+- O8. `Scope.UnseenAsync` returns an empty list for a current decision, and `Scope.IsOutdatedAsync` returns false for it.
+- O12. After `Desk.GetAsync` takes only the latest item of an accumulating input, `Scope.UnseenAsync` excludes the earlier items on its floor and returns new items from other authors.
+- O13. `Scope.UnseenAsync` returns the same ordered facts for a decision restored from a shared store through a fresh root.
+- O14. For an accumulating input on a floor the author did not take from, `Scope.UnseenAsync` includes all otherwise unseen items nearer than the nearest taken floor and only items created after the earliest taken item on farther floors.
+- O15. On a floor with a taken item, `Scope.UnseenAsync` uses append order even when an unseen item was created before the taken item.
 
 <a id="type-focusbatyr-scope-declare"></a>
 
