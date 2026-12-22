@@ -60,7 +60,7 @@ The current fact or null if it is absent.
 
 #### GetAllAsync
 
-Reads all visible values and records the facts taken from the desk.
+Reads visible values in desk order and records the facts taken in the same order.
 
 [Source](../../src/FocusBatyr/Desk.cs)
 
@@ -70,6 +70,7 @@ The taken facts that have non-null values.
 
 **Requirements**
 
+- V7. `Desk.GetAllAsync` returns facts in ordinal name order on an automatic desk and in the supplied name order on an explicit desk. Decisions of one accumulating name keep their write order within a floor, and `Fact.BasedOn` retains the same order.
 - V5. `Desk.GetAllAsync` returns the available facts on the desk in one read, including all current decisions for a visible accumulating fact.
 - V6. `Desk.GetAllAsync` leaves out facts whose value is `null`. The next `Desk.PutAsync` records those facts as taken in `Fact.BasedOn`.
 - M5. `Desk.GetAllAsync` leaves absent facts out of its result without calling `IFactResolver.ResolveAsync` or raising `Scope.Missing`. — [Source](../../tests/FocusBatyr.Tests/MissingRequirements.cs)

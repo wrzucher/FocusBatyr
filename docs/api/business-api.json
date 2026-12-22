@@ -216,7 +216,7 @@
           "node": {
             "id": "A:FocusBatyr|M:FocusBatyr.Desk.GetAllAsync",
             "name": "GetAllAsync",
-            "summary": "Reads all visible values and records the facts taken from the desk.",
+            "summary": "Reads visible values in desk order and records the facts taken in the same order.",
             "remarks": "",
             "sourceFile": "../../src/FocusBatyr/Desk.cs"
           },
@@ -240,6 +240,14 @@
           },
           "returns": "The taken facts that have non-null values.",
           "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskOrderRequirements.Automatic_and_explicit_desks_preserve_card_and_input_order",
+                "name": "Automatic_and_explicit_desks_preserve_card_and_input_order",
+                "summary": "V7. `Desk.GetAllAsync` returns facts in ordinal name order on an automatic desk and in the supplied name order on an explicit desk. Decisions of one accumulating name keep their write order within a floor, and `Fact.BasedOn` retains the same order.",
+                "remarks": ""
+              }
+            },
             {
               "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskRequirements.A_bulk_read_takes_all_visible_facts_including_accumulated_messages",
@@ -1455,6 +1463,55 @@
       "recordEvents": []
     },
     {
+      "name": "ISpecialist",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.ISpecialist",
+        "name": "ISpecialist",
+        "summary": "The code, model, or person who makes decisions at a desk.",
+        "remarks": "The application or FlowBatyr invokes this contract. FocusBatyr never invokes it."
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.ISpecialist.DecideAsync(FocusBatyr.Desk)",
+            "name": "DecideAsync",
+            "summary": "Uses the supplied desk to record any number of decisions.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "desk",
+              "type": {
+                "name": "Desk",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": "The specialist's desk, including its cancellation token."
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "A task that completes when the specialist has finished.",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.SpecialistRequirements.A_specialist_writes_several_decisions_with_the_same_author_and_inputs",
+                "name": "A_specialist_writes_several_decisions_with_the_same_author_and_inputs",
+                "summary": "T1. An `ISpecialist.DecideAsync` given only its desk can put several decisions. Each records `Desk.Who` as the author and the inputs the specialist took.",
+                "remarks": ""
+              }
+            }
+          ],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
       "name": "IsolatedAttribute",
       "node": {
         "id": "A:FocusBatyr|T:FocusBatyr.IsolatedAttribute",
@@ -1647,7 +1704,7 @@
           "node": {
             "id": "A:FocusBatyr|M:FocusBatyr.Scope.Desk(System.String)",
             "name": "Desk",
-            "summary": "Opens a desk with the facts visible to the specialist.",
+            "summary": "Opens a desk with the facts visible to the specialist in ordinal name order.",
             "remarks": "",
             "sourceFile": "../../src/FocusBatyr/Scope.cs"
           },
@@ -1725,7 +1782,7 @@
           "node": {
             "id": "A:FocusBatyr|M:FocusBatyr.Scope.Desk(System.String,FocusBatyr.FactKey[])",
             "name": "Desk",
-            "summary": "Opens a desk with an explicit list of facts.",
+            "summary": "Opens a desk with facts in the supplied order.",
             "remarks": "",
             "sourceFile": "../../src/FocusBatyr/Scope.cs"
           },

@@ -56,7 +56,7 @@ The opened scope.
 
 #### Desk
 
-Opens a desk with the facts visible to the specialist.
+Opens a desk with the facts visible to the specialist in ordinal name order.
 
 [Source](../../src/FocusBatyr/Scope.cs)
 
@@ -83,7 +83,7 @@ The specialist's desk.
 
 #### Desk
 
-Opens a desk with an explicit list of facts.
+Opens a desk with facts in the supplied order.
 
 [Source](../../src/FocusBatyr/Scope.cs)
 

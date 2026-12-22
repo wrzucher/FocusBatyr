@@ -31,6 +31,10 @@ Use `Scope.Declare` to describe a new fact or override settings for a scope, for
 
 Open a desk with `turn.Desk("consultant")` to use the visibility settings, or pass an explicit list of fact types and keys. Use `GetAsync<T>()` to take one fact or `GetAllAsync()` to take the desk's visible facts. `PutAsync(value)` records the specialist as the author and keeps the direct inputs in `Fact.BasedOn`, including empty slots for absent inputs. Writing a null value records a decision. `Scope.FindAsync(id)` retrieves earlier versions. Inputs returned in `BasedOn` have an empty input list of their own.
 
+Automatic desks order facts by ordinal name, and explicit desks use the supplied order. Accumulating facts keep their write order within each floor. `BasedOn` preserves the order of a bulk read.
+
+The application or FlowBatyr runs `ISpecialist.DecideAsync(Desk)`, and the specialist can record any number of decisions using `Desk.Token` for cancellation.
+
 ## Staleness and cancellation
 
 `Scope.IsOutdatedAsync(fact)` checks the author's direct inputs for a new version or a filled slot written by someone else. FlowBatyr, a separate library, refreshes inputs and walks the chain one step at a time.
@@ -93,6 +97,9 @@ FactKey, FactKey<T>
 
 Fact, Fact<T>
     Id, Name, Value, Author, CreatedAt, BasedOn
+
+ISpecialist
+    DecideAsync(Desk desk)
 
 IFactResolver
     ResolveAsync(scope, key, ct)

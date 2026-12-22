@@ -65,6 +65,7 @@ Words used below
 - **V4.** `Desk.GetAsync` throws `FocusException` for a request outside the desk's fact list.
 - **V5.** `Desk.GetAllAsync` returns the available facts on the desk in one read, including all current decisions for a visible accumulating fact.
 - **V6.** `Desk.GetAllAsync` leaves out facts whose value is `null`. The next `Desk.PutAsync` records those facts as taken in `Fact.BasedOn`.
+- **V7.** `Desk.GetAllAsync` returns facts in ordinal name order on an automatic desk and in the supplied name order on an explicit desk. Decisions of one accumulating name keep their write order within a floor, and `Fact.BasedOn` retains the same order.
 
 ## B. What the author read
 
@@ -143,3 +144,9 @@ Flow serializes writes within a turn. Different turns and clients can run concur
 - **P8.** `Desk.PutAsync` cancels a live desk that observed the replaced input, even when the writer opened a scope at the same address in a separate `Scope.Open` call.
 - **P9.** After 10,000 clients each open a turn with `Scope.Open`, write, and are dropped, the client scopes, turn scopes, and desks are collectible while the company remains reachable.
 - **P10.** A `Scope.Desk` that has taken an input is collectible after its caller drops it, even if its scope is still reachable and the desk was never canceled.
+
+## T. Specialists
+
+<!-- ticket 8 -->
+
+- **T1.** An `ISpecialist.DecideAsync` given only its desk can put several decisions. Each records `Desk.Who` as the author and the inputs the specialist took.

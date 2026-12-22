@@ -84,7 +84,7 @@ public sealed class Desk
         return typed;
     }
 
-    /// <summary>Reads all visible values and records the facts taken from the desk.</summary>
+    /// <summary>Reads visible values in desk order and records the facts taken in the same order.</summary>
     /// <returns>The taken facts that have non-null values.</returns>
     public async Task<IReadOnlyList<Fact>> GetAllAsync()
     {
