@@ -10,9 +10,9 @@ An opened floor with access to its ancestors' facts and descriptions.
 
 - [Open](scope.reference.md#type-focusbatyr-scope-open) — Opens the floor identified by its type and key under this scope.
 
-- [Desk](scope.reference.md#type-focusbatyr-scope-desk-73bda23f) — Opens a desk with the facts visible to the specialist.
+- [Desk](scope.reference.md#type-focusbatyr-scope-desk-73bda23f) — Opens a desk with the facts visible to the specialist in ordinal name order.
 
-- [Desk](scope.reference.md#type-focusbatyr-scope-desk-c5cdb2b7) — Opens a desk with an explicit list of facts.
+- [Desk](scope.reference.md#type-focusbatyr-scope-desk-c5cdb2b7) — Opens a desk with facts in the supplied order.
 
 - [GetAsync&lt;T&gt;](scope.reference.md#type-focusbatyr-scope-getasync) — Reads the latest fact on the nearest floor that has it.
 

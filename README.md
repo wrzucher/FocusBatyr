@@ -24,12 +24,19 @@ Put attributes on the type of a fact's value or on a `FactKey<T>` field. Use a k
 - `[Accumulates]` keeps every decision on the floor. By default, the latest decision is current and earlier versions are available by ID.
 - `[SeenBy(who…)]` selects the specialists who see a fact on an automatically assembled desk. Without a visibility setting, the fact appears on no automatic desk.
 - `[Isolated]` prevents desks on or below that floor from writing above it.
+- `[OneOf<TSource>]` on a string property limits it to a list from a fact visible on the writer's desk. Both `PutAsync` overloads check it, and `BasedOn` records the list version used.
 
 Use `Scope.Declare` to describe a new fact or override settings for a scope, for example `turn.Declare(nameof(Answer), seenBy: ["consultant", "supervisor"])`. The nearest supplied setting wins.
+
+A list can contain strings or items with one string property marked `[Key]`. Use `[OneOf<TSource>("CollectionName")]` to select a collection by name. Null string values pass the check.
 
 ## Work at a desk
 
 Open a desk with `turn.Desk("consultant")` to use the visibility settings, or pass an explicit list of fact types and keys. Use `GetAsync<T>()` to take one fact or `GetAllAsync()` to take the desk's visible facts. `PutAsync(value)` records the specialist as the author and keeps the direct inputs in `Fact.BasedOn`, including empty slots for absent inputs. Writing a null value records a decision. `Scope.FindAsync(id)` retrieves earlier versions. Inputs returned in `BasedOn` have an empty input list of their own.
+
+Automatic desks order facts by ordinal name, and explicit desks use the supplied order. Accumulating facts keep their write order within each floor. `BasedOn` preserves the order of a bulk read.
+
+The application or FlowBatyr runs `ISpecialist.DecideAsync(Desk)`, and the specialist can record any number of decisions using `Desk.Token` for cancellation.
 
 ## Staleness and cancellation
 
@@ -57,6 +64,7 @@ Attributes
     [Accumulates]
     [SeenBy(who...)]             SeenByAttribute.Everyone for all specialists
     [Isolated]
+    [OneOf<TSource>(collection?)]
 
 IFloor
     string Key
@@ -93,6 +101,9 @@ FactKey, FactKey<T>
 
 Fact, Fact<T>
     Id, Name, Value, Author, CreatedAt, BasedOn
+
+ISpecialist
+    DecideAsync(Desk desk)
 
 IFactResolver
     ResolveAsync(scope, key, ct)

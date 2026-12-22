@@ -97,7 +97,7 @@ public sealed class Scope
         }
     }
 
-    /// <summary>Opens a desk with the facts visible to the specialist.</summary>
+    /// <summary>Opens a desk with the facts visible to the specialist in ordinal name order.</summary>
     /// <param name="who">The specialist's name.</param>
     /// <returns>The specialist's desk.</returns>
     public Desk Desk(string who)
@@ -109,17 +109,21 @@ public sealed class Scope
             {
                 var seenBy = Describe(name).SeenBy;
                 return seenBy is not null && (seenBy.Contains(who) || seenBy.Contains(SeenByAttribute.Everyone));
-            });
+            })
+            .Order(StringComparer.Ordinal);
 
         return OpenDesk(who, names);
     }
 
-    /// <summary>Opens a desk with an explicit list of facts.</summary>
+    /// <summary>Opens a desk with facts in the supplied order.</summary>
     /// <param name="who">The specialist's name.</param>
     /// <param name="facts">The facts on the desk.</param>
     /// <returns>The specialist's desk.</returns>
-    public Desk Desk(string who, params FactKey[] facts) =>
-        OpenDesk(who, facts.Select(fact => fact.Name).Distinct(StringComparer.Ordinal));
+    public Desk Desk(string who, params FactKey[] facts)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        return OpenDesk(who, facts.Select(fact => fact.Name).Where(seen.Add));
+    }
 
     /// <summary>Reads the latest fact on the nearest floor that has it.</summary>
     /// <typeparam name="T">The value type.</typeparam>

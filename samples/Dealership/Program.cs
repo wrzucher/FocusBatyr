@@ -20,24 +20,15 @@ await first.Desk(Roles.Customer).PutAsync(inquiry);
 Console.WriteLine($"Customer: Is the {inquiry.Model} available?");
 
 // FlowBatyr would choose the next specialist and repeat outdated decisions.
-var answer = await AnswerAsync(first.Desk(Roles.Consultant));
-Console.WriteLine($"Consultant: {answer.Value?.Text}");
+ISpecialist consultant = new Consultant();
+ISpecialist supervisor = new Supervisor();
+await consultant.DecideAsync(first.Desk(Roles.Consultant));
+await supervisor.DecideAsync(first.Desk(Roles.Supervisor));
 
-var supervisor = first.Desk(Roles.Supervisor);
-var reviewed = (await supervisor.GetAsync<Answer>())?.Value
-    ?? throw new InvalidOperationException("The consultant's answer is missing.");
-if (!reviewed.Text.Contains('$'))
-{
-    var remark = new Remark("Please include the price.");
-    await supervisor.PutAsync(remark);
-    Console.WriteLine($"Supervisor: {remark.Text}");
-}
-
-while (await first.IsOutdatedAsync(answer))
+while (await first.GetAsync<Answer>() is { } answer && await first.IsOutdatedAsync(answer))
 {
     Console.WriteLine("The answer is outdated.");
-    answer = await AnswerAsync(first.Desk(Roles.Consultant));
-    Console.WriteLine($"Consultant: {answer.Value?.Text}");
+    await consultant.DecideAsync(first.Desk(Roles.Consultant));
 }
 
 var next = client.Open(new Turn("second"));
@@ -55,21 +46,6 @@ if ((await nextConsultant.GetAsync<CatalogRequest>())?.Value is not null)
     var catalog = (await nextConsultant.GetAsync<Catalog>())?.Value
         ?? throw new InvalidOperationException("The local stockroom did not supply a catalog.");
     Console.WriteLine($"Consultant: the catalog contains {string.Join(", ", catalog.Listings.Select(listing => listing.Model))}.");
-}
-
-static async Task<Fact<Answer>> AnswerAsync(Desk desk)
-{
-    var facts = await desk.GetAllAsync();
-    var inquiry = facts.Select(fact => fact.Value).OfType<Inquiry>().Single();
-    var listing = facts.Select(fact => fact.Value).OfType<Listing>().Single();
-    if (inquiry.Model != listing.Model)
-    {
-        return await desk.PutAsync(new Answer("I'll check availability."));
-    }
-
-    var includePrice = facts.Any(fact => fact.Value is Remark);
-    var price = includePrice ? $" for ${listing.Price.ToString("N0", CultureInfo.InvariantCulture)}" : string.Empty;
-    return await desk.PutAsync(new Answer($"The {listing.Model} is available{price}."));
 }
 
 internal static class Roles
@@ -103,6 +79,41 @@ internal sealed record Remark(string Text);
 internal sealed record CatalogRequest(string Text);
 
 internal sealed record Catalog(IReadOnlyList<Listing> Listings);
+
+internal sealed class Consultant : ISpecialist
+{
+    public async Task DecideAsync(Desk desk)
+    {
+        var facts = await desk.GetAllAsync();
+        var inquiry = facts.Select(fact => fact.Value).OfType<Inquiry>().Single();
+        var listing = facts.Select(fact => fact.Value).OfType<Listing>().Single();
+        var text = "I'll check availability.";
+        if (inquiry.Model == listing.Model)
+        {
+            var includePrice = facts.Any(fact => fact.Value is Remark);
+            var price = includePrice ? $" for ${listing.Price.ToString("N0", CultureInfo.InvariantCulture)}" : string.Empty;
+            text = $"The {listing.Model} is available{price}.";
+        }
+
+        await desk.PutAsync(new Answer(text));
+        Console.WriteLine($"Consultant: {text}");
+    }
+}
+
+internal sealed class Supervisor : ISpecialist
+{
+    public async Task DecideAsync(Desk desk)
+    {
+        var answer = (await desk.GetAsync<Answer>())?.Value
+            ?? throw new InvalidOperationException("The consultant's answer is missing.");
+        if (!answer.Text.Contains('$'))
+        {
+            var remark = new Remark("Please include the price.");
+            await desk.PutAsync(remark);
+            Console.WriteLine($"Supervisor: {remark.Text}");
+        }
+    }
+}
 
 internal sealed class CatalogResolver(IReadOnlyList<Listing> inventory) : IFactResolver
 {

@@ -26,9 +26,13 @@
 
 - [IFloor&lt;TParent&gt;](ifloor-5b787b92.md) — Declares the floor type immediately above this floor.
 
+- [ISpecialist](ispecialist.md) — The code, model, or person who makes decisions at a desk.
+
 - [IsolatedAttribute](isolatedattribute.md) — Prevents desks on or below this floor from writing to floors above it.
 
 - [LivesOnAttribute&lt;TFloor&gt;](livesonattribute.md) — Assigns the floor on which decisions for this fact are written.
+
+- [OneOfAttribute&lt;TSource&gt;](oneofattribute.md) — Limits a string property to values in a source fact on the writer's desk.
 
 - [Scope](scope.md) — An opened floor with access to its ancestors' facts and descriptions.
 

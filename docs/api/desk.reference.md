@@ -60,7 +60,7 @@ The current fact or null if it is absent.
 
 #### GetAllAsync
 
-Reads all visible values and records the facts taken from the desk.
+Reads visible values in desk order and records the facts taken in the same order.
 
 [Source](../../src/FocusBatyr/Desk.cs)
 
@@ -70,6 +70,7 @@ The taken facts that have non-null values.
 
 **Requirements**
 
+- V7. `Desk.GetAllAsync` returns facts in ordinal name order on an automatic desk and in the supplied name order on an explicit desk. Decisions of one accumulating name keep their write order within a floor, and `Fact.BasedOn` retains the same order.
 - V5. `Desk.GetAllAsync` returns the available facts on the desk in one read, including all current decisions for a visible accumulating fact.
 - V6. `Desk.GetAllAsync` leaves out facts whose value is `null`. The next `Desk.PutAsync` records those facts as taken in `Fact.BasedOn`.
 - M5. `Desk.GetAllAsync` leaves absent facts out of its result without calling `IFactResolver.ResolveAsync` or raising `Scope.Missing`. — [Source](../../tests/FocusBatyr.Tests/MissingRequirements.cs)
@@ -102,6 +103,17 @@ The new fact.
 - C6. `Desk.PutAsync` on a canceled desk fails without writing the late decision. Facts already written by that desk remain available in history. — [Source](../../tests/FocusBatyr.Tests/CancellationRequirements.cs)
 - P2. When two turns of one client call `Desk.PutAsync` concurrently for an accumulating message on the client floor, both messages are retained. — [Source](../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs)
 - P8. `Desk.PutAsync` cancels a live desk that observed the replaced input, even when the writer opened a scope at the same address in a separate `Scope.Open` call. — [Source](../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs)
+- L1. `Desk.PutAsync` saves a supervisor's remark with an allowed code and rejects a code outside the list by ordinal comparison. A refused write leaves the saved remark and store history unchanged.
+- L2. When a supervisor writes a named remark through `Desk.PutAsync`, the desk can resolve its code list on demand. The decision records the exact list version in `Fact.BasedOn` even when the supervisor did not ask for it.
+- L3. If the source list is outside the supervisor's desk, `Desk.PutAsync` throws `FocusException` naming the supervisor and source fact.
+- L4. If a source list on the supervisor's desk is absent or has a null value, `Desk.PutAsync` throws `FocusException` naming the supervisor and source fact.
+- L5. `Desk.PutAsync` can match a code against the named collection selected by `OneOfAttribute<TSource>.Collection`, using the single string property marked `[Key]` on each item.
+- L6. `Desk.PutAsync` validates a limited code on a nested object, including when the object refers back to itself.
+- L7. `Desk.PutAsync` validates limited decision properties on items inside a collection.
+- L8. When a source has no collection, has several unnamed candidates, names an invalid collection, has an invalid item key, or supplies an empty list, `Desk.PutAsync` throws `FocusException` identifying the limited type and property.
+- L9. `Desk.PutAsync` rejects a non-string property marked with `OneOfAttribute<TSource>` at write time and identifies its type and property.
+- L10. `Desk.PutAsync` accepts a null limited string without reading the source list.
+- L11. `Desk.PutAsync` does not walk the properties of an ordinary decision with no limits.
 - D1. After `AddFocusBatyr` scans a supplied assembly, `Desk.PutAsync` places a class-based fact on the floor declared by its class's `[LivesOn<TFloor>]` attribute. — [Source](../../tests/FocusBatyr.Tests/DescriptionRequirements.cs)
 - D2. After `AddFocusBatyr` scans a supplied assembly, `Desk.PutAsync` places a named fact on the floor declared by the `[LivesOn<TFloor>]` attribute on its `FactKey<T>` field. — [Source](../../tests/FocusBatyr.Tests/DescriptionRequirements.cs)
 - D3. `Desk.PutAsync` keeps only the latest current fact for an undescribed fact on the writing desk's floor. The fact is visible to nobody on an automatically assembled desk. — [Source](../../tests/FocusBatyr.Tests/DescriptionRequirements.cs)
@@ -141,6 +153,17 @@ The new fact.
 - C6. `Desk.PutAsync` on a canceled desk fails without writing the late decision. Facts already written by that desk remain available in history. — [Source](../../tests/FocusBatyr.Tests/CancellationRequirements.cs)
 - P2. When two turns of one client call `Desk.PutAsync` concurrently for an accumulating message on the client floor, both messages are retained. — [Source](../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs)
 - P8. `Desk.PutAsync` cancels a live desk that observed the replaced input, even when the writer opened a scope at the same address in a separate `Scope.Open` call. — [Source](../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs)
+- L1. `Desk.PutAsync` saves a supervisor's remark with an allowed code and rejects a code outside the list by ordinal comparison. A refused write leaves the saved remark and store history unchanged.
+- L2. When a supervisor writes a named remark through `Desk.PutAsync`, the desk can resolve its code list on demand. The decision records the exact list version in `Fact.BasedOn` even when the supervisor did not ask for it.
+- L3. If the source list is outside the supervisor's desk, `Desk.PutAsync` throws `FocusException` naming the supervisor and source fact.
+- L4. If a source list on the supervisor's desk is absent or has a null value, `Desk.PutAsync` throws `FocusException` naming the supervisor and source fact.
+- L5. `Desk.PutAsync` can match a code against the named collection selected by `OneOfAttribute<TSource>.Collection`, using the single string property marked `[Key]` on each item.
+- L6. `Desk.PutAsync` validates a limited code on a nested object, including when the object refers back to itself.
+- L7. `Desk.PutAsync` validates limited decision properties on items inside a collection.
+- L8. When a source has no collection, has several unnamed candidates, names an invalid collection, has an invalid item key, or supplies an empty list, `Desk.PutAsync` throws `FocusException` identifying the limited type and property.
+- L9. `Desk.PutAsync` rejects a non-string property marked with `OneOfAttribute<TSource>` at write time and identifies its type and property.
+- L10. `Desk.PutAsync` accepts a null limited string without reading the source list.
+- L11. `Desk.PutAsync` does not walk the properties of an ordinary decision with no limits.
 - D1. After `AddFocusBatyr` scans a supplied assembly, `Desk.PutAsync` places a class-based fact on the floor declared by its class's `[LivesOn<TFloor>]` attribute. — [Source](../../tests/FocusBatyr.Tests/DescriptionRequirements.cs)
 - D2. After `AddFocusBatyr` scans a supplied assembly, `Desk.PutAsync` places a named fact on the floor declared by the `[LivesOn<TFloor>]` attribute on its `FactKey<T>` field. — [Source](../../tests/FocusBatyr.Tests/DescriptionRequirements.cs)
 - D3. `Desk.PutAsync` keeps only the latest current fact for an undescribed fact on the writing desk's floor. The fact is visible to nobody on an automatically assembled desk. — [Source](../../tests/FocusBatyr.Tests/DescriptionRequirements.cs)

@@ -10,7 +10,7 @@ A specialist's list of available facts and the inputs the specialist took.
 
 - [GetAsync&lt;T&gt;](desk.reference.md#type-focusbatyr-desk-getasync) — Reads one fact on the desk and records it as an input.
 
-- [GetAllAsync](desk.reference.md#type-focusbatyr-desk-getallasync) — Reads all visible values and records the facts taken from the desk.
+- [GetAllAsync](desk.reference.md#type-focusbatyr-desk-getallasync) — Reads visible values in desk order and records the facts taken in the same order.
 
 - [PutAsync&lt;T&gt;](desk.reference.md#type-focusbatyr-desk-putasync-7b7aa6c5) — Records a decision using the value type's fact name.
 
