@@ -40,7 +40,7 @@ The application or FlowBatyr runs `ISpecialist.DecideAsync(Desk)`, and the speci
 
 ## Staleness and cancellation
 
-`Scope.IsOutdatedAsync(fact)` checks the author's direct inputs for a new version or a filled slot written by someone else. FlowBatyr, a separate library, refreshes inputs and walks the chain one step at a time.
+`Scope.UnseenAsync(fact)` returns changes by other authors to the decision's direct inputs, including unseen accumulated items. A returned fact with a null value records a withdrawal. `Scope.IsOutdatedAsync(fact)` and desk cancellation use the same check. FlowBatyr refreshes inputs and walks the chain one step at a time.
 
 Pass `Desk.Token` to the specialist's work. A changed input can cancel the desk, and a canceled desk rejects writes. `Desk.Cancel()` cancels that desk. `Scope.Cancel()` cancels the scope and everything below it.
 
@@ -82,6 +82,7 @@ Scope
     IReadOnlyList<Fact<T>> GetAllAsync<T>(key?)
     Fact? FindAsync(id)
     bool IsOutdatedAsync(fact)
+    IReadOnlyList<Fact> UnseenAsync(fact)
     event Missing(desk, key)
     CancellationToken Token
     Cancel()

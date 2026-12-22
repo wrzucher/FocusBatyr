@@ -556,6 +556,22 @@
                 "summary": "S3. When `IFactStore.SaveAsync` fails, `Desk.PutAsync` fails and the unsaved decision does not become visible.",
                 "remarks": ""
               }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_new_client_note_cancels_the_waiting_consultants_desk",
+                "name": "A_new_client_note_cancels_the_waiting_consultants_desk",
+                "summary": "O11. `Desk.PutAsync` on a still-open desk is rejected after an unseen item is added to an observed accumulating input on a farther floor.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.The_latest_note_can_cancel_a_desk_without_loading_history",
+                "name": "The_latest_note_can_cancel_a_desk_without_loading_history",
+                "summary": "O16. A write through `Desk.PutAsync` cancels a desk with an unseen accumulating input without reading the input's full history when the latest record proves the change.",
+                "remarks": ""
+              }
             }
           ],
           "raises": []
@@ -845,6 +861,22 @@
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_failed_save_leaves_the_previous_answer_visible",
                 "name": "A_failed_save_leaves_the_previous_answer_visible",
                 "summary": "S3. When `IFactStore.SaveAsync` fails, `Desk.PutAsync` fails and the unsaved decision does not become visible.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_new_client_note_cancels_the_waiting_consultants_desk",
+                "name": "A_new_client_note_cancels_the_waiting_consultants_desk",
+                "summary": "O11. `Desk.PutAsync` on a still-open desk is rejected after an unseen item is added to an observed accumulating input on a farther floor.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.The_latest_note_can_cancel_a_desk_without_loading_history",
+                "name": "The_latest_note_can_cancel_a_desk_without_loading_history",
+                "summary": "O16. A write through `Desk.PutAsync` cancels a desk with an unseen accumulating input without reading the input's full history when the latest record proves the change.",
                 "remarks": ""
               }
             }
@@ -2415,6 +2447,127 @@
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_saved_empty_slot_still_makes_the_answer_outdated_after_restart",
                 "name": "A_saved_empty_slot_still_makes_the_answer_outdated_after_restart",
                 "summary": "S7. After reopening the same `ScopeAddress` from persistent storage, `Scope.IsOutdatedAsync` still reports a decision as outdated when a previously empty input now has a fact. The saved `StoredFact.BasedOn` preserves that empty slot alongside references to actual facts.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.An_unseen_buyer_message_counts_even_after_the_consultants_message",
+                "name": "An_unseen_buyer_message_counts_even_after_the_consultants_message",
+                "summary": "O9. `Scope.IsOutdatedAsync` reports an answer as outdated when an unseen buyer message precedes a newer message written by the answer's own author.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_new_client_note_makes_the_turn_answer_outdated",
+                "name": "A_new_client_note_makes_the_turn_answer_outdated",
+                "summary": "O10. `Scope.IsOutdatedAsync` reports an answer as outdated when an accumulating input gains an unseen item on a farther floor while the nearer floor's latest item stays the same.",
+                "remarks": ""
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.UnseenAsync(FocusBatyr.Fact)",
+            "name": "UnseenAsync",
+            "summary": "Returns the current replacements and accumulating items the decision's author did not take.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "fact",
+              "type": {
+                "name": "Fact",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": "The decision to check against this scope."
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "Fact",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "The unseen facts in direct input order, with their own direct inputs restored.",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_replacement_keeps_its_direct_inputs_in_the_unseen_list",
+                "name": "A_replacement_keeps_its_direct_inputs_in_the_unseen_list",
+                "summary": "O5. `Scope.UnseenAsync` returns the replacement of a single current input with its own direct inputs restored.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.The_unseen_list_includes_the_promotion_that_filled_an_empty_slot",
+                "name": "The_unseen_list_includes_the_promotion_that_filled_an_empty_slot",
+                "summary": "O6. `Scope.UnseenAsync` returns a fact from another author that fills a recorded empty slot.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_withdrawn_promotion_is_reported_as_a_null_valued_fact",
+                "name": "A_withdrawn_promotion_is_reported_as_a_null_valued_fact",
+                "summary": "O7. `Scope.UnseenAsync` returns the current null-valued fact when another author withdraws a direct input.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_current_answer_has_no_unseen_inputs",
+                "name": "A_current_answer_has_no_unseen_inputs",
+                "summary": "O8. `Scope.UnseenAsync` returns an empty list for a current decision, and `Scope.IsOutdatedAsync` returns false for it.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_single_message_read_does_not_count_preceding_messages_as_unseen",
+                "name": "A_single_message_read_does_not_count_preceding_messages_as_unseen",
+                "summary": "O12. After `Desk.GetAsync` takes only the latest item of an accumulating input, `Scope.UnseenAsync` excludes the earlier items on its floor and returns new items from other authors.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.Restoring_a_decision_preserves_slot_and_floor_order_of_unseen_facts",
+                "name": "Restoring_a_decision_preserves_slot_and_floor_order_of_unseen_facts",
+                "summary": "O13. `Scope.UnseenAsync` returns the same ordered facts for a decision restored from a shared store through a fresh root.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.Untaken_floors_use_the_taken_floor_and_its_earliest_item",
+                "name": "Untaken_floors_use_the_taken_floor_and_its_earliest_item",
+                "summary": "O14. For an accumulating input on a floor the author did not take from, `Scope.UnseenAsync` includes all otherwise unseen items nearer than the nearest taken floor and only items created after the earliest taken item on farther floors.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_backdated_note_saved_after_the_taken_note_is_unseen",
+                "name": "A_backdated_note_saved_after_the_taken_note_is_unseen",
+                "summary": "O15. On a floor with a taken item, `Scope.UnseenAsync` uses append order even when an unseen item was created before the taken item.",
                 "remarks": ""
               }
             }

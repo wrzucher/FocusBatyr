@@ -87,6 +87,18 @@ Flow refreshes each specialist's derived inputs before checking that specialist'
 - **O2.** `Scope.IsOutdatedAsync` reports a decision as outdated when another author replaces a direct input with a new decision, even if its value is equal.
 - **O3.** `Scope.IsOutdatedAsync` keeps a decision current when only an input of one of its direct inputs has changed. It reports the decision as outdated once that direct input is replaced.
 - **O4.** `Scope.IsOutdatedAsync` ignores a replacement of a direct input when the replacing fact's author is the decision's own author.
+- **O5.** `Scope.UnseenAsync` returns the replacement of a single current input with its own direct inputs restored.
+- **O6.** `Scope.UnseenAsync` returns a fact from another author that fills a recorded empty slot.
+- **O7.** `Scope.UnseenAsync` returns the current null-valued fact when another author withdraws a direct input.
+- **O8.** `Scope.UnseenAsync` returns an empty list for a current decision, and `Scope.IsOutdatedAsync` returns false for it.
+- **O9.** `Scope.IsOutdatedAsync` reports an answer as outdated when an unseen buyer message precedes a newer message written by the answer's own author.
+- **O10.** `Scope.IsOutdatedAsync` reports an answer as outdated when an accumulating input gains an unseen item on a farther floor while the nearer floor's latest item stays the same.
+- **O11.** `Desk.PutAsync` on a still-open desk is rejected after an unseen item is added to an observed accumulating input on a farther floor.
+- **O12.** After `Desk.GetAsync` takes only the latest item of an accumulating input, `Scope.UnseenAsync` excludes the earlier items on its floor and returns new items from other authors.
+- **O13.** `Scope.UnseenAsync` returns the same ordered facts for a decision restored from a shared store through a fresh root.
+- **O14.** For an accumulating input on a floor the author did not take from, `Scope.UnseenAsync` includes all otherwise unseen items nearer than the nearest taken floor and only items created after the earliest taken item on farther floors.
+- **O15.** On a floor with a taken item, `Scope.UnseenAsync` uses append order even when an unseen item was created before the taken item.
+- **O16.** A write through `Desk.PutAsync` cancels a desk with an unseen accumulating input without reading the input's full history when the latest record proves the change.
 
 ## C. Cancellation
 

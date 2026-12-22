@@ -133,7 +133,7 @@ public sealed class Desk
 
         var pending = Volatile.Read(ref resolving);
         var inputs = Volatile.Read(ref taken).Where(input => (name is null || input.Name == name) && !pending.ContainsKey(input.Name));
-        if (await scope.InputsChangedAsync(inputs, Who).ConfigureAwait(false))
+        if (await scope.HasUnseenAsync(inputs, Who).ConfigureAwait(false))
         {
             Cancel();
         }
