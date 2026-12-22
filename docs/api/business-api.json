@@ -383,6 +383,94 @@
             },
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.A_refused_code_cannot_replace_an_allowed_remark",
+                "name": "A_refused_code_cannot_replace_an_allowed_remark",
+                "summary": "L1. `Desk.PutAsync` saves a supervisor's remark with an allowed code and rejects a code outside the list by ordinal comparison. A refused write leaves the saved remark and store history unchanged.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.A_named_remark_records_the_code_book_supplied_by_the_resolver",
+                "name": "A_named_remark_records_the_code_book_supplied_by_the_resolver",
+                "summary": "L2. When a supervisor writes a named remark through `Desk.PutAsync`, the desk can resolve its code list on demand. The decision records the exact list version in `Fact.BasedOn` even when the supervisor did not ask for it.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.A_supervisor_cannot_use_a_code_book_outside_the_desk",
+                "name": "A_supervisor_cannot_use_a_code_book_outside_the_desk",
+                "summary": "L3. If the source list is outside the supervisor's desk, `Desk.PutAsync` throws `FocusException` naming the supervisor and source fact.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.An_absent_or_null_code_book_cannot_authorize_a_remark",
+                "name": "An_absent_or_null_code_book_cannot_authorize_a_remark",
+                "summary": "L4. If a source list on the supervisor's desk is absent or has a null value, `Desk.PutAsync` throws `FocusException` naming the supervisor and source fact.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.A_named_collection_supplies_codes_from_keyed_items",
+                "name": "A_named_collection_supplies_codes_from_keyed_items",
+                "summary": "L5. `Desk.PutAsync` can match a code against the named collection selected by `OneOfAttribute<TSource>.Collection`, using the single string property marked `[Key]` on each item.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.A_nested_limit_is_checked_even_when_details_can_refer_back_to_themselves",
+                "name": "A_nested_limit_is_checked_even_when_details_can_refer_back_to_themselves",
+                "summary": "L6. `Desk.PutAsync` validates a limited code on a nested object, including when the object refers back to itself.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.Every_remark_in_a_batch_is_checked_before_the_batch_is_saved",
+                "name": "Every_remark_in_a_batch_is_checked_before_the_batch_is_saved",
+                "summary": "L7. `Desk.PutAsync` validates limited decision properties on items inside a collection.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.Incorrect_code_book_shapes_identify_the_limited_property_at_write_time",
+                "name": "Incorrect_code_book_shapes_identify_the_limited_property_at_write_time",
+                "summary": "L8. When a source has no collection, has several unnamed candidates, names an invalid collection, has an invalid item key, or supplies an empty list, `Desk.PutAsync` throws `FocusException` identifying the limited type and property.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.A_limit_on_a_non_string_property_is_rejected_when_written",
+                "name": "A_limit_on_a_non_string_property_is_rejected_when_written",
+                "summary": "L9. `Desk.PutAsync` rejects a non-string property marked with `OneOfAttribute<TSource>` at write time and identifies its type and property.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.A_null_code_is_saved_without_consulting_the_code_book",
+                "name": "A_null_code_is_saved_without_consulting_the_code_book",
+                "summary": "L10. `Desk.PutAsync` accepts a null limited string without reading the source list.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.An_ordinary_review_does_not_read_its_properties_when_saved",
+                "name": "An_ordinary_review_does_not_read_its_properties_when_saved",
+                "summary": "L11. `Desk.PutAsync` does not walk the properties of an ordinary decision with no limits.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DescriptionRequirements.A_class_attribute_places_messages_on_the_client_floor",
                 "name": "A_class_attribute_places_messages_on_the_client_floor",
                 "summary": "D1. After `AddFocusBatyr` scans a supplied assembly, `Desk.PutAsync` places a class-based fact on the floor declared by its class's `[LivesOn<TFloor>]` attribute.",
@@ -582,6 +670,94 @@
                 "summary": "P8. `Desk.PutAsync` cancels a live desk that observed the replaced input, even when the writer opened a scope at the same address in a separate `Scope.Open` call.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.A_refused_code_cannot_replace_an_allowed_remark",
+                "name": "A_refused_code_cannot_replace_an_allowed_remark",
+                "summary": "L1. `Desk.PutAsync` saves a supervisor's remark with an allowed code and rejects a code outside the list by ordinal comparison. A refused write leaves the saved remark and store history unchanged.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.A_named_remark_records_the_code_book_supplied_by_the_resolver",
+                "name": "A_named_remark_records_the_code_book_supplied_by_the_resolver",
+                "summary": "L2. When a supervisor writes a named remark through `Desk.PutAsync`, the desk can resolve its code list on demand. The decision records the exact list version in `Fact.BasedOn` even when the supervisor did not ask for it.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.A_supervisor_cannot_use_a_code_book_outside_the_desk",
+                "name": "A_supervisor_cannot_use_a_code_book_outside_the_desk",
+                "summary": "L3. If the source list is outside the supervisor's desk, `Desk.PutAsync` throws `FocusException` naming the supervisor and source fact.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.An_absent_or_null_code_book_cannot_authorize_a_remark",
+                "name": "An_absent_or_null_code_book_cannot_authorize_a_remark",
+                "summary": "L4. If a source list on the supervisor's desk is absent or has a null value, `Desk.PutAsync` throws `FocusException` naming the supervisor and source fact.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.A_named_collection_supplies_codes_from_keyed_items",
+                "name": "A_named_collection_supplies_codes_from_keyed_items",
+                "summary": "L5. `Desk.PutAsync` can match a code against the named collection selected by `OneOfAttribute<TSource>.Collection`, using the single string property marked `[Key]` on each item.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.A_nested_limit_is_checked_even_when_details_can_refer_back_to_themselves",
+                "name": "A_nested_limit_is_checked_even_when_details_can_refer_back_to_themselves",
+                "summary": "L6. `Desk.PutAsync` validates a limited code on a nested object, including when the object refers back to itself.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.Every_remark_in_a_batch_is_checked_before_the_batch_is_saved",
+                "name": "Every_remark_in_a_batch_is_checked_before_the_batch_is_saved",
+                "summary": "L7. `Desk.PutAsync` validates limited decision properties on items inside a collection.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.Incorrect_code_book_shapes_identify_the_limited_property_at_write_time",
+                "name": "Incorrect_code_book_shapes_identify_the_limited_property_at_write_time",
+                "summary": "L8. When a source has no collection, has several unnamed candidates, names an invalid collection, has an invalid item key, or supplies an empty list, `Desk.PutAsync` throws `FocusException` identifying the limited type and property.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.A_limit_on_a_non_string_property_is_rejected_when_written",
+                "name": "A_limit_on_a_non_string_property_is_rejected_when_written",
+                "summary": "L9. `Desk.PutAsync` rejects a non-string property marked with `OneOfAttribute<TSource>` at write time and identifies its type and property.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.A_null_code_is_saved_without_consulting_the_code_book",
+                "name": "A_null_code_is_saved_without_consulting_the_code_book",
+                "summary": "L10. `Desk.PutAsync` accepts a null limited string without reading the source list.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.An_ordinary_review_does_not_read_its_properties_when_saved",
+                "name": "An_ordinary_review_does_not_read_its_properties_when_saved",
+                "summary": "L11. `Desk.PutAsync` does not walk the properties of an ordinary decision with no limits.",
+                "remarks": ""
               }
             },
             {
@@ -1562,6 +1738,66 @@
             "name": "void",
             "arguments": [],
             "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "OneOfAttribute&lt;TSource&gt;",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.OneOfAttribute`1",
+        "name": "OneOfAttribute&lt;TSource&gt;",
+        "summary": "Limits a string property to values in a source fact on the writer's desk.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/OneOfAttribute.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.OneOfAttribute`1.#ctor(System.String)",
+            "name": "OneOfAttribute",
+            "summary": "Limits a string property to values in a source fact on the writer's desk.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/OneOfAttribute.cs"
+          },
+          "parameters": [
+            {
+              "name": "collection",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": "?"
+              },
+              "description": "The collection property to read when the source has several collections."
+            }
+          ],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.OneOfAttribute`1.Collection",
+            "name": "Collection",
+            "summary": "Gets the source collection property's name, if specified.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/OneOfAttribute.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "string",
+            "arguments": [],
+            "suffix": "?"
           },
           "returns": "",
           "requirements": [],

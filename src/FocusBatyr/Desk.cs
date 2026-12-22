@@ -31,9 +31,15 @@ public sealed class Desk
     /// <typeparam name="T">The value type.</typeparam>
     /// <param name="key">The named fact key, when reading by name.</param>
     /// <returns>The current fact or null if it is absent.</returns>
-    public async Task<Fact<T>?> GetAsync<T>(FactKey<T>? key = null)
+    public Task<Fact<T>?> GetAsync<T>(FactKey<T>? key = null)
     {
         FactKey requested = (FactKey?)key ?? (FactKey)typeof(T);
+        return TakeAsync(requested, static fact => fact.As<T>());
+    }
+
+    private async Task<TFact?> TakeAsync<TFact>(FactKey requested, Func<Fact, TFact> convert)
+        where TFact : Fact
+    {
         var name = requested.Name;
         if (!names.Contains(name, StringComparer.Ordinal))
         {
@@ -48,7 +54,7 @@ public sealed class Desk
             ImmutableInterlocked.Update(ref resolving, (pending, slot) => pending.SetItem(slot, pending.GetValueOrDefault(slot) + 1), name);
         }
 
-        Fact<T>? typed;
+        TFact? typed;
         try
         {
             if (resolver is not null)
@@ -57,7 +63,7 @@ public sealed class Desk
                 fact = await scope.ReadLatestAsync(name, Token).ConfigureAwait(false);
             }
 
-            typed = fact?.As<T>();
+            typed = fact is null ? null : convert(fact);
             if (typed is null)
             {
                 scope.ReportMissing(this, requested);
@@ -148,7 +154,41 @@ public sealed class Desk
     private Task<Fact<T>> WriteAsync<T>(string name, T? value)
     {
         Token.ThrowIfCancellationRequested();
-        var fact = new Fact<T>(Guid.NewGuid(), name, value, Who, DateTimeOffset.UtcNow, Volatile.Read(ref taken));
+        return value is not null && OneOfValidation.NeedsValidation(value.GetType())
+            ? ValidateAndWriteAsync(name, value)
+            : SaveAsync(name, value, Volatile.Read(ref taken));
+    }
+
+    private async Task<Fact<T>> ValidateAndWriteAsync<T>(string name, T value)
+    {
+        var sources = await OneOfValidation.ValidateAsync(value!, TakeLimitSourceAsync).ConfigureAwait(false);
+        Token.ThrowIfCancellationRequested();
+        var inputs = Volatile.Read(ref taken);
+        foreach (var source in sources)
+        {
+            if (!inputs.Any(input => input.Name == source.Name && input.Id == source.Id))
+            {
+                inputs = inputs.RemoveAll(input => input.Name == source.Name).Add(source.WithoutInputs());
+            }
+        }
+
+        return await SaveAsync(name, value, inputs).ConfigureAwait(false);
+    }
+
+    private async Task<Fact> TakeLimitSourceAsync(Type source)
+    {
+        var fact = await TakeAsync((FactKey)source, static input => input).ConfigureAwait(false);
+        if (fact?.Value is { } value && source.IsInstanceOfType(value))
+        {
+            return fact;
+        }
+
+        throw new FocusException($"Fact '{source.Name}' has no value of that type on the desk of '{Who}'.");
+    }
+
+    private Task<Fact<T>> SaveAsync<T>(string name, T? value, IReadOnlyList<Fact> inputs)
+    {
+        var fact = new Fact<T>(Guid.NewGuid(), name, value, Who, DateTimeOffset.UtcNow, inputs);
         return scope.WriteAsync(fact, Token);
     }
 }

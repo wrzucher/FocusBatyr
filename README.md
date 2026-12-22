@@ -24,8 +24,11 @@ Put attributes on the type of a fact's value or on a `FactKey<T>` field. Use a k
 - `[Accumulates]` keeps every decision on the floor. By default, the latest decision is current and earlier versions are available by ID.
 - `[SeenBy(who…)]` selects the specialists who see a fact on an automatically assembled desk. Without a visibility setting, the fact appears on no automatic desk.
 - `[Isolated]` prevents desks on or below that floor from writing above it.
+- `[OneOf<TSource>]` on a string property limits it to a list from a fact visible on the writer's desk. Both `PutAsync` overloads check it, and `BasedOn` records the list version used.
 
 Use `Scope.Declare` to describe a new fact or override settings for a scope, for example `turn.Declare(nameof(Answer), seenBy: ["consultant", "supervisor"])`. The nearest supplied setting wins.
+
+A list can contain strings or items with one string property marked `[Key]`. Use `[OneOf<TSource>("CollectionName")]` to select a collection by name. Null string values pass the check.
 
 ## Work at a desk
 
@@ -61,6 +64,7 @@ Attributes
     [Accumulates]
     [SeenBy(who...)]             SeenByAttribute.Everyone for all specialists
     [Isolated]
+    [OneOf<TSource>(collection?)]
 
 IFloor
     string Key

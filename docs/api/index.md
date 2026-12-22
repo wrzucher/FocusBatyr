@@ -32,6 +32,8 @@
 
 - [LivesOnAttribute&lt;TFloor&gt;](livesonattribute.md) — Assigns the floor on which decisions for this fact are written.
 
+- [OneOfAttribute&lt;TSource&gt;](oneofattribute.md) — Limits a string property to values in a source fact on the writer's desk.
+
 - [Scope](scope.md) — An opened floor with access to its ancestors' facts and descriptions.
 
 - [ScopeAddress](scopeaddress.md) — Identifies a floor by the names and keys from the top floor to that floor.

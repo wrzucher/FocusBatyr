@@ -150,3 +150,19 @@ Flow serializes writes within a turn. Different turns and clients can run concur
 <!-- ticket 8 -->
 
 - **T1.** An `ISpecialist.DecideAsync` given only its desk can put several decisions. Each records `Desk.Who` as the author and the inputs the specialist took.
+
+## L. Decisions limited to a list
+
+<!-- ticket 9 -->
+
+- **L1.** `Desk.PutAsync` saves a supervisor's remark with an allowed code and rejects a code outside the list by ordinal comparison. A refused write leaves the saved remark and store history unchanged.
+- **L2.** When a supervisor writes a named remark through `Desk.PutAsync`, the desk can resolve its code list on demand. The decision records the exact list version in `Fact.BasedOn` even when the supervisor did not ask for it.
+- **L3.** If the source list is outside the supervisor's desk, `Desk.PutAsync` throws `FocusException` naming the supervisor and source fact.
+- **L4.** If a source list on the supervisor's desk is absent or has a null value, `Desk.PutAsync` throws `FocusException` naming the supervisor and source fact.
+- **L5.** `Desk.PutAsync` can match a code against the named collection selected by `OneOfAttribute<TSource>.Collection`, using the single string property marked `[Key]` on each item.
+- **L6.** `Desk.PutAsync` validates a limited code on a nested object, including when the object refers back to itself.
+- **L7.** `Desk.PutAsync` validates limited decision properties on items inside a collection.
+- **L8.** When a source has no collection, has several unnamed candidates, names an invalid collection, has an invalid item key, or supplies an empty list, `Desk.PutAsync` throws `FocusException` identifying the limited type and property.
+- **L9.** `Desk.PutAsync` rejects a non-string property marked with `OneOfAttribute<TSource>` at write time and identifies its type and property.
+- **L10.** `Desk.PutAsync` accepts a null limited string without reading the source list.
+- **L11.** `Desk.PutAsync` does not walk the properties of an ordinary decision with no limits.
