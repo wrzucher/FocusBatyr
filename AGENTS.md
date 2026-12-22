@@ -4,6 +4,8 @@ This repository is public. Commits, tests, examples and documents must not conta
 email addresses, tokens, or names and code from private repositories. Examples use fictional domains.
 
 - Everything is in English: code, comments, tests, documents.
+- [docs/main-vision.md](docs/main-vision.md) is written by the product owner only, by hand, in Russian. Never edit it,
+  not even its formatting and not even when asked. This rule comes before all others.
 - .NET 10, `Nullable` enabled, warnings as errors. Delivery requires passing `dotnet build` and `dotnet test`.
 - The library depends on the .NET base library and `Microsoft.Extensions.DependencyInjection.Abstractions` only.
   No model client, no template engine, no storage, no DI container inside.
