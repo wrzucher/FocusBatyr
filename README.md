@@ -36,6 +36,8 @@ Open a desk with `turn.Desk("consultant")` to use the visibility settings, or pa
 
 Automatic desks order facts by ordinal name, and explicit desks use the supplied order. Accumulating facts keep their write order within each floor. `BasedOn` preserves the order of a bulk read.
 
+`Desk.ChangesAsync(ct)` lets a screen display untaken cards in desk order and follow writes within the process. A write wakes screens on its home floor and below. Pass a separate desk to the specialist writing a decision. A null-valued card removes a previously known card. Scope cancellation closes the stream, caller cancellation throws, and desk cancellation leaves the stream running.
+
 The application or FlowBatyr runs `ISpecialist.DecideAsync(Desk)`, and the specialist can record any number of decisions using `Desk.Token` for cancellation.
 
 ## Staleness and cancellation
@@ -92,6 +94,7 @@ Desk
     string Who
     Fact<T>? GetAsync<T>(key?)
     IReadOnlyList<Fact> GetAllAsync()
+    IAsyncEnumerable<Fact> ChangesAsync(ct?)
     Fact<T> PutAsync<T>(value)
     Fact<T> PutAsync<T>(key, value)
     CancellationToken Token

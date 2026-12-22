@@ -286,6 +286,176 @@
         },
         {
           "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Desk.ChangesAsync(System.Threading.CancellationToken)",
+            "name": "ChangesAsync",
+            "summary": "Streams the cards not yet taken and follows their changes within this process.",
+            "remarks": "The watch survives desk cancellation. Canceling its scope ends the stream normally.",
+            "sourceFile": "../../src/FocusBatyr/Desk.cs"
+          },
+          "parameters": [
+            {
+              "name": "ct",
+              "type": {
+                "name": "CancellationToken",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": "A token that ends the stream with System.OperationCanceledException."
+            }
+          ],
+          "returnType": {
+            "name": "IAsyncEnumerable",
+            "arguments": [
+              {
+                "name": "Fact",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "The cards in desk order on each read, including withdrawals of known cards.",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.A_fresh_screen_shows_the_desk_in_its_given_order",
+                "name": "A_fresh_screen_shows_the_desk_in_its_given_order",
+                "summary": "W1. `Desk.ChangesAsync` first returns the current cards on a fresh desk in desk order.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.A_screen_skips_a_card_already_taken_at_its_desk",
+                "name": "A_screen_skips_a_card_already_taken_at_its_desk",
+                "summary": "W2. `Desk.ChangesAsync` first returns the current cards the specialist has yet to take.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.The_screen_follows_a_replacement_new_card_and_withdrawal",
+                "name": "The_screen_follows_a_replacement_new_card_and_withdrawal",
+                "summary": "W3. `Desk.ChangesAsync` follows a changed card, a newly available card, and a withdrawal of a card it has shown.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.A_screen_shows_the_specialists_own_initial_card_and_later_edit",
+                "name": "A_screen_shows_the_specialists_own_initial_card_and_later_edit",
+                "summary": "W4. `Desk.ChangesAsync` returns the specialist's own cards both at the start and after a new write.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.Only_a_known_single_card_is_withdrawn_and_it_is_shown_once",
+                "name": "Only_a_known_single_card_is_withdrawn_and_it_is_shown_once",
+                "summary": "W5. `Desk.ChangesAsync` returns a withdrawal once for a card already taken or shown. Null items of accumulating facts and withdrawals of unknown cards are omitted.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.Showing_a_change_does_not_allow_the_draft_to_save_a_late_answer",
+                "name": "Showing_a_change_does_not_allow_the_draft_to_save_a_late_answer",
+                "summary": "W6. When `Desk.ChangesAsync` reports a change to a draft's inputs, the draft's late write is still refused. The canceled draft can start another watch.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.A_screen_card_never_becomes_an_input_to_the_consultants_answer",
+                "name": "A_screen_card_never_becomes_an_input_to_the_consultants_answer",
+                "summary": "W7. Showing a card through `Desk.ChangesAsync` leaves the desk's recorded inputs and token as they were.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.A_write_during_the_first_read_reaches_the_screen_without_another_write",
+                "name": "A_write_during_the_first_read_reaches_the_screen_without_another_write",
+                "summary": "W8. `Desk.ChangesAsync` delivers the latest value when a write lands during an earlier read of that card.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.Parallel_stockroom_writes_reach_every_screens_final_card",
+                "name": "Parallel_stockroom_writes_reach_every_screens_final_card",
+                "summary": "W9. Concurrent `Desk.ChangesAsync` watches on the same desk and on different desks independently receive the final cards after parallel writes.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.An_active_screen_keeps_its_desk_alive_and_releases_it_when_closed",
+                "name": "An_active_screen_keeps_its_desk_alive_and_releases_it_when_closed",
+                "summary": "W10. An active `Desk.ChangesAsync` watch keeps its desk and scope alive through garbage collection, and they are collectible after the watch ends.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.Canceling_the_screen_request_throws_a_cancellation_exception",
+                "name": "Canceling_the_screen_request_throws_a_cancellation_exception",
+                "summary": "W11. Canceling the caller's token ends `Desk.ChangesAsync` with `OperationCanceledException`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.Canceling_the_turn_ends_its_screen_normally",
+                "name": "Canceling_the_turn_ends_its_screen_normally",
+                "summary": "W12. Canceling the scope ends `Desk.ChangesAsync` normally.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.Canceling_an_individual_desk_does_not_close_its_screen",
+                "name": "Canceling_an_individual_desk_does_not_close_its_screen",
+                "summary": "W13. Canceling the desk alone leaves its `Desk.ChangesAsync` watch running.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.A_screen_leaves_an_absent_card_without_asking_the_resolver",
+                "name": "A_screen_leaves_an_absent_card_without_asking_the_resolver",
+                "summary": "W14. `Desk.ChangesAsync` leaves absent cards out without calling the resolver or raising `Missing`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.A_stock_write_leaves_other_screens_idle_and_a_shared_promotion_wakes_them",
+                "name": "A_stock_write_leaves_other_screens_idle_and_a_shared_promotion_wakes_them",
+                "summary": "W15. A stock write for one client causes no store reads by another client's `Desk.ChangesAsync` screen. A promotion written on their shared company floor wakes the screen.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
             "id": "A:FocusBatyr|M:FocusBatyr.Desk.PutAsync``1(``0)",
             "name": "PutAsync&lt;T&gt;",
             "summary": "Records a decision using the value type's fact name.",

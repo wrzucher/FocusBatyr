@@ -16,6 +16,8 @@ public sealed class Scope
         ImmutableDictionary.Create<string, Description>(StringComparer.Ordinal);
     private int canceling;
     private long changes;
+    private TaskCompletionSource? watchSignal;
+    private ImmutableDictionary<WatchRegistration, Desk> activeWatches = ImmutableDictionary<WatchRegistration, Desk>.Empty;
 
     internal Scope(IFactStore store, IFactResolver? resolver)
     {
@@ -203,6 +205,31 @@ public sealed class Scope
         return version;
     }
 
+    internal IDisposable KeepWatchAlive(Desk desk)
+    {
+        var root = this;
+        while (root.parent is { } ancestor)
+        {
+            root = ancestor;
+        }
+
+        var registration = new WatchRegistration(root);
+        ImmutableInterlocked.TryAdd(ref root.activeWatches, registration, desk);
+        return registration;
+    }
+
+    internal Task NextWatchChange()
+    {
+        var current = Volatile.Read(ref watchSignal);
+        if (current is not null)
+        {
+            return current.Task;
+        }
+
+        var signal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        return (Interlocked.CompareExchange(ref watchSignal, signal, null) ?? signal).Task;
+    }
+
     internal void ReportMissing(Desk desk, FactKey key)
     {
         foreach (var scope in AncestorsAndSelf())
@@ -355,7 +382,15 @@ public sealed class Scope
         await store.SaveAsync(home.address, record, ct).ConfigureAwait(false);
         // Readers that finish taking an input after notification can detect the overlapping save.
         Interlocked.Increment(ref home.changes);
-        await home.CancelChangedDesksAsync(fact.Name).ConfigureAwait(false);
+        try
+        {
+            await home.CancelChangedDesksAsync(fact.Name).ConfigureAwait(false);
+        }
+        finally
+        {
+            home.SignalWatches();
+        }
+
         return fact;
     }
 
@@ -489,6 +524,19 @@ public sealed class Scope
         }
     }
 
+    private void SignalWatches()
+    {
+        // Fan out the write so a watch never has to wait on an ancestor.
+        Interlocked.Exchange(ref watchSignal, null)?.TrySetResult();
+        foreach (var reference in Volatile.Read(ref children).Items.Values)
+        {
+            if (reference.TryGetTarget(out var child))
+            {
+                child.SignalWatches();
+            }
+        }
+    }
+
     private Scope FindHome(string name, Type? livesOn)
     {
         if (livesOn is null)
@@ -532,6 +580,11 @@ public sealed class Scope
         {
             yield return scope;
         }
+    }
+
+    private sealed class WatchRegistration(Scope root) : IDisposable
+    {
+        public void Dispose() => ImmutableInterlocked.TryRemove(ref root.activeWatches, this, out _);
     }
 
     private sealed record ChildCache(

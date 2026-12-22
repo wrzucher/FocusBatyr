@@ -178,3 +178,26 @@ Flow serializes writes within a turn. Different turns and clients can run concur
 - **L9.** `Desk.PutAsync` rejects a non-string property marked with `OneOfAttribute<TSource>` at write time and identifies its type and property.
 - **L10.** `Desk.PutAsync` accepts a null limited string without reading the source list.
 - **L11.** `Desk.PutAsync` does not walk the properties of an ordinary decision with no limits.
+
+## W. Watching a desk
+
+<!-- ticket 11 -->
+
+- **W1.** `Desk.ChangesAsync` first returns the current cards on a fresh desk in desk order.
+- **W2.** `Desk.ChangesAsync` first returns the current cards the specialist has yet to take.
+- **W3.** `Desk.ChangesAsync` follows a changed card, a newly available card, and a withdrawal of a card it has shown.
+- **W4.** `Desk.ChangesAsync` returns the specialist's own cards both at the start and after a new write.
+- **W5.** `Desk.ChangesAsync` returns a withdrawal once for a card already taken or shown. Null items of accumulating facts and withdrawals of unknown cards are omitted.
+- **W6.** When `Desk.ChangesAsync` reports a change to a draft's inputs, the draft's late write is still refused. The canceled draft can start another watch.
+- **W7.** Showing a card through `Desk.ChangesAsync` leaves the desk's recorded inputs and token as they were.
+- **W8.** `Desk.ChangesAsync` delivers the latest value when a write lands during an earlier read of that card.
+- **W9.** Concurrent `Desk.ChangesAsync` watches on the same desk and on different desks independently receive the final cards after parallel writes.
+- **W10.** An active `Desk.ChangesAsync` watch keeps its desk and scope alive through garbage collection, and they are collectible after the watch ends.
+- **W11.** Canceling the caller's token ends `Desk.ChangesAsync` with `OperationCanceledException`.
+- **W12.** Canceling the scope ends `Desk.ChangesAsync` normally.
+- **W13.** Canceling the desk alone leaves its `Desk.ChangesAsync` watch running.
+- **W14.** `Desk.ChangesAsync` leaves absent cards out without calling the resolver or raising `Missing`.
+
+<!-- ticket 12 -->
+
+- **W15.** A stock write for one client causes no store reads by another client's `Desk.ChangesAsync` screen. A promotion written on their shared company floor wakes the screen.
