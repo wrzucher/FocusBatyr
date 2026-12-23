@@ -36,6 +36,12 @@ Words used below
 - **D6.** `Scope.Declare` throws `FocusException` on a second description of the same fact on the same floor.
 - **D7.** With two attributed descriptions of the same fact in the assemblies supplied to `AddFocusBatyr`, resolving the root `Scope` throws `FocusException` under the same duplicate-description rule as `Scope.Declare`.
 - **D8.** Sibling turns can each use `Scope.Declare` to set different descriptions for the same fact. Declaring settings on a subsequent turn leaves the first turn's settings in effect on that turn.
+- **D9.** `Scope.Accumulates` returns `true` for a fact type marked with `[Accumulates]`.
+- **D10.** `Scope.Accumulates` returns `true` for a named fact whose `FactKey<T>` field is marked with `[Accumulates]`.
+- **D11.** `Scope.Accumulates` returns `true` for a fact declared with `many: true` on the current floor.
+- **D12.** `Scope.Accumulates` inherits the setting from a floor above when the local description omits `many`.
+- **D13.** `Scope.Accumulates` returns `false` when a local `many: false` overrides an inherited `true` setting.
+- **D14.** `Scope.Accumulates` returns `false` for an undescribed fact.
 
 ## K. Fact identity and writes
 
@@ -54,6 +60,8 @@ Words used below
 - **K11.** `Desk.PutAsync` throws `FocusException` when a description supplied through `Scope.Declare` assigns a fact's home above an `[Isolated]` floor that contains the desk.
 - **K12.** `Scope.GetAsync` and `Desk.GetAsync` return the latest decision for an accumulating fact.
 - **K13.** `Scope.GetAllAsync` and `Desk.GetAllAsync` return the decisions for an accumulating fact in write order on each floor, starting with the farthest floor.
+- **K14.** Each call to `Scope.Desk` gives `Desk.Id` a new `Guid`, even for the same specialist.
+- **K15.** `Desk.Id` stays the same for the lifetime of the desk.
 
 ## V. Desk visibility and reads
 

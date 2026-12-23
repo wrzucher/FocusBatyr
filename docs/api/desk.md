@@ -18,6 +18,8 @@ A specialist's list of available facts and the inputs the specialist took.
 
 - [PutAsync&lt;T&gt;](desk.reference.md#type-focusbatyr-desk-putasync-b6768c0e) — Records a decision under an explicit fact key.
 
+- [Id](desk.reference.md#type-focusbatyr-desk-id) — Identifies this desk for its lifetime. Each new desk gets a new ID.
+
 - [Who](desk.reference.md#type-focusbatyr-desk-who) — Gets the specialist's name.
 
 - [Token](desk.reference.md#type-focusbatyr-desk-token) — Gets the token canceled when this desk or its scope is canceled, or another specialist changes a taken input.

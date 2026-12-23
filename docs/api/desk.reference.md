@@ -219,6 +219,21 @@ The new fact.
 - O11. `Desk.PutAsync` on a still-open desk is rejected after an unseen item is added to an observed accumulating input on a farther floor.
 - O16. A write through `Desk.PutAsync` cancels a desk with an unseen accumulating input without reading the input's full history when the latest record proves the change.
 
+<a id="type-focusbatyr-desk-id"></a>
+
+#### Id
+
+Identifies this desk for its lifetime. Each new desk gets a new ID.
+
+[Source](../../src/FocusBatyr/Desk.cs)
+
+**Returns:** Guid
+
+**Requirements**
+
+- K14. Each call to `Scope.Desk` gives `Desk.Id` a new `Guid`, even for the same specialist. — [Source](../../tests/FocusBatyr.Tests/DeskIdentityRequirements.cs)
+- K15. `Desk.Id` stays the same for the lifetime of the desk. — [Source](../../tests/FocusBatyr.Tests/DeskIdentityRequirements.cs)
+
 <a id="type-focusbatyr-desk-who"></a>
 
 #### Who

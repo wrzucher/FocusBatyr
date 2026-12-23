@@ -190,6 +190,11 @@ public sealed class Scope
         }
     }
 
+    /// <summary>Reports whether decisions for a fact accumulate in this scope.</summary>
+    /// <param name="fact">The fact key or value type.</param>
+    /// <returns>The nearest declared accumulation setting, or false if none is specified.</returns>
+    public bool Accumulates(FactKey fact) => Accumulates(fact.Name);
+
     internal IFactResolver? Resolver { get; }
 
     internal bool Accumulates(string name) => Describe(name).Many == true;
