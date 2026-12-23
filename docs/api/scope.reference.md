@@ -265,6 +265,33 @@ Declares a fact on this scope, inheriting settings left unspecified.
 - D8. Sibling turns can each use `Scope.Declare` to set different descriptions for the same fact. Declaring settings on a subsequent turn leaves the first turn's settings in effect on that turn. — [Source](../../tests/FocusBatyr.Tests/DescriptionRequirements.cs)
 - K9. `Scope.Declare` can change the home floor for a subsequent write. A previously written fact stays on its original floor. — [Source](../../tests/FocusBatyr.Tests/FactRequirements.cs)
 
+<a id="type-focusbatyr-scope-accumulates"></a>
+
+#### Accumulates
+
+Reports whether decisions for a fact accumulate in this scope.
+
+[Source](../../src/FocusBatyr/Scope.cs)
+
+**Parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| fact | FactKey | The fact key or value type. |
+
+**Returns:** bool
+
+The nearest declared accumulation setting, or false if none is specified.
+
+**Requirements**
+
+- D9. `Scope.Accumulates` returns `true` for a fact type marked with `[Accumulates]`. — [Source](../../tests/FocusBatyr.Tests/AccumulationRequirements.cs)
+- D10. `Scope.Accumulates` returns `true` for a named fact whose `FactKey<T>` field is marked with `[Accumulates]`. — [Source](../../tests/FocusBatyr.Tests/AccumulationRequirements.cs)
+- D11. `Scope.Accumulates` returns `true` for a fact declared with `many: true` on the current floor. — [Source](../../tests/FocusBatyr.Tests/AccumulationRequirements.cs)
+- D12. `Scope.Accumulates` inherits the setting from a floor above when the local description omits `many`. — [Source](../../tests/FocusBatyr.Tests/AccumulationRequirements.cs)
+- D13. `Scope.Accumulates` returns `false` when a local `many: false` overrides an inherited `true` setting. — [Source](../../tests/FocusBatyr.Tests/AccumulationRequirements.cs)
+- D14. `Scope.Accumulates` returns `false` for an undescribed fact. — [Source](../../tests/FocusBatyr.Tests/AccumulationRequirements.cs)
+
 <a id="type-focusbatyr-scope-token"></a>
 
 #### Token

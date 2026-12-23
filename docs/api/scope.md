@@ -26,4 +26,6 @@ An opened floor with access to its ancestors' facts and descriptions.
 
 - [Declare](scope.reference.md#type-focusbatyr-scope-declare) — Declares a fact on this scope, inheriting settings left unspecified.
 
+- [Accumulates](scope.reference.md#type-focusbatyr-scope-accumulates) — Reports whether decisions for a fact accumulate in this scope.
+
 - [Token](scope.reference.md#type-focusbatyr-scope-token) — Gets the token canceled when this scope or one of its ancestors is canceled.

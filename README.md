@@ -28,11 +28,15 @@ Put attributes on the type of a fact's value or on a `FactKey<T>` field. Use a k
 
 Use `Scope.Declare` to describe a new fact or override settings for a scope, for example `turn.Declare(nameof(Answer), seenBy: ["consultant", "supervisor"])`. The nearest supplied setting wins.
 
+Use `scope.Accumulates(typeof(Message))` or `scope.Accumulates(key)` to check whether decisions accumulate in this scope. The default is `false`.
+
 A list can contain strings or items with one string property marked `[Key]`. Use `[OneOf<TSource>("CollectionName")]` to select a collection by name. Null string values pass the check.
 
 ## Work at a desk
 
 Open a desk with `turn.Desk("consultant")` to use the visibility settings, or pass an explicit list of fact types and keys. Use `GetAsync<T>()` to take one fact or `GetAllAsync()` to take the desk's visible facts. `PutAsync(value)` records the specialist as the author and keeps the direct inputs in `Fact.BasedOn`, including empty slots for absent inputs. Writing a null value records a decision. `Scope.FindAsync(id)` retrieves earlier versions. Inputs returned in `BasedOn` have an empty input list of their own.
+
+Each `Scope.Desk` call gives the desk a stable `Desk.Id` you can log with model calls. Facts do not store the desk ID.
 
 Automatic desks order facts by ordinal name, and explicit desks use the supplied order. Accumulating facts keep their write order within each floor. `BasedOn` preserves the order of a bulk read.
 
@@ -89,8 +93,10 @@ Scope
     CancellationToken Token
     Cancel()
     Declare(name, livesOn?, many?, seenBy?)
+    bool Accumulates(fact)
 
 Desk
+    Guid Id
     string Who
     Fact<T>? GetAsync<T>(key?)
     IReadOnlyList<Fact> GetAllAsync()

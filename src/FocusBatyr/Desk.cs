@@ -19,6 +19,9 @@ public sealed class Desk
         this.names = names.ToArray();
     }
 
+    /// <summary>Identifies this desk for its lifetime. Each new desk gets a new ID.</summary>
+    public Guid Id { get; } = Guid.NewGuid();
+
     /// <summary>Gets the specialist's name.</summary>
     public string Who { get; }
 

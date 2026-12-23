@@ -1055,6 +1055,43 @@
         },
         {
           "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Desk.Id",
+            "name": "Id",
+            "summary": "Identifies this desk for its lifetime. Each new desk gets a new ID.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Desk.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "Guid",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskIdentityRequirements.Returning_to_the_same_specialist_opens_a_desk_with_a_new_id",
+                "name": "Returning_to_the_same_specialist_opens_a_desk_with_a_new_id",
+                "summary": "K14. Each call to `Scope.Desk` gives `Desk.Id` a new `Guid`, even for the same specialist.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeskIdentityRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskIdentityRequirements.The_desk_keeps_its_id_through_cancellation",
+                "name": "The_desk_keeps_its_id_through_cancellation",
+                "summary": "K15. `Desk.Id` stays the same for the lifetime of the desk.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeskIdentityRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
             "id": "A:FocusBatyr|P:FocusBatyr.Desk.Who",
             "name": "Who",
             "summary": "Gets the specialist's name.",
@@ -2861,6 +2898,89 @@
                 "summary": "K9. `Scope.Declare` can change the home floor for a subsequent write. A previously written fact stays on its original floor.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/FactRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.Accumulates(FocusBatyr.FactKey)",
+            "name": "Accumulates",
+            "summary": "Reports whether decisions for a fact accumulate in this scope.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "fact",
+              "type": {
+                "name": "FactKey",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": "The fact key or value type."
+            }
+          ],
+          "returnType": {
+            "name": "bool",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "The nearest declared accumulation setting, or false if none is specified.",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.AccumulationRequirements.An_attributed_message_accumulates",
+                "name": "An_attributed_message_accumulates",
+                "summary": "D9. `Scope.Accumulates` returns `true` for a fact type marked with `[Accumulates]`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/AccumulationRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.AccumulationRequirements.Journal_entries_accumulate_by_their_named_key",
+                "name": "Journal_entries_accumulate_by_their_named_key",
+                "summary": "D10. `Scope.Accumulates` returns `true` for a named fact whose `FactKey<T>` field is marked with `[Accumulates]`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/AccumulationRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.AccumulationRequirements.A_remark_declared_with_many_true_accumulates",
+                "name": "A_remark_declared_with_many_true_accumulates",
+                "summary": "D11. `Scope.Accumulates` returns `true` for a fact declared with `many: true` on the current floor.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/AccumulationRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.AccumulationRequirements.A_turn_inherits_the_clients_accumulation_setting_for_remarks",
+                "name": "A_turn_inherits_the_clients_accumulation_setting_for_remarks",
+                "summary": "D12. `Scope.Accumulates` inherits the setting from a floor above when the local description omits `many`.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/AccumulationRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.AccumulationRequirements.A_turn_can_disable_accumulation_for_messages",
+                "name": "A_turn_can_disable_accumulation_for_messages",
+                "summary": "D13. `Scope.Accumulates` returns `false` when a local `many: false` overrides an inherited `true` setting.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/AccumulationRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.AccumulationRequirements.An_undescribed_preference_does_not_accumulate",
+                "name": "An_undescribed_preference_does_not_accumulate",
+                "summary": "D14. `Scope.Accumulates` returns `false` for an undescribed fact.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/AccumulationRequirements.cs"
               }
             }
           ],
