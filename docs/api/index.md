@@ -4,9 +4,13 @@
 
 - [AccumulatesAttribute](accumulatesattribute.md) — Keeps each decision for this fact available in floor reads.
 
-- [Desk](desk.md) — A specialist's list of available facts and the inputs the specialist took.
+- [Card](card-b805b772.md) — A display produced for one desk, with its original evidence.
 
-- [Fact](fact-3577e6d4.md) — A recorded fact and its original inputs.
+- [Card&lt;T&gt;](card-b9041739.md) — A card with a typed display value.
+
+- [Desk](desk.md) — A specialist's list of available facts and the inputs and outputs of one call.
+
+- [Fact](fact-3577e6d4.md) — Describes a recorded version without exposing an untyped value.
 
 - [FactKey](factkey-4b75ed49.md) — Identifies a fact by name and value type.
 
@@ -18,13 +22,13 @@
 
 - [FocusException](focusexception.md) — Reports a violation of a FocusBatyr rule.
 
-- [IFactResolver](ifactresolver.md) — Lets the application supply a fact requested by a desk.
-
-- [IFactStore](ifactstore.md) — Appends and reads fact versions for an application.
+- [IFactStore](ifactstore.md) — An optional diagnostic archive. Working reads use the current turn's memory.
 
 - [IFloor](ifloor-da70da46.md) — Identifies a floor within its parent scope.
 
 - [IFloor&lt;TParent&gt;](ifloor-5b787b92.md) — Declares the floor type immediately above this floor.
+
+- [IProjection&lt;T&gt;](iprojection.md) — Reads visible facts and produces rows for one display.
 
 - [ISpecialist](ispecialist.md) — The code, model, or person who makes decisions at a desk.
 
@@ -39,3 +43,7 @@
 - [ScopeAddress](scopeaddress.md) — Identifies a floor by the names and keys from the top floor to that floor.
 
 - [SeenByAttribute](seenbyattribute.md) — Includes this fact on the automatic desks of the specified specialists.
+
+## Models
+
+- [FactRef](shared.md#type-focusbatyr-factref) — Identifies one version, or a named empty slot when the ID is empty.

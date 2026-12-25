@@ -13,11 +13,10 @@ internal static class OneOfValidation
     internal static bool NeedsValidation(Type type) =>
         ImmutableInterlocked.GetOrAdd(ref plans, type, current => ContainsLimits(current, []));
 
-    internal static async Task<IReadOnlyList<Fact>> ValidateAsync(object value, Func<Type, Task<Fact>> takeSource)
+    internal static async Task ValidateAsync(object value, Func<Type, Task<Fact>> takeSource)
     {
         var check = new Check(takeSource);
         await check.VisitAsync(value).ConfigureAwait(false);
-        return check.Sources.Values.ToArray();
     }
 
     private static bool ContainsLimits(Type type, HashSet<Type> path)
@@ -128,7 +127,7 @@ internal static class OneOfValidation
         private readonly HashSet<object> visited = new(ReferenceEqualityComparer.Instance);
         private readonly Dictionary<(Type Source, string? Collection), IReadOnlyList<string>> lists = [];
 
-        internal Dictionary<Type, Fact> Sources { get; } = [];
+        private readonly Dictionary<Type, Fact> sources = [];
 
         internal async Task VisitAsync(object value)
         {
@@ -184,10 +183,10 @@ internal static class OneOfValidation
                 return allowed;
             }
 
-            if (!Sources.TryGetValue(limit.Source, out var fact))
+            if (!sources.TryGetValue(limit.Source, out var fact))
             {
                 fact = await takeSource(limit.Source).ConfigureAwait(false);
-                Sources.Add(limit.Source, fact);
+                sources.Add(limit.Source, fact);
             }
 
             var candidates = limit.Source.GetProperties(BindingFlags.Instance | BindingFlags.Public)
@@ -199,7 +198,7 @@ internal static class OneOfValidation
             }
 
             var collections = candidates.Take(2).ToArray();
-            if (collections.Length != 1 || collections[0].GetValue(fact.Value) is not IEnumerable items)
+            if (collections.Length != 1 || fact.ReadProperty(collections[0]) is not IEnumerable items)
             {
                 throw Invalid(limit, $"'{limit.Source.Name}' must supply one readable collection for the limit");
             }

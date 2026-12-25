@@ -114,7 +114,7 @@ public sealed class FloorRequirements
 
         // The store gets the same address components the dealership opened.
         var address = Assert.Single(store.Saves).Floor;
-        Assert.Equal(new[] { ("Company", "showroom"), ("Client", "buyer/returning") }, address.Floors);
+        Assert.Equal(new[] { new FloorAddress("Company", "showroom"), new FloorAddress("Client", "buyer/returning") }, address.Floors);
         Assert.Equal("Company:showroom/Client:buyer%2Freturning", address.ToString());
     }
 

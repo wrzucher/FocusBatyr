@@ -142,6 +142,6 @@ public sealed class DeskRequirements
         Assert.Empty(visible);
         var input = Assert.Single(review.BasedOn, fact => fact.Name == nameof(Answer));
         Assert.Equal(empty.Id, input.Id);
-        Assert.Null(input.Value);
+        Assert.Equal(nameof(Answer), input.Name);
     }
 }

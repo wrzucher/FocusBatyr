@@ -78,9 +78,8 @@ public sealed class ConcurrencyRequirements
         Assert.Equal(2, savesInProgress);
         var messages = await client.GetAllAsync<Message>();
         Assert.Equal(written.Select(fact => fact.Id).Order(), messages.Select(fact => fact.Id).Order());
-        using var fresh = store.BuildServices();
-        var restored = await Dealership.OpenClient(fresh).GetAllAsync<Message>();
-        Assert.Equal(written.Select(fact => fact.Id).Order(), restored.Select(fact => fact.Id).Order());
+        var restored = await store.FindManyAsync(written.Select(fact => fact.Ref).ToArray(), TestContext.Current.CancellationToken);
+        Assert.Equal(written.Select(fact => fact.Id), restored.Select(item => item.Found!.Id));
     }
 
     /// <summary>
@@ -115,7 +114,7 @@ public sealed class ConcurrencyRequirements
     /// </summary>
     [FactAttribute]
     [Requirement<Desk>(nameof(Desk.Token))]
-    public async Task A_write_cancels_its_own_clients_observer_and_leaves_the_sibling_active()
+    public async Task A_write_leaves_both_clients_active()
     {
         // Two consultants have each read their own buyer's message.
         using var services = Dealership.BuildServices();
@@ -132,96 +131,88 @@ public sealed class ConcurrencyRequirements
         // Only the first buyer changes their message.
         await first.Desk(Roles.Customer).PutAsync(new Message("I want the sedan instead."));
 
-        // The first consultant stops and the second can use the message already taken.
-        Assert.True(firstConsultant.Token.IsCancellationRequested);
+        // Both consultants can use the messages already taken.
+        Assert.False(firstConsultant.Token.IsCancellationRequested);
         Assert.False(secondConsultant.Token.IsCancellationRequested);
         var answer = await secondConsultant.PutAsync(new Answer("The wagon is available."));
         Assert.Equal(secondMessage.Id, Assert.Single(answer.BasedOn).Id);
     }
 
-    /// <summary>
-    /// P6. Canceling a desk waiting on a store read through `Desk.GetAsync` leaves another desk able to finish
-    /// reading the same fact.
-    /// </summary>
+    /// <summary>P6. Canceling one desk waiting on a deferred import leaves the shared load running for the other desk.</summary>
     [FactAttribute]
     [Requirement<Desk>(nameof(Desk.GetAsync))]
-    public async Task Canceling_one_pending_reader_leaves_the_other_reader_active()
+    public async Task Canceling_one_consultant_leaves_the_shared_stock_check_running()
     {
-        // The saved answer is waiting behind a gate in the dealership store.
-        var store = new CountingFactStore();
-        using var previous = store.BuildServices();
-        var saved = await Dealership.OpenTurn(previous).Desk(Roles.Consultant).PutAsync(new Answer("Visit after noon."));
-        var floor = Assert.Single(store.Saves).Floor;
-        var allowRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        store.BeforeRead = (address, _, token) => address.Equals(floor) ? allowRead.Task.WaitAsync(token) : Task.CompletedTask;
-        using var fresh = store.BuildServices();
-        var turn = Dealership.OpenTurn(fresh);
-        var first = turn.Desk(Roles.Supervisor);
-        var second = turn.Desk(Roles.Supervisor);
+        // Two consultants need the same stock check.
+        using var services = Dealership.BuildServices();
+        var turn = Dealership.OpenTurn(services);
+        var release = new TaskCompletionSource<Fact<string>?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        turn.Import(DealerFacts.StockCode, token =>
+        {
+            Interlocked.Increment(ref calls);
+            return release.Task.WaitAsync(token);
+        });
+        var first = turn.Desk(Roles.Consultant, DealerFacts.StockCode);
+        var second = turn.Desk(Roles.Manager, DealerFacts.StockCode);
+        var canceled = first.GetAsync(DealerFacts.StockCode);
+        var waiting = second.GetAsync(DealerFacts.StockCode);
 
-        // Both desks ask for the answer, then one of them stops.
-        var canceled = first.GetAsync<Answer>();
-        var waiting = second.GetAsync<Answer>();
+        // The first consultant stops before the stockroom replies.
         first.Cancel();
-        allowRead.SetResult();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            canceled.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+        Assert.False(waiting.IsCompleted);
+        var stock = Fact<string>.Restore(new FactRef(Guid.NewGuid(), DealerFacts.StockCode.Name),
+            "HATCH", Roles.Manager, DateTimeOffset.UtcNow, []);
+        release.SetResult(stock);
 
-        // The live desk finishes its own read.
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => canceled);
-        Assert.Equal(saved.Id, (await waiting)?.Id);
-        Assert.Equal(2, store.Reads.Count);
+        // One check served the surviving desk.
+        Assert.Equal(stock.Ref, (await waiting)?.Ref);
+        Assert.Empty(first.Taken);
+        Assert.Equal(1, calls);
     }
 
-    /// <summary>
-    /// P8. `Desk.PutAsync` cancels a live desk that observed the replaced input, even when the writer opened a scope
-    /// at the same address in a separate `Scope.Open` call.
-    /// </summary>
+    /// <summary>P8. A write through a reopened `Scope` updates the shared input without canceling an existing desk or changing its earlier observations.</summary>
     [FactAttribute]
     [Requirement<Desk>(nameof(Desk.PutAsync))]
-    public async Task Writing_through_a_reopened_address_cancels_its_live_observer()
+    public async Task Writing_through_a_reopened_address_preserves_the_original_observation()
     {
         // The consultant is holding a desk after reading a message.
         using var services = Dealership.BuildServices();
         var company = Dealership.OpenCompany(services);
         var original = company.Open(new Client("buyer")).Open(new Turn("first"));
-        await original.Desk(Roles.Customer).PutAsync(new Message("I want a hatchback."));
+        var first = await original.Desk(Roles.Customer).PutAsync(new Message("I want a hatchback."));
         var consultant = original.Desk(Roles.Consultant);
         await consultant.GetAsync<Message>();
 
         // An independent opener uses the same address to record a change.
         var reopened = company.Open(new Client("buyer")).Open(new Turn("first"));
-        await reopened.Desk(Roles.Customer).PutAsync(new Message("I want a wagon."));
+        var latest = await reopened.Desk(Roles.Customer).PutAsync(new Message("I want a wagon."));
 
         // The live consultant was working with the earlier message.
-        Assert.True(consultant.Token.IsCancellationRequested);
+        Assert.False(consultant.Token.IsCancellationRequested);
+        Assert.Equal(first.Ref, Assert.Single(consultant.Taken));
+        Assert.Equal(latest.Ref, (await original.GetAsync<Message>())?.Ref);
     }
 
-    /// <summary>
-    /// P9. After 10,000 clients each open a turn with `Scope.Open`, write, and are dropped, the client scopes, turn
-    /// scopes, and desks are collectible while the company remains reachable.
-    /// </summary>
+    /// <summary>P9. `Scope.Open` retains child scopes and their facts for the run. After the service scope ends, 10,000 clients, their turns and their desks are collectible.</summary>
     [FactAttribute]
     [Requirement<Scope>(nameof(Scope.Open))]
-    public async Task Ten_thousand_finished_clients_leave_no_live_scopes_or_desks()
+    public async Task Finished_clients_are_released_with_the_service_scope()
     {
-        // The dealership keeps its company open while serving 10,000 buyers.
+        // One run serves a large group of buyers.
         using var services = Dealership.BuildServices();
-        var company = Dealership.OpenCompany(services);
         var finished = new List<WeakReference>(30000);
 
-        // Each buyer finishes a turn and the dealership drops the client, turn, and desk.
-        for (var buyer = 0; buyer < 10000; buyer++)
-        {
-            var (client, turn, desk) = await FinishTurnAsync(company, buyer);
-            finished.Add(client);
-            finished.Add(turn);
-            finished.Add(desk);
-        }
-
+        // The dealer closes this run but keeps the application running.
+        await FinishRunAsync(services, finished);
         CollectFinishedWork();
 
-        // The company survives and the finished work can be collected.
+        // The application retains no clients, turns or desks from the completed run.
+        Assert.Equal(30000, finished.Count);
         Assert.All(finished, reference => Assert.False(reference.IsAlive));
-        GC.KeepAlive(company);
+        GC.KeepAlive(services);
     }
 
     /// <summary>
@@ -247,13 +238,26 @@ public sealed class ConcurrencyRequirements
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static async Task<(WeakReference Client, WeakReference Turn, WeakReference Desk)> FinishTurnAsync(Scope company, int buyer)
+    private static async Task FinishRunAsync(ServiceProvider services, List<WeakReference> finished)
     {
-        var client = company.Open(new Client($"buyer-{buyer}"));
-        var turn = client.Open(new Turn("first"));
-        var desk = turn.Desk(Roles.Consultant);
-        await desk.PutAsync(new Answer("A test drive is available."));
-        return (new WeakReference(client), new WeakReference(turn), new WeakReference(desk));
+        using var run = services.CreateScope();
+        var company = Dealership.OpenCompany(run.ServiceProvider);
+        for (var buyer = 0; buyer < 10000; buyer++)
+        {
+            var client = company.Open(new Client($"buyer-{buyer}"));
+            var turn = client.Open(new Turn("first"));
+            var desk = turn.Desk(Roles.Consultant);
+            await desk.PutAsync(new Answer("A test drive is available."));
+            finished.Add(new WeakReference(client));
+            finished.Add(new WeakReference(turn));
+            finished.Add(new WeakReference(desk));
+        }
+
+        CollectFinishedWork();
+        Assert.True(finished[0].IsAlive);
+        Assert.True(finished[1].IsAlive);
+        var reopened = company.Open(new Client("buyer-0")).Open(new Turn("first"));
+        Assert.Equal("A test drive is available.", (await reopened.GetAsync<Answer>())?.Value?.Text);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

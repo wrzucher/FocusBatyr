@@ -8,96 +8,60 @@
 
 ### IFactStore
 
-Appends and reads fact versions for an application.
+An optional diagnostic archive. Working reads use the current turn's memory.
 
 <a id="type-focusbatyr-ifactstore-saveasync"></a>
 
-#### SaveAsync
+#### SaveAsync&lt;T&gt;
 
-Appends a fact version on its home floor.
+Persists a new version and its direct references before publishing it in the turn.
 
 **Parameters**
 
-| Name | Type | Description |
-| --- | --- | --- |
-| floor | ScopeAddress | The address of the home floor. |
-| fact | [StoredFact](#type-focusbatyr-storedfact) | The version to save. |
-| ct | CancellationToken | The cancellation token for the save. |
+| Name | Type |
+| --- | --- |
+| floor | ScopeAddress |
+| fact | Fact&lt;T?&gt; |
+| ct | CancellationToken |
 
 **Returns:** Task
 
-A task that completes when the version is saved.
+**Requirements**
 
-<a id="type-focusbatyr-ifactstore-latestasync"></a>
+- S7. `IFactStore.SaveAsync` preserves named empty slots alongside real version references after those slots are filled.
 
-#### LatestAsync
+<a id="type-focusbatyr-ifactstore-findmanyasync"></a>
 
-Reads the latest saved version of a named fact on a floor.
+#### FindManyAsync
 
-**Parameters**
-
-| Name | Type | Description |
-| --- | --- | --- |
-| floor | ScopeAddress | The floor address. |
-| name | string | The fact name. |
-| ct | CancellationToken | The cancellation token for the read. |
-
-**Returns:** Task&lt;[StoredFact](#type-focusbatyr-storedfact)?&gt;
-
-The latest version or null if it is absent.
-
-<a id="type-focusbatyr-ifactstore-allasync"></a>
-
-#### AllAsync
-
-Reads all saved versions of a named fact on a floor in write order.
+Looks up exact versions in request order, retaining duplicates and reporting empty or missing slots as null. A recorded null value still has a fact. Incompatible schemas and storage failures must surface as errors.
 
 **Parameters**
 
-| Name | Type | Description |
-| --- | --- | --- |
-| floor | ScopeAddress | The floor address. |
-| name | string | The fact name. |
-| ct | CancellationToken | The cancellation token for the read. |
+| Name | Type |
+| --- | --- |
+| requested | IReadOnlyList&lt;[FactRef](shared.md#type-focusbatyr-factref)&gt; |
+| ct | CancellationToken |
 
-**Returns:** Task&lt;IReadOnlyList&lt;[StoredFact](#type-focusbatyr-storedfact)&gt;&gt;
+**Returns:** Task&lt;IReadOnlyList&lt;[FactLookup](#type-focusbatyr-factlookup)&gt;&gt;
 
-The saved versions for that name and address.
+**Requirements**
 
-<a id="type-focusbatyr-ifactstore-findasync"></a>
-
-#### FindAsync
-
-Finds a saved fact version independently of its floor.
-
-**Parameters**
-
-| Name | Type | Description |
-| --- | --- | --- |
-| id | Guid | The version ID. |
-| ct | CancellationToken | The cancellation token for the lookup. |
-
-**Returns:** Task&lt;[StoredFact](#type-focusbatyr-storedfact)?&gt;
-
-The saved version or null if it is absent.
+- S6. `IFactStore.FindManyAsync` returns one result per requested reference in order, including duplicates, unavailable versions and different value types. The lookup does not import facts.
 
 ## Models
 
-<a id="type-focusbatyr-storedfact"></a>
+<a id="type-focusbatyr-factlookup"></a>
 
-### StoredFact
+### FactLookup
 
-[Source](../../src/FocusBatyr/StoredFact.cs)
+[Source](../../src/FocusBatyr/IFactStore.cs)
 
-A saved fact version and the IDs and names of the inputs it took.
+Pairs a requested version with its archived fact, or null for an unavailable version.
 
 #### Data
 
-| Name | Type | Description |
-| --- | --- | --- |
-| Id | Guid | The version ID. |
-| Name | string | The fact's name. |
-| Value | object? | The fact's value in the form supplied by the store. |
-| Author | string? | The specialist who wrote the fact, if it was written at a desk. |
-| CreatedAt | DateTimeOffset | The time the version was created. |
-| BasedOn | IReadOnlyList&lt;(Guid Id, string Name)&gt; | The inputs, with System.Guid.Empty identifying a named empty slot. |
+| Name | Type |
+| --- | --- |
+| Requested | [FactRef](shared.md#type-focusbatyr-factref) |
+| Found | Fact? |

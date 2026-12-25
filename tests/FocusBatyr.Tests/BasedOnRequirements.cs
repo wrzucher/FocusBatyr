@@ -57,8 +57,8 @@ public sealed class BasedOnRequirements
         Assert.Contains(answer.BasedOn, input => input.Id == message.Id);
         var emptySlots = answer.BasedOn.Where(input => input.Id == Guid.Empty).ToArray();
         Assert.Equal(2, emptySlots.Length);
-        Assert.Contains(emptySlots, input => input.Name == nameof(CompanyPromotion) && input.Value is null);
-        Assert.Contains(emptySlots, input => input.Name == DealerFacts.Journal.Name && input.Value is null);
+        Assert.Contains(emptySlots, input => input.Name == nameof(CompanyPromotion));
+        Assert.Contains(emptySlots, input => input.Name == DealerFacts.Journal.Name);
     }
 
     /// <summary>
@@ -83,7 +83,7 @@ public sealed class BasedOnRequirements
         var input = Assert.Single(answer.BasedOn);
         Assert.Equal(DealerFacts.StockCode.Name, input.Name);
         Assert.Equal(Guid.Empty, input.Id);
-        Assert.Null(input.Value);
+        Assert.Equal(input, Assert.Single(consultant.Taken));
     }
 
     /// <summary>
@@ -108,13 +108,10 @@ public sealed class BasedOnRequirements
         Assert.Equal(answer.Id, observed?.Id);
         var input = Assert.Single(review.BasedOn);
         Assert.Equal(answer.Id, input.Id);
-        Assert.Null(input.Value);
+        Assert.Equal(answer.Ref, Assert.Single(supervisor.Taken));
     }
 
-    /// <summary>
-    /// B5. `Fact.BasedOn` retains each original input's ID, name, value, and author after replacement. Each input's
-    /// own `BasedOn` is empty.
-    /// </summary>
+    /// <summary>B5. `Fact.BasedOn` retains only the original ID and name of each direct input after replacement. Earlier inputs remain on the original fact.</summary>
     [FactAttribute]
     [Requirement<Fact>(nameof(Fact.BasedOn))]
     public async Task History_keeps_the_original_answer_one_step_deep_after_replacement()
@@ -134,9 +131,8 @@ public sealed class BasedOnRequirements
 
         // The consultant revises the answer, and the supervisor looks up the recorded review.
         var revised = await turn.Desk(Roles.Consultant).PutAsync(new Answer("Collect it after three."));
-        store.Finds.Clear();
         var historicalReview = await turn.FindAsync(review.Id);
-        Assert.Equal(new[] { review.Id, original.Id }, store.Finds);
+        Assert.Empty(store.Reads);
 
         // The review still points to the original answer.
         Assert.NotNull(historicalReview);
@@ -144,8 +140,65 @@ public sealed class BasedOnRequirements
         var input = Assert.Single(historicalReview.BasedOn);
         Assert.Equal(original.Id, input.Id);
         Assert.Equal(original.Name, input.Name);
-        Assert.Equal(new Answer("Collect it after noon."), input.Value);
-        Assert.Equal(Roles.Consultant, input.Author);
-        Assert.Empty(input.BasedOn);
+        var source = Assert.IsType<Fact<Answer>>(await turn.FindAsync(input.Id));
+        Assert.Equal(new Answer("Collect it after noon."), source.Value);
+        Assert.Equal(Roles.Consultant, source.Author);
+        Assert.Single(source.BasedOn);
+    }
+
+    /// <summary>B6. `Desk.Taken` lists the versions taken by this desk in order. Repeated reads of one version do not duplicate it, and later reads leave earlier decisions unchanged.</summary>
+    [FactAttribute]
+    [Requirement<Desk>(nameof(Desk.Taken))]
+    public async Task Later_reads_do_not_change_an_earlier_answer()
+    {
+        // A consultant takes the same note twice.
+        using var services = Dealership.BuildServices();
+        var turn = Dealership.OpenTurn(services);
+        var stock = turn.Desk(Roles.Manager);
+        var first = await stock.PutAsync(DealerFacts.Remark, "Visit at noon.");
+        var desk = turn.Desk(Roles.Consultant, DealerFacts.Remark);
+        await desk.GetAsync(DealerFacts.Remark);
+        await desk.GetAsync(DealerFacts.Remark);
+        var answer = await desk.PutAsync(new Answer("Noon is available."));
+
+        // The consultant reads a correction before adding a follow-up.
+        var second = await stock.PutAsync(DealerFacts.Remark, "Visit at three.");
+        await desk.GetAsync(DealerFacts.Remark);
+        var followUp = await desk.PutAsync(new Answer("Three is available instead."));
+
+        // Each answer retains exactly the versions taken by that point.
+        Assert.Equal(first.Ref, Assert.Single(answer.BasedOn));
+        Assert.Equal(new[] { first.Ref, second.Ref }, desk.Taken);
+        Assert.Equal(desk.Taken, followUp.BasedOn);
+    }
+
+    /// <summary>B7. `Desk.Written` retains each successful decision in order even if the specialist subsequently throws. Another desk for the same specialist starts empty.</summary>
+    [FactAttribute]
+    [Requirement<Desk>(nameof(Desk.Written))]
+    public async Task A_failed_specialist_leaves_its_saved_decisions_in_order()
+    {
+        // The consultant writes two answers before losing the connection.
+        using var services = Dealership.BuildServices();
+        var turn = Dealership.OpenTurn(services);
+        var desk = turn.Desk(Roles.Consultant);
+
+        // The caller catches the outage.
+        await Assert.ThrowsAsync<IOException>(() => new InterruptedConsultant().DecideAsync(desk));
+
+        // The caller can account for both decisions from this attempt alone.
+        Assert.Collection(desk.Written,
+            first => Assert.Equal("Checking.", Assert.IsType<Fact<Answer>>(first).Value?.Text),
+            last => Assert.Equal("Confirmed.", Assert.IsType<Fact<Answer>>(last).Value?.Text));
+        Assert.Empty(turn.Desk(Roles.Consultant).Written);
+    }
+
+    private sealed class InterruptedConsultant : ISpecialist
+    {
+        public async Task DecideAsync(Desk desk)
+        {
+            await desk.PutAsync(new Answer("Checking."));
+            await desk.PutAsync(new Answer("Confirmed."));
+            throw new IOException("Connection lost.");
+        }
     }
 }

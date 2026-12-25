@@ -66,8 +66,25 @@ Gets the floor names and keys in order from the top floor.
 
 [Source](../../src/FocusBatyr/ScopeAddress.cs)
 
-**Returns:** IReadOnlyList&lt;(string Name, string Key)&gt;
+**Returns:** IReadOnlyList&lt;[FloorAddress](#type-focusbatyr-flooraddress)&gt;
 
 **Requirements**
 
 - F6. `ScopeAddress.Floors` lists the short floor names and keys from the top floor down. `ScopeAddress.ToString` gives the canonical address using those names and keys. — [Source](../../tests/FocusBatyr.Tests/FloorRequirements.cs)
+
+## Models
+
+<a id="type-focusbatyr-flooraddress"></a>
+
+### FloorAddress
+
+[Source](../../src/FocusBatyr/ScopeAddress.cs)
+
+Identifies one floor within its parent.
+
+#### Data
+
+| Name | Type |
+| --- | --- |
+| Name | string |
+| Key | string |

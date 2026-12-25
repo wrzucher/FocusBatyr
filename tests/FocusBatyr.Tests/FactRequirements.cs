@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ControlBatyr.Requirements;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -144,7 +145,7 @@ public sealed class FactRequirements
         // The supervisor can distinguish the original and current answers.
         Assert.NotNull(historical);
         Assert.Equal(original.Id, historical.Id);
-        Assert.Equal(original.Value, historical.Value);
+        Assert.Equal(original.Value, Assert.IsType<Fact<Answer>>(historical).Value);
         Assert.Equal(revised.Id, (await turn.GetAsync<Answer>())?.Id);
     }
 
@@ -308,5 +309,105 @@ public sealed class FactRequirements
         Guid[] expected = [firstClient.Id, secondClient.Id, firstTurn.Id, secondTurn.Id];
         Assert.Equal(expected, fromScope.Select(fact => fact.Id));
         Assert.Equal(expected, fromDesk.Select(fact => fact.Id));
+    }
+
+    /// <summary>K16. `FactKey&lt;T&gt;`, `Fact&lt;T&gt;.Restore` and `Desk.PutAsync` require typed values. Untyped values, JSON elements, dictionaries and tuples are rejected, including inside arrays, lists and nullable wrappers.</summary>
+    [FactAttribute]
+    [Requirement<Desk>(nameof(Desk.PutAsync))]
+    public async Task The_dealership_rejects_untyped_values_before_saving()
+    {
+        // A stock code must have a domain type.
+        var store = new CountingFactStore();
+        using var services = store.BuildServices();
+        var desk = Dealership.OpenTurn(services).Desk(Roles.Manager);
+        var version = new FactRef(Guid.NewGuid(), "Inventory");
+
+        // An untyped key, restored version or direct write cannot supply that code.
+        Assert.Throws<FocusException>(() => new FactKey<object>("Inventory"));
+        Assert.Throws<FocusException>(() => new FactKey<dynamic>("Inventory"));
+        Assert.Throws<FocusException>(() => new FactKey<JsonElement>("Inventory"));
+        Assert.Throws<FocusException>(() => new FactKey<JsonElement?>("Inventory"));
+        Assert.Throws<FocusException>(() => new FactKey<object[]>("Inventory"));
+        Assert.Throws<FocusException>(() => new FactKey<List<object>>("Inventory"));
+        Assert.Throws<FocusException>(() => new FactKey<Dictionary<string, int>>("Inventory"));
+        Assert.Throws<FocusException>(() => new FactKey<IReadOnlyDictionary<string, int>>("Inventory"));
+        Assert.Throws<FocusException>(() => new FactKey<Tuple<string, int>>("Inventory"));
+        Assert.Throws<FocusException>(() => new FactKey<ValueTuple<string, int>>("Inventory"));
+        Assert.Throws<FocusException>(() => Fact<object>.Restore(version, "HATCH", null, DateTimeOffset.UnixEpoch, []));
+        Assert.Throws<FocusException>(() => Fact<JsonElement>.Restore(version, default, null, DateTimeOffset.UnixEpoch, []));
+        await Assert.ThrowsAsync<FocusException>(() => desk.PutAsync<object>("HATCH"));
+        await Assert.ThrowsAsync<FocusException>(() => desk.PutAsync<dynamic>("HATCH"));
+        await Assert.ThrowsAsync<FocusException>(() => desk.PutAsync<JsonElement>(default));
+
+        // No version reached the archive.
+        Assert.Empty(store.Saves);
+    }
+
+    /// <summary>K17. A name already used for a string fact cannot be read or written with an incompatible type in the same scope.</summary>
+    [FactAttribute]
+    [Requirement<Scope>(nameof(Scope.GetAsync))]
+    public async Task A_named_stock_code_cannot_be_reinterpreted_as_a_number()
+    {
+        // The manager records a string stock code.
+        using var services = Dealership.BuildServices();
+        var turn = Dealership.OpenTurn(services);
+        var manager = turn.Desk(Roles.Manager);
+        var code = await manager.PutAsync(DealerFacts.StockCode, "100");
+        var number = new FactKey<int>(DealerFacts.StockCode.Name);
+
+        // The inventory feed attempts to use the same name for a number.
+        Assert.Throws<FocusException>(() => turn.Desk(Roles.Manager, number));
+        await Assert.ThrowsAsync<FocusException>(() => turn.GetAsync(number));
+        await Assert.ThrowsAsync<FocusException>(() => manager.PutAsync(number, 200));
+
+        // The code still has its original version and type.
+        Assert.Equal(code.Ref, (await turn.GetAsync(DealerFacts.StockCode))?.Ref);
+        var empty = new FactKey<string>("ReserveCode");
+        turn.Desk(Roles.Manager, empty);
+        Assert.Throws<FocusException>(() => turn.Desk(Roles.Manager, new FactKey<int>(empty.Name)));
+    }
+
+    /// <summary>K18. Only `Fact&lt;T&gt;` exposes the typed value. `Fact` exposes metadata and direct references without a public constructor.</summary>
+    [FactAttribute]
+    [Requirement<Fact>(nameof(Fact.Ref))]
+    public async Task Only_the_typed_answer_exposes_its_value()
+    {
+        // The consultant records a decision.
+        using var services = Dealership.BuildServices();
+        var desk = Dealership.OpenTurn(services).Desk(Roles.Consultant);
+        var answer = await desk.PutAsync(new Answer("Visit today."));
+
+        // The journal receives just the base API.
+        Fact logged = Assert.Single(desk.Written);
+
+        // The caller needs the typed answer to read its text.
+        Assert.Equal(new FactRef(answer.Id, answer.Name), logged.Ref);
+        Assert.Null(typeof(Fact).GetProperty(nameof(answer.Value)));
+        Assert.Empty(typeof(Fact).GetConstructors());
+        Assert.Equal(typeof(Answer), typeof(Fact<Answer>).GetProperty(nameof(answer.Value))?.PropertyType);
+        Assert.Equal(typeof(IReadOnlyList<FactRef>), typeof(Fact).GetProperty(nameof(Fact.BasedOn))?.PropertyType);
+    }
+
+    /// <summary>K19. `Fact&lt;T&gt;.Restore` rejects an empty version ID, blank names, unnamed references and self-references. A named empty input is valid. `FactKey&lt;T&gt;` rejects blank names.</summary>
+    [FactAttribute]
+    [Requirement<Fact<string>>(nameof(Fact<string>.Restore))]
+    public void Invalid_version_ids_and_blank_names_cannot_identify_stock()
+    {
+        // An empty slot is not a stock version.
+        var empty = new FactRef(Guid.Empty, DealerFacts.StockCode.Name);
+        var unnamed = new FactRef(Guid.NewGuid(), " ");
+
+        // Neither can be restored as an actual code.
+        Assert.Throws<FocusException>(() => Fact<string>.Restore(empty, "HATCH", null, DateTimeOffset.UnixEpoch, []));
+        Assert.Throws<FocusException>(() => Fact<string>.Restore(unnamed, "HATCH", null, DateTimeOffset.UnixEpoch, []));
+
+        Assert.Throws<FocusException>(() => new FactKey<string>(unnamed.Name));
+        var version = new FactRef(Guid.NewGuid(), DealerFacts.Remark.Name);
+        Assert.Throws<FocusException>(() => Fact<string>.Restore(version, "HATCH", null, DateTimeOffset.UnixEpoch, [default]));
+        Assert.Throws<FocusException>(() => Fact<string>.Restore(version, "HATCH", null, DateTimeOffset.UnixEpoch, [version]));
+
+        // A remark can still refer to a valid named empty input.
+        var remark = Fact<string>.Restore(version, "Check stock.", null, DateTimeOffset.UnixEpoch, [empty]);
+        Assert.Equal(empty, Assert.Single(remark.BasedOn));
     }
 }

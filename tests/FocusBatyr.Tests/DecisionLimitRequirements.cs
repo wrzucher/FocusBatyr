@@ -1,6 +1,5 @@
 using System.ComponentModel.DataAnnotations;
 using ControlBatyr.Requirements;
-using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace FocusBatyr.Tests;
@@ -41,15 +40,15 @@ public sealed class DecisionLimitRequirements
     /// </summary>
     [FactAttribute]
     [Requirement<Desk>(nameof(Desk.PutAsync))]
-    public async Task A_named_remark_records_the_code_book_supplied_by_the_resolver()
+    public async Task A_named_remark_records_the_code_book_loaded_on_demand()
     {
         // The dealership supplies its code book when a supervisor needs it.
-        var resolver = new CodeBookResolver();
-        using var services = new ServiceCollection()
-            .AddSingleton<IFactResolver>(resolver)
-            .AddFocusBatyr(typeof(Dealership).Assembly)
-            .BuildServiceProvider();
+        using var services = Dealership.BuildServices();
         var turn = Dealership.OpenTurn(services);
+        var key = new FactKey<ViolationCodes>(nameof(ViolationCodes));
+        var codes = Fact<ViolationCodes>.Restore(new FactRef(Guid.NewGuid(), key.Name),
+            new ViolationCodes(["delivery"]), Roles.Manager, DateTimeOffset.UtcNow, []);
+        turn.Import(key, _ => Task.FromResult<Fact<ViolationCodes>?>(codes));
         var supervisor = turn.Desk(Roles.Supervisor);
         var followUp = new FactKey<CodedRemark>("FollowUpRemark");
 
@@ -57,8 +56,7 @@ public sealed class DecisionLimitRequirements
         var saved = await supervisor.PutAsync(followUp, new CodedRemark("delivery", "Confirm the date."));
 
         // The remark records the code book that the stockroom supplied.
-        Assert.NotNull(resolver.Supplied);
-        Assert.Equal(resolver.Supplied.Id, Assert.Single(saved.BasedOn).Id);
+        Assert.Equal(codes.Id, Assert.Single(saved.BasedOn).Id);
         Assert.Equal(saved.Id, (await turn.GetAsync(followUp))?.Id);
         Assert.False(supervisor.Token.IsCancellationRequested);
     }
@@ -239,6 +237,12 @@ public sealed class DecisionLimitRequirements
         var store = new CountingFactStore();
         using var services = store.BuildServices();
         var turn = Dealership.OpenTurn(services);
+        var requests = 0;
+        turn.Import(new FactKey<ViolationCodes>(nameof(ViolationCodes)), _ =>
+        {
+            requests++;
+            return Task.FromResult<Fact<ViolationCodes>?>(null);
+        });
         var supervisor = turn.Desk(Roles.Supervisor);
 
         // The supervisor files a remark without a code.
@@ -248,6 +252,7 @@ public sealed class DecisionLimitRequirements
         Assert.Null(saved.Value?.Code);
         Assert.Empty(saved.BasedOn);
         Assert.Empty(store.Reads);
+        Assert.Equal(0, requests);
         Assert.Equal(saved.Id, Assert.Single(store.Saves).Fact.Id);
     }
 
@@ -323,18 +328,4 @@ public sealed class DecisionLimitRequirements
     }
 
     private sealed record OrdinaryDetails(string Explanation);
-
-    private sealed class CodeBookResolver : IFactResolver
-    {
-        internal Fact<ViolationCodes>? Supplied { get; private set; }
-
-        public async Task ResolveAsync(Scope scope, FactKey key, CancellationToken ct)
-        {
-            if (key.Type == typeof(ViolationCodes))
-            {
-                ct.ThrowIfCancellationRequested();
-                Supplied = await scope.Desk(Roles.Manager).PutAsync(new ViolationCodes(["delivery"]));
-            }
-        }
-    }
 }

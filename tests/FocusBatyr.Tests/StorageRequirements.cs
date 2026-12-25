@@ -6,13 +6,10 @@ namespace FocusBatyr.Tests;
 
 public sealed class StorageRequirements
 {
-    /// <summary>
-    /// S1. With no registered `IFactStore`, a scope resolved after `AddFocusBatyr` serves facts written in the
-    /// running process through `Scope.GetAsync`.
-    /// </summary>
+    /// <summary>S1. Without an `IFactStore`, `Scope.GetAsync` serves facts written in the same run.</summary>
     [FactAttribute]
     [Requirement<Scope>(nameof(Scope.GetAsync))]
-    public async Task The_default_in_memory_store_serves_a_saved_answer()
+    public async Task The_current_run_serves_a_saved_answer()
     {
         // This showroom runs without a registered persistence service.
         using var services = Dealership.BuildServices();
@@ -55,6 +52,7 @@ public sealed class StorageRequirements
         var write = Assert.Single(store.Saves);
         Assert.Equal("Company:showroom", write.Floor.ToString());
         Assert.Equal(saved.Id, write.Fact.Id);
+        Assert.Equal(saved.Value, Assert.IsType<Fact<Uri>>(write.Fact).Value);
         Assert.Equal(saved.Id, (await company.GetAsync(DealerFacts.Website))?.Id);
     }
 
@@ -78,42 +76,36 @@ public sealed class StorageRequirements
 
         // The failed decision is absent from the current floor and its history.
         Assert.Same(failure, received);
+        Assert.Equal(original.Ref, Assert.Single(desk.Written).Ref);
         Assert.Equal(original.Id, (await turn.GetAsync<Answer>())?.Id);
         Assert.Null(await turn.FindAsync(store.Saves.Last().Fact.Id));
     }
 
-    /// <summary>
-    /// S4. `Scope.Open` performs no store I/O. `Scope.GetAsync` asks `IFactStore.LatestAsync` for the requested name
-    /// at the opened `ScopeAddress`.
-    /// </summary>
+    /// <summary>S4. `Scope.Open`, `Scope.GetAsync`, `Scope.GetAllAsync` and `Scope.FindAsync` perform no archive I/O, even for facts saved at the same address in a previous run.</summary>
     [FactAttribute]
     [Requirement<Scope>(nameof(Scope.Open))]
-    public async Task Opening_a_floor_performs_no_io_and_a_read_asks_for_one_name()
+    public async Task Opening_and_reading_the_same_address_never_consults_the_archive()
     {
-        // The dealership has an answer on file.
+        // The buyer wrote to a previous consultant.
         var store = new CountingFactStore();
         using var previous = store.BuildServices();
-        var saved = await Dealership.OpenTurn(previous).Desk(Roles.Consultant).PutAsync(new Answer("Come after noon."));
-        var address = Assert.Single(store.Saves).Floor;
+        var message = await Dealership.OpenTurn(previous).Desk(Roles.Customer).PutAsync(new Message("Available?"));
 
-        // The restarted dealership opens the turn and then asks for its answer.
+        // A fresh run opens the same address.
         using var fresh = store.BuildServices();
         var reopened = Dealership.OpenTurn(fresh);
-        Assert.Empty(store.Reads);
-        Assert.Empty(store.Finds);
-        var restored = await reopened.GetAsync<Answer>();
 
-        // The store receives the answer name and the opened address.
-        Assert.Equal(saved.Id, restored?.Id);
-        Assert.Equal((address, nameof(Answer), false), Assert.Single(store.Reads));
+        // The previous message is outside this run.
+        Assert.Null(await reopened.GetAsync<Message>());
+        Assert.Empty(await reopened.GetAllAsync<Message>());
+        Assert.Null(await reopened.FindAsync(message.Id));
+        Assert.Empty(store.Reads);
+        Assert.Single(store.Saves);
     }
 
-    /// <summary>
-    /// S5. After a fresh root scope opens the same `ScopeAddress` in the same store, `Scope.GetAsync` restores the
-    /// stored fact's ID, name, value, author, creation time, and references to its original inputs by ID and name.
-    /// </summary>
+    /// <summary>S5. `Fact&lt;T&gt;.Restore` and `Scope.Import` preserve the ID, name, value, author, timestamp and ordered direct references without reading or writing the archive.</summary>
     [FactAttribute]
-    [Requirement<Scope>(nameof(Scope.GetAsync))]
+    [Requirement<Scope>(nameof(Scope.Import))]
     public async Task A_fresh_scope_restores_metadata_and_original_input_references()
     {
         // The consultant answers a buyer's message using a company promotion.
@@ -131,6 +123,8 @@ public sealed class StorageRequirements
         // A fresh dealership opens the same address and reads the answer.
         using var fresh = store.BuildServices();
         var reopened = Dealership.OpenCompany(fresh).Open(new Client("buyer:/returning")).Open(new Turn("first"));
+        var priorWrites = store.Saves.Count;
+        reopened.Import(Fact<Answer>.Restore(saved.Ref, saved.Value, saved.Author, saved.CreatedAt, saved.BasedOn));
         var restored = await reopened.GetAsync<Answer>();
 
         // The answer and the references to the original facts are preserved.
@@ -140,49 +134,55 @@ public sealed class StorageRequirements
         Assert.Equal(saved.Value, restored.Value);
         Assert.Equal(saved.Author, restored.Author);
         Assert.Equal(saved.CreatedAt, restored.CreatedAt);
-        Assert.Equal(new[] { (message.Id, message.Name), (promotion.Id, promotion.Name) },
-            restored.BasedOn.Select(input => (input.Id, input.Name)));
+        Assert.Equal(new[] { message.Ref, promotion.Ref }, restored.BasedOn);
+        Assert.Equal(priorWrites, store.Saves.Count);
+        Assert.Null(await reopened.FindAsync(message.Id));
+        Assert.Empty(store.Reads);
     }
 
-    /// <summary>
-    /// S6. `Scope.FindAsync` uses `IFactStore.FindAsync` to recover a historical fact by ID without opening its
-    /// original floor.
-    /// </summary>
+    /// <summary>S6. `IFactStore.FindManyAsync` returns one result per requested reference in order, including duplicates, unavailable versions and different value types. The lookup does not import facts.</summary>
     [FactAttribute]
-    [Requirement<Scope>(nameof(Scope.FindAsync))]
-    public async Task A_fresh_root_finds_an_old_answer_without_opening_its_floor()
+    [Requirement<IFactStore>(nameof(IFactStore.FindManyAsync))]
+    public async Task A_single_archive_request_preserves_duplicates_misses_and_withdrawals()
     {
-        // The consultant first answers using a delivery note, then replaces the answer.
+        // Another run recorded a note, a reply and its withdrawal.
         var store = new CountingFactStore();
         using var previous = store.BuildServices();
         var turn = Dealership.OpenTurn(previous);
         var note = await turn.Desk(Roles.Manager).PutAsync(DealerFacts.Remark, "Monday pickup");
         var consultant = turn.Desk(Roles.Consultant, DealerFacts.Remark);
         await consultant.GetAsync(DealerFacts.Remark);
-        var old = await consultant.PutAsync(new Answer("Pick up the car on Monday."));
-        await consultant.PutAsync(new Answer("Pick up the car on Tuesday."));
-
-        // The restarted dealership looks up the old answer without opening the turn.
+        var old = await consultant.PutAsync(new Answer("Monday pickup."));
+        var withdrawal = await consultant.PutAsync<Answer>(null);
         using var fresh = store.BuildServices();
-        var restored = await fresh.GetRequiredService<Scope>().FindAsync(old.Id);
+        var root = fresh.GetRequiredService<Scope>();
+        var archive = fresh.GetRequiredService<IFactStore>();
 
-        // The store supplied the historical answer and the original note.
-        Assert.NotNull(restored);
-        Assert.Equal(old.Id, restored.Id);
-        Assert.Equal(old.Value, restored.Value);
-        Assert.Equal(note.Id, Assert.Single(restored.BasedOn).Id);
-        Assert.Contains(old.Id, store.Finds);
-        Assert.Contains(note.Id, store.Finds);
+        // An auditor asks for a mixed batch including an incorrect name and an empty slot.
+        FactRef[] requested = [old.Ref, new(Guid.NewGuid(), old.Name), note.Ref, old.Ref,
+            new(Guid.Empty, old.Name), withdrawal.Ref, new(old.Id, note.Name)];
+        var results = await archive.FindManyAsync(requested, TestContext.Current.CancellationToken);
+
+        // Every position is accounted for without adding the facts to the current run.
+        Assert.Equal(requested, Assert.Single(store.Reads));
+        Assert.Equal(requested, results.Select(item => item.Requested));
+        var reply = Assert.IsType<Fact<Answer>>(results[0].Found);
+        Assert.Equal(old.Value, reply.Value);
+        Assert.Equal(note.Ref, Assert.Single(reply.BasedOn));
+        Assert.Null(results[1].Found);
+        Assert.Equal(note.Value, Assert.IsType<Fact<string>>(results[2].Found).Value);
+        Assert.Equal(old.Ref, results[3].Found?.Ref);
+        Assert.Null(results[4].Found);
+        Assert.Null(Assert.IsType<Fact<Answer>>(results[5].Found).Value);
+        Assert.Null(results[6].Found);
+        Assert.Null(await root.FindAsync(old.Id));
+        Assert.Single(store.Reads);
     }
 
-    /// <summary>
-    /// S7. After reopening the same `ScopeAddress` from persistent storage, `Scope.IsOutdatedAsync` still reports a
-    /// decision as outdated when a previously empty input now has a fact. The saved `StoredFact.BasedOn` preserves
-    /// that empty slot alongside references to actual facts.
-    /// </summary>
+    /// <summary>S7. `IFactStore.SaveAsync` preserves named empty slots alongside real version references after those slots are filled.</summary>
     [FactAttribute]
-    [Requirement<Scope>(nameof(Scope.IsOutdatedAsync))]
-    public async Task A_saved_empty_slot_still_makes_the_answer_outdated_after_restart()
+    [Requirement<IFactStore>(nameof(IFactStore.SaveAsync))]
+    public async Task A_saved_empty_slot_stays_in_the_archive_after_a_promotion_arrives()
     {
         // The consultant answers a buyer before the company has a promotion.
         var store = new CountingFactStore();
@@ -195,18 +195,11 @@ public sealed class StorageRequirements
         var saved = await consultant.PutAsync(new Answer("There is no delivery offer yet."));
         await company.Desk(Roles.Manager).PutAsync(new CompanyPromotion("Free delivery"));
 
-        // The restarted dealership restores the answer and checks its currency.
-        using var fresh = store.BuildServices();
-        var reopened = Dealership.OpenTurn(fresh);
-        var restored = await reopened.GetAsync<Answer>();
-        Assert.NotNull(restored);
-        var outdated = await reopened.IsOutdatedAsync(restored);
-
         // The stored input list preserves both the buyer's message and the empty promotion slot.
         var snapshot = Assert.Single(store.Saves, write => write.Fact.Id == saved.Id).Fact;
-        Assert.Contains((message.Id, message.Name), snapshot.BasedOn);
-        Assert.Contains((Guid.Empty, nameof(CompanyPromotion)), snapshot.BasedOn);
-        Assert.True(outdated);
+        Assert.Contains(message.Ref, snapshot.BasedOn);
+        Assert.Contains(new FactRef(Guid.Empty, nameof(CompanyPromotion)), snapshot.BasedOn);
+        Assert.Empty(store.Reads);
     }
 
     /// <summary>
@@ -255,6 +248,7 @@ public sealed class StorageRequirements
         // The restarted dealership opens and reads the same turn.
         using var fresh = store.BuildServices();
         var reopened = Dealership.OpenTurn(fresh);
+        reopened.Import(answer);
         var restored = await reopened.GetAsync<Answer>();
 
         // The answer survives the restart and the new turn has its own active token.
@@ -284,6 +278,7 @@ public sealed class StorageRequirements
 
         // The restarted dealership opens the turn with no override.
         using var fresh = store.BuildServices();
+        Dealership.OpenCompany(fresh).Import(promotion);
         var reopened = Dealership.OpenTurn(fresh);
         var consultantPromotion = await reopened.Desk(Roles.Consultant).GetAsync<CompanyPromotion>();
 
@@ -294,80 +289,83 @@ public sealed class StorageRequirements
         Assert.Equal(promotion.Id, (await reopened.Desk(Roles.Supervisor).GetAsync<CompanyPromotion>())?.Id);
     }
 
-    /// <summary>
-    /// S11. Two roots sharing one store read each other's completed writes through `Scope.GetAsync` on the same
-    /// `ScopeAddress`, even when both scopes are already open.
-    /// </summary>
+    /// <summary>S11. `AddFocusBatyr` shares one root within a service scope. Two service scopes using the same archive and address have independent working memory.</summary>
     [FactAttribute]
     [Requirement<Scope>(nameof(Scope.GetAsync))]
-    public async Task Already_open_scopes_read_new_writes_from_another_root()
+    public async Task A_service_scope_owns_its_root_and_all_working_memory()
     {
-        // Two dealership processes have opened the same buyer turn on one store.
-        var store = new CountingFactStore();
-        using var first = store.BuildServices();
-        using var second = store.BuildServices();
-        var firstTurn = Dealership.OpenTurn(first);
-        var secondTurn = Dealership.OpenTurn(second);
-        Assert.Null(await firstTurn.GetAsync<Answer>());
-        Assert.Null(await secondTurn.GetAsync<Answer>());
-
-        // Each process posts an answer and the other immediately reads it.
-        var initial = await firstTurn.Desk(Roles.Consultant).PutAsync(new Answer("Visit after noon."));
-        var seenBySecond = await secondTurn.GetAsync<Answer>();
-        var revised = await secondTurn.Desk(Roles.Consultant).PutAsync(new Answer("Visit after three."));
-        var seenByFirst = await firstTurn.GetAsync<Answer>();
-
-        // Both readers used their already-open turns.
-        Assert.Equal(initial.Id, seenBySecond?.Id);
-        Assert.Equal(revised.Id, seenByFirst?.Id);
-    }
-
-    /// <summary>S12. `Desk.GetAsync` issues name queries only for the requested fact, even if the floor holds many messages.</summary>
-    [FactAttribute]
-    [Requirement<Desk>(nameof(Desk.GetAsync))]
-    public async Task A_single_answer_read_does_not_query_the_thirty_messages()
-    {
-        // There are 30 buyer messages and answers on file.
+        // Two runs use the same application and the same archive.
         var store = new CountingFactStore();
         using var services = store.BuildServices();
-        var last = await RecordConversation(services);
-        store.Reads.Clear();
-        store.Finds.Clear();
+        using var first = services.CreateScope();
+        using var second = services.CreateScope();
+        var firstTurn = Dealership.OpenTurn(first.ServiceProvider);
+        var secondTurn = Dealership.OpenTurn(second.ServiceProvider);
 
-        // The consultant asks for the answer even though messages are also visible.
-        var desk = last.Desk(Roles.Consultant, typeof(Answer), typeof(Message));
-        var answer = await desk.GetAsync<Answer>();
+        // Each consultant writes to the same address.
+        var initial = await firstTurn.Desk(Roles.Consultant).PutAsync(new Answer("Visit after noon."));
+        Assert.Null(await secondTurn.GetAsync<Answer>());
+        var revised = await secondTurn.Desk(Roles.Consultant).PutAsync(new Answer("Visit after three."));
 
-        // The store receives a single latest-answer query.
-        Assert.Equal("Reply for turn 30.", answer?.Value?.Text);
-        var query = Assert.Single(store.Reads);
-        Assert.Equal(nameof(Answer), query.Name);
-        Assert.False(query.All);
-        Assert.Empty(store.Finds);
+        // Each run has exactly its own version.
+        Assert.Same(firstTurn, Dealership.OpenTurn(first.ServiceProvider));
+        Assert.NotSame(firstTurn, secondTurn);
+        Assert.Equal(initial.Id, (await firstTurn.GetAsync<Answer>())?.Id);
+        Assert.Equal(revised.Id, (await secondTurn.GetAsync<Answer>())?.Id);
+        Assert.Null(await firstTurn.FindAsync(revised.Id));
+        Assert.Null(await secondTurn.FindAsync(initial.Id));
+        Assert.Equal(2, store.Saves.Count);
+        Assert.Empty(store.Reads);
     }
 
-    /// <summary>S13. `Desk.GetAllAsync` issues name queries only for the names visible on the desk.</summary>
+    /// <summary>S12. `Desk.GetAsync` takes a summary with 10,000 references without loading its inputs. A diagnostic lookup of 20 selected references uses one archive request.</summary>
+    [FactAttribute]
+    [Requirement<Desk>(nameof(Desk.GetAsync))]
+    public async Task Reading_a_large_summary_does_not_expand_its_references()
+    {
+        // The buyer's summary points to ten thousand previous messages.
+        var store = new CountingFactStore();
+        using var services = store.BuildServices();
+        var turn = Dealership.OpenTurn(services);
+        var sources = Enumerable.Range(0, 10000).Select(_ => new FactRef(Guid.NewGuid(), nameof(Message))).ToArray();
+        var summary = Fact<Answer>.Restore(new FactRef(Guid.NewGuid(), nameof(Answer)),
+            new Answer("Delivery requested."), Roles.Consultant, DateTimeOffset.UnixEpoch, sources);
+        turn.Import(summary);
+
+        // The supervisor takes just the summary.
+        var desk = turn.Desk(Roles.Supervisor);
+        var read = await desk.GetAsync<Answer>();
+        Assert.NotNull(read);
+        Assert.Equal(sources, read.BasedOn);
+        Assert.Equal(summary.Ref, Assert.Single(desk.Taken));
+        Assert.Empty(store.Reads);
+
+        // The auditor requests only twenty original versions in a single batch.
+        var selected = read.BasedOn.Take(20).ToArray();
+        var archive = services.GetRequiredService<IFactStore>();
+        var results = await archive.FindManyAsync(selected, TestContext.Current.CancellationToken);
+        Assert.Equal(selected, results.Select(item => item.Requested));
+        Assert.Equal(selected, Assert.Single(store.Reads));
+    }
+
+    /// <summary>S13. `Desk.GetAllAsync` reads only visible facts from memory, without consulting the archive.</summary>
     [FactAttribute]
     [Requirement<Desk>(nameof(Desk.GetAllAsync))]
-    public async Task The_consultants_bulk_read_queries_only_its_visible_names()
+    public async Task The_consultant_reads_visible_facts_without_querying_the_archive()
     {
         // The buyer has 30 turns and the consultant's final desk shows messages and the company promotion.
         var store = new CountingFactStore();
         using var services = store.BuildServices();
         var last = await RecordConversation(services);
-        store.Reads.Clear();
-        store.Finds.Clear();
 
         // The consultant reads its whole desk at the end of the conversation.
         var desk = last.Desk(Roles.Consultant, typeof(Message), typeof(CompanyPromotion));
         var facts = await desk.GetAllAsync();
 
-        // The store gets four message lookups and three promotion lookups.
+        // All thirty messages and the promotion are present without the answers.
         Assert.Equal(31, facts.Count);
-        Assert.Equal(4, store.Reads.Count(query => query.All && query.Name == nameof(Message)));
-        Assert.Equal(3, store.Reads.Count(query => !query.All && query.Name == nameof(CompanyPromotion)));
-        Assert.Equal(7, store.Reads.Count);
-        Assert.Empty(store.Finds);
+        Assert.DoesNotContain(facts, fact => fact.Name == nameof(Answer));
+        Assert.Empty(store.Reads);
     }
 
     private static async Task<Scope> RecordConversation(IServiceProvider services)

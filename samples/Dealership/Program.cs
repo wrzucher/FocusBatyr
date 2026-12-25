@@ -2,58 +2,69 @@ using System.Globalization;
 using FocusBatyr;
 using Microsoft.Extensions.DependencyInjection;
 
-Listing[] inventory = [new("Cedar hatchback", 18500), new("Harbor wagon", 22000)];
-
 var services = new ServiceCollection();
-services.AddSingleton<IFactResolver>(new CatalogResolver(inventory));
 services.AddFocusBatyr(typeof(Turn).Assembly);
-using var provider = services.BuildServiceProvider();
+using var provider = services.BuildServiceProvider(validateScopes: true);
+using var session = provider.CreateScope();
+var company = session.ServiceProvider.GetRequiredService<Scope>().Open(new Company("showroom"));
+var turn = company.Open(new Client("buyer")).Open(new Turn("first"));
 
-var company = provider.GetRequiredService<Scope>().Open(new Company("showroom"));
-await company.Desk(Roles.Stockroom).PutAsync(inventory[0]);
+// The application supplies existing versions, including the presentation rule.
+var listing = Stored(Keys.Inventory, new Listing("Cedar hatchback", 18500));
+company.Import(Keys.Inventory, ct =>
+{
+    ct.ThrowIfCancellationRequested();
+    Console.WriteLine("Loading the inventory entry.");
+    return Task.FromResult<Fact<Listing>?>(listing);
+});
+turn.Import(Stored(Keys.Currency, "$"));
+turn.Project(Roles.Consultant, Keys.Offer, Keys.Currency, async (currency, view) =>
+{
+    if ((await view.ReadAsync(Keys.Inventory))?.Value is { } item)
+    {
+        view.Show(new Offer(item.Model, currency + item.Price.ToString("N0", CultureInfo.InvariantCulture)));
+    }
+});
 
-var client = company.Open(new Client("buyer"));
-var first = client.Open(new Turn("first"));
-var inquiry = new Inquiry("Cedar hatchback");
-Console.WriteLine("Turn 1");
-await first.Desk(Roles.Customer).PutAsync(inquiry);
-Console.WriteLine($"Customer: Is the {inquiry.Model} available?");
+var question = new Inquiry("Cedar hatchback");
+await turn.Desk(Roles.Customer).PutAsync(question);
+Console.WriteLine($"Customer: Is the {question.Model} available?");
 
-// FlowBatyr would choose the next specialist and repeat outdated decisions.
+var first = turn.Desk(Roles.Consultant);
+Console.WriteLine($"Ready offers before loading: {(await first.PeekCardsAsync(Keys.Offer)).Count}");
 ISpecialist consultant = new Consultant();
-ISpecialist supervisor = new Supervisor();
-await consultant.DecideAsync(first.Desk(Roles.Consultant));
-await supervisor.DecideAsync(first.Desk(Roles.Supervisor));
+await consultant.DecideAsync(first);
 
-while (await first.GetAsync<Answer>() is { } answer && await first.IsOutdatedAsync(answer))
+// The host chooses whether to ask for another draft.
+var review = turn.Desk(Roles.Supervisor);
+await new Supervisor().DecideAsync(review);
+if (review.Written.OfType<Fact<Remark>>().Any())
 {
-    Console.WriteLine("The answer is outdated.");
-    await consultant.DecideAsync(first.Desk(Roles.Consultant));
+    await consultant.DecideAsync(turn.Desk(Roles.Consultant));
 }
 
-var next = client.Open(new Turn("second"));
-next.Declare(nameof(Catalog), seenBy: [Roles.Consultant]);
-var request = new CatalogRequest("Can I see the current catalog?");
-Console.WriteLine();
-Console.WriteLine("Turn 2");
-await next.Desk(Roles.Customer).PutAsync(request);
-Console.WriteLine($"Customer: {request.Text}");
+var original = first.Written.OfType<Fact<Answer>>().Single();
+Console.WriteLine($"First draft still has {original.BasedOn.Count} direct inputs.");
 
-var nextConsultant = next.Desk(Roles.Consultant);
-if ((await nextConsultant.GetAsync<CatalogRequest>())?.Value is not null)
-{
-    Console.WriteLine("Consultant: requesting the catalog.");
-    var catalog = (await nextConsultant.GetAsync<Catalog>())?.Value
-        ?? throw new InvalidOperationException("The local stockroom did not supply a catalog.");
-    Console.WriteLine($"Consultant: the catalog contains {string.Join(", ", catalog.Listings.Select(listing => listing.Model))}.");
-}
+static Fact<T> Stored<T>(FactKey<T> key, T value) =>
+    Fact<T>.Restore(new FactRef(Guid.NewGuid(), key.Name), value, "inventory", DateTimeOffset.UtcNow, []);
 
 internal static class Roles
 {
     internal const string Customer = "customer";
     internal const string Consultant = "consultant";
     internal const string Supervisor = "supervisor";
-    internal const string Stockroom = "stockroom";
+}
+
+internal static class Keys
+{
+    [LivesOn<Company>, SeenBy(Roles.Consultant)]
+    internal static readonly FactKey<Listing> Inventory = new();
+
+    [SeenBy(Roles.Consultant)]
+    internal static readonly FactKey<string> Currency = new();
+
+    internal static readonly FactKey<Offer> Offer = new();
 }
 
 internal sealed record Company(string Key) : IFloor;
@@ -63,36 +74,30 @@ internal sealed record Client(string Key) : IFloor<Company>;
 
 internal sealed record Turn(string Key) : IFloor<Client>;
 
-[LivesOn<Company>, SeenBy(Roles.Consultant)]
 internal sealed record Listing(string Model, int Price);
+internal sealed record Offer(string Model, string Price);
 
 [SeenBy(Roles.Consultant)]
 internal sealed record Inquiry(string Model);
 
-[SeenBy(Roles.Consultant, Roles.Supervisor)]
+[SeenBy(Roles.Supervisor)]
 internal sealed record Answer(string Text);
 
 [SeenBy(Roles.Consultant)]
 internal sealed record Remark(string Text);
 
-[SeenBy(Roles.Consultant)]
-internal sealed record CatalogRequest(string Text);
-
-internal sealed record Catalog(IReadOnlyList<Listing> Listings);
-
 internal sealed class Consultant : ISpecialist
 {
     public async Task DecideAsync(Desk desk)
     {
-        var facts = await desk.GetAllAsync();
-        var inquiry = facts.Select(fact => fact.Value).OfType<Inquiry>().Single();
-        var listing = facts.Select(fact => fact.Value).OfType<Listing>().Single();
+        var question = (await desk.GetAsync<Inquiry>())?.Value;
+        var offer = (await desk.GetCardAsync(Keys.Offer))?.Value;
+        var remark = (await desk.GetAsync<Remark>())?.Value;
         var text = "I'll check availability.";
-        if (inquiry.Model == listing.Model)
+        if (offer is not null && question?.Model == offer.Model)
         {
-            var includePrice = facts.Any(fact => fact.Value is Remark);
-            var price = includePrice ? $" for ${listing.Price.ToString("N0", CultureInfo.InvariantCulture)}" : string.Empty;
-            text = $"The {listing.Model} is available{price}.";
+            var price = remark is null ? string.Empty : $" for {offer.Price}";
+            text = $"The {offer.Model} is available{price}.";
         }
 
         await desk.PutAsync(new Answer(text));
@@ -104,26 +109,11 @@ internal sealed class Supervisor : ISpecialist
 {
     public async Task DecideAsync(Desk desk)
     {
-        var answer = (await desk.GetAsync<Answer>())?.Value
-            ?? throw new InvalidOperationException("The consultant's answer is missing.");
-        if (!answer.Text.Contains('$'))
+        if ((await desk.GetAsync<Answer>())?.Value is { } answer && !answer.Text.Contains('$'))
         {
             var remark = new Remark("Please include the price.");
             await desk.PutAsync(remark);
             Console.WriteLine($"Supervisor: {remark.Text}");
-        }
-    }
-}
-
-internal sealed class CatalogResolver(IReadOnlyList<Listing> inventory) : IFactResolver
-{
-    public async Task ResolveAsync(Scope scope, FactKey key, CancellationToken ct)
-    {
-        if (key.Type == typeof(Catalog) && key.Name == nameof(Catalog))
-        {
-            ct.ThrowIfCancellationRequested();
-            await scope.Desk(Roles.Stockroom).PutAsync(new Catalog(inventory));
-            Console.WriteLine("Stockroom: wrote the local catalog.");
         }
     }
 }

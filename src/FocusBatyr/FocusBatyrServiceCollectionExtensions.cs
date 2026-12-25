@@ -6,7 +6,7 @@ namespace FocusBatyr;
 /// <summary>Registers FocusBatyr in a dependency injection container.</summary>
 public static class FocusBatyrServiceCollectionExtensions
 {
-    /// <summary>Registers the root scope and discovers fact descriptions when it is resolved.</summary>
+    /// <summary>Registers one root per service scope and discovers fact descriptions when it is resolved.</summary>
     /// <param name="services">The application's service collection.</param>
     /// <param name="assemblies">Assemblies containing floor types and attributed fact types and key fields.</param>
     /// <returns>The service collection.</returns>
@@ -22,9 +22,9 @@ public static class FocusBatyrServiceCollectionExtensions
             }
         }
 
-        return services.AddSingleton(provider =>
+        return services.AddScoped(provider =>
         {
-            var root = new Scope(provider.GetService<IFactStore>() ?? new MemoryFactStore(), provider.GetService<IFactResolver>());
+            var root = new Scope(provider.GetService<IFactStore>());
             foreach (var type in types.Where(type => !type.ContainsGenericParameters))
             {
                 Declare(root, type);
@@ -52,7 +52,8 @@ public static class FocusBatyrServiceCollectionExtensions
             return;
         }
 
-        var name = member is FieldInfo field ? ((FactKey)field.GetValue(null)!).Name : member.Name;
-        root.Declare(name, home, accumulates ? true : null, seenBy);
+        FactKey key = member is FieldInfo field ? (FactKey)field.GetValue(null)! : (Type)member;
+        root.Register(key);
+        root.Declare(key.Name, home, accumulates ? true : null, seenBy);
     }
 }

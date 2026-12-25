@@ -1,19 +1,15 @@
 # IFactStore
 
-Appends and reads fact versions for an application.
+An optional diagnostic archive. Working reads use the current turn's memory.
 
 [Library API](index.md) · [Reference](ifactstore.reference.md)
 
 ## Operations
 
-- [SaveAsync](ifactstore.reference.md#type-focusbatyr-ifactstore-saveasync) — Appends a fact version on its home floor.
+- [SaveAsync&lt;T&gt;](ifactstore.reference.md#type-focusbatyr-ifactstore-saveasync) — Persists a new version and its direct references before publishing it in the turn.
 
-- [LatestAsync](ifactstore.reference.md#type-focusbatyr-ifactstore-latestasync) — Reads the latest saved version of a named fact on a floor.
-
-- [AllAsync](ifactstore.reference.md#type-focusbatyr-ifactstore-allasync) — Reads all saved versions of a named fact on a floor in write order.
-
-- [FindAsync](ifactstore.reference.md#type-focusbatyr-ifactstore-findasync) — Finds a saved fact version independently of its floor.
+- [FindManyAsync](ifactstore.reference.md#type-focusbatyr-ifactstore-findmanyasync) — Looks up exact versions in request order, retaining duplicates and reporting empty or missing slots as null. A recorded null value still has a fact. Incompatible schemas and storage failures must surface as errors.
 
 ## Models
 
-- [StoredFact](ifactstore.reference.md#type-focusbatyr-storedfact) — A saved fact version and the IDs and names of the inputs it took.
+- [FactLookup](ifactstore.reference.md#type-focusbatyr-factlookup) — Pairs a requested version with its archived fact, or null for an unavailable version.

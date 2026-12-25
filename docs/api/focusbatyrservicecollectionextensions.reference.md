@@ -16,7 +16,7 @@ Registers FocusBatyr in a dependency injection container.
 
 #### AddFocusBatyr
 
-Registers the root scope and discovers fact descriptions when it is resolved.
+Registers one root per service scope and discovers fact descriptions when it is resolved.
 
 [Source](../../src/FocusBatyr/FocusBatyrServiceCollectionExtensions.cs)
 
