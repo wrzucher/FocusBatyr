@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using ControlBatyr.Requirements;
-using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace FocusBatyr.Tests;
@@ -81,7 +80,7 @@ public sealed class DeskChangeRequirements
         // The screen receives the null-valued withdrawal.
         var card = await NextAsync(screen);
         Assert.Equal(withdrawal.Id, card.Id);
-        Assert.Null(card.Value);
+        Assert.Null(Assert.IsType<Fact<string>>(card).Value);
     }
 
     /// <summary>W4. `Desk.ChangesAsync` returns the specialist's own cards both at the start and after a new write.</summary>
@@ -140,19 +139,16 @@ public sealed class DeskChangeRequirements
         Assert.Equal(entry.Id, (await NextAsync(screen)).Id);
     }
 
-    /// <summary>
-    /// W6. When `Desk.ChangesAsync` reports a change to a draft's inputs, the draft's late write is still refused.
-    /// The canceled draft can start another watch.
-    /// </summary>
+    /// <summary>W6. When `Desk.ChangesAsync` reports a correction, the draft can still save an answer based on the original version and reopen the screen to see the correction.</summary>
     [FactAttribute]
     [Requirement<Desk>(nameof(Desk.ChangesAsync))]
-    public async Task Showing_a_change_does_not_allow_the_draft_to_save_a_late_answer()
+    public async Task Showing_a_change_leaves_the_original_draft_writable()
     {
         // The consultant has taken a code for the draft.
         using var services = Dealership.BuildServices();
         var turn = Dealership.OpenTurn(services);
         var stockroom = turn.Desk(Roles.Manager);
-        await stockroom.PutAsync(DealerFacts.StockCode, "HATCH-01");
+        var original = await stockroom.PutAsync(DealerFacts.StockCode, "HATCH-01");
         var draft = turn.Desk(Roles.Consultant, DealerFacts.StockCode);
         await draft.GetAllAsync();
         using var deadline = new CancellationTokenSource(Timeout);
@@ -163,10 +159,10 @@ public sealed class DeskChangeRequirements
         var correction = await stockroom.PutAsync(DealerFacts.StockCode, "HATCH-02");
         Assert.Equal(correction.Id, (await pending).Id);
 
-        // The draft cannot answer late, and a reloaded screen can still read the correction.
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => draft.PutAsync(new Answer("I found HATCH-01.")));
-        Assert.True(draft.Token.IsCancellationRequested);
-        Assert.Null(await turn.GetAsync<Answer>());
+        // The answer keeps the original version while the screen shows the correction.
+        var answer = await draft.PutAsync(new Answer("I found HATCH-01."));
+        Assert.False(draft.Token.IsCancellationRequested);
+        Assert.Equal(original.Ref, Assert.Single(answer.BasedOn));
         await using var reload = draft.ChangesAsync(deadline.Token).GetAsyncEnumerator(TestContext.Current.CancellationToken);
         Assert.Equal(correction.Id, (await NextAsync(reload)).Id);
     }
@@ -196,29 +192,25 @@ public sealed class DeskChangeRequirements
         Assert.False(desk.Token.IsCancellationRequested);
     }
 
-    /// <summary>W8. `Desk.ChangesAsync` delivers the latest value when a write lands during an earlier read of that card.</summary>
+    /// <summary>W8. `Desk.ChangesAsync` delivers a correction written while the reader is still processing the first screen.</summary>
     [FactAttribute]
     [Requirement<Desk>(nameof(Desk.ChangesAsync))]
     public async Task A_write_during_the_first_read_reaches_the_screen_without_another_write()
     {
-        // The first store read holds a snapshot of the original stock code.
-        var store = new ReadGateStore();
-        using var services = new ServiceCollection()
-            .AddSingleton<IFactStore>(store)
-            .AddFocusBatyr(typeof(Dealership).Assembly)
-            .BuildServiceProvider();
+        // The reader starts with the stock code and a sales note.
+        using var services = Dealership.BuildServices();
         var turn = Dealership.OpenTurn(services);
         var stockroom = turn.Desk(Roles.Manager);
         var original = await stockroom.PutAsync(DealerFacts.StockCode, "HATCH-01");
+        var note = await stockroom.PutAsync(DealerFacts.Remark, "Offer delivery.");
         using var deadline = new CancellationTokenSource(Timeout);
-        await using var screen = turn.Desk(Roles.Consultant, DealerFacts.StockCode).ChangesAsync(deadline.Token).GetAsyncEnumerator(TestContext.Current.CancellationToken);
+        var desk = turn.Desk(Roles.Consultant, DealerFacts.StockCode, DealerFacts.Remark);
+        await using var screen = desk.ChangesAsync(deadline.Token).GetAsyncEnumerator(TestContext.Current.CancellationToken);
+        Assert.Equal(original.Id, (await NextAsync(screen)).Id);
 
-        // The stockroom writes a correction after the store took its snapshot.
-        var first = NextAsync(screen);
-        await store.Captured.Task.WaitAsync(deadline.Token);
+        // The stockroom corrects the first code while the reader is still on the first screen.
         var correction = await stockroom.PutAsync(DealerFacts.StockCode, "HATCH-02");
-        store.Release.SetResult();
-        Assert.Equal(original.Id, (await first).Id);
+        Assert.Equal(note.Id, (await NextAsync(screen)).Id);
 
         // The correction arrives even though there will be no further write.
         Assert.Equal(correction.Id, (await NextAsync(screen)).Id);
@@ -273,10 +265,7 @@ public sealed class DeskChangeRequirements
         Assert.Equal(18, finalCards.Length);
     }
 
-    /// <summary>
-    /// W10. An active `Desk.ChangesAsync` watch keeps its desk and scope alive through garbage collection, and they
-    /// are collectible after the watch ends.
-    /// </summary>
+    /// <summary>W10. An active `Desk.ChangesAsync` watch keeps its desk alive. Once the watch ends the desk is collectible while the scope remains open.</summary>
     [FactAttribute]
     [Requirement<Desk>(nameof(Desk.ChangesAsync))]
     public async Task An_active_screen_keeps_its_desk_alive_and_releases_it_when_closed()
@@ -304,7 +293,7 @@ public sealed class DeskChangeRequirements
             company.Open(new Client("buyer")).Open(new Turn("first")).Cancel();
         }
 
-        // Closing the turn ends the screen and releases both objects.
+        // Closing the turn ends the screen and releases its desk.
         await closed.Task.WaitAsync(Timeout, TestContext.Current.CancellationToken);
         using var deadline = new CancellationTokenSource(Timeout);
         do
@@ -313,11 +302,11 @@ public sealed class DeskChangeRequirements
             await Task.Yield();
             CollectClosedScreens();
         }
-        while ((watch.Desk.IsAlive || watch.Turn.IsAlive) && !deadline.IsCancellationRequested);
+        while (watch.Desk.IsAlive && !deadline.IsCancellationRequested);
 
-        // Both objects can be collected after the screen closes.
+        // The company retains the turn but no longer needs the desk.
         Assert.False(watch.Desk.IsAlive);
-        Assert.False(watch.Turn.IsAlive);
+        Assert.True(watch.Turn.IsAlive);
         GC.KeepAlive(company);
     }
 
@@ -380,18 +369,20 @@ public sealed class DeskChangeRequirements
         Assert.Equal(code.Id, (await pending).Id);
     }
 
-    /// <summary>W14. `Desk.ChangesAsync` leaves absent cards out without calling the resolver or raising `Missing`.</summary>
+    /// <summary>W14. `Desk.ChangesAsync` skips absent facts without calling a deferred loader or raising `Scope.Missing`.</summary>
     [FactAttribute]
     [Requirement<Desk>(nameof(Desk.ChangesAsync))]
-    public async Task A_screen_leaves_an_absent_card_without_asking_the_resolver()
+    public async Task A_screen_leaves_an_absent_card_without_calling_the_loader()
     {
         // The desk has a note and its stock-code slot is empty.
-        var resolver = new CountingResolver();
-        using var services = new ServiceCollection()
-            .AddSingleton<IFactResolver>(resolver)
-            .AddFocusBatyr(typeof(Dealership).Assembly)
-            .BuildServiceProvider();
+        using var services = Dealership.BuildServices();
         var turn = Dealership.OpenTurn(services);
+        var requests = 0;
+        turn.Import(DealerFacts.StockCode, _ =>
+        {
+            requests++;
+            return Task.FromResult<Fact<string>?>(null);
+        });
         var note = await turn.Desk(Roles.Manager).PutAsync(DealerFacts.Remark, "Ask about delivery.");
         var missing = 0;
         turn.Missing += (_, _) => missing++;
@@ -403,7 +394,7 @@ public sealed class DeskChangeRequirements
 
         // Only the existing note is shown.
         Assert.Equal(note.Id, (await NextAsync(screen)).Id);
-        Assert.Equal(0, resolver.Requests);
+        Assert.Equal(0, requests);
         Assert.Equal(0, missing);
     }
 
@@ -432,12 +423,42 @@ public sealed class DeskChangeRequirements
         // The stockroom writes for the other buyer while the screen is between cards.
         await stockTurn.Desk(Roles.Manager).PutAsync(DealerFacts.StockCode, "HATCH-01");
         var pending = NextAsync(screen);
-        var localReads = store.Reads.ToArray();
+        Assert.False(pending.IsCompleted);
 
         // A company promotion reaches this screen, and the stock write caused no reads.
         var shared = await manager.PutAsync(new CompanyPromotion("Free winter tires"));
         Assert.Equal(shared.Id, (await pending).Id);
-        Assert.Empty(localReads);
+        Assert.Empty(store.Reads);
+    }
+
+    /// <summary>W16. `Desk.ChangesAsync` delivers every accumulated message in append order even when several arrive between screen reads.</summary>
+    [FactAttribute]
+    [Requirement<Desk>(nameof(Desk.ChangesAsync))]
+    public async Task The_screen_keeps_every_message_received_between_reads()
+    {
+        // The buyer sends one message before the screen opens.
+        using var services = Dealership.BuildServices();
+        var turn = Dealership.OpenTurn(services);
+        var buyer = turn.Desk(Roles.Customer);
+        var first = await buyer.PutAsync(new Message("Hello."));
+        using var deadline = new CancellationTokenSource(Timeout);
+        var desk = turn.Desk(Roles.Consultant, typeof(Message));
+        await using var screen = desk.ChangesAsync(deadline.Token).GetAsyncEnumerator(TestContext.Current.CancellationToken);
+        Assert.Equal(first.Ref, (await NextAsync(screen)).Ref);
+
+        // The buyer sends a burst while the consultant is away.
+        var sent = new List<FactRef>();
+        for (var i = 0; i < 20; i++)
+        {
+            sent.Add((await buyer.PutAsync(new Message($"Question {i}"))).Ref);
+        }
+
+        // The screen presents each message once, in order.
+        foreach (var expected in sent)
+        {
+            Assert.Equal(expected, (await NextAsync(screen)).Ref);
+        }
+        Assert.Empty(desk.Taken);
     }
 
     private static async Task<Fact> NextAsync(IAsyncEnumerator<Fact> screen)
@@ -450,7 +471,7 @@ public sealed class DeskChangeRequirements
     {
         await foreach (var card in desk.ChangesAsync(ct))
         {
-            if (card.Value is string value && value == expected)
+            if (card is Fact<string> stock && stock.Value == expected)
             {
                 return card;
             }
@@ -460,14 +481,16 @@ public sealed class DeskChangeRequirements
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static (WeakReference Desk, WeakReference Turn) OpenTokenlessScreen(
+    private static Watch OpenTokenlessScreen(
         Scope company, TaskCompletionSource<Fact> shown, TaskCompletionSource closed)
     {
         var turn = company.Open(new Client("buyer")).Open(new Turn("first"));
         var desk = turn.Desk(Roles.Consultant, DealerFacts.StockCode);
         _ = FollowWithoutTokenAsync(desk, shown, closed);
-        return (new WeakReference(desk), new WeakReference(turn));
+        return new Watch(new WeakReference(desk), new WeakReference(turn));
     }
+
+    private sealed record Watch(WeakReference Desk, WeakReference Turn);
 
     private static async Task FollowWithoutTokenAsync(Desk desk, TaskCompletionSource<Fact> shown, TaskCompletionSource closed)
     {
@@ -492,45 +515,5 @@ public sealed class DeskChangeRequirements
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
-    }
-
-    private sealed class ReadGateStore : IFactStore
-    {
-        private readonly CountingFactStore inner = new();
-        private int gated;
-
-        internal TaskCompletionSource Captured { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public Task SaveAsync(ScopeAddress floor, StoredFact fact, CancellationToken ct) => inner.SaveAsync(floor, fact, ct);
-
-        public async Task<StoredFact?> LatestAsync(ScopeAddress floor, string name, CancellationToken ct)
-        {
-            var snapshot = await inner.LatestAsync(floor, name, ct);
-            if (name == DealerFacts.StockCode.Name && Interlocked.Exchange(ref gated, 1) == 0)
-            {
-                Captured.SetResult();
-                await Release.Task.WaitAsync(ct);
-            }
-
-            return snapshot;
-        }
-
-        public Task<IReadOnlyList<StoredFact>> AllAsync(ScopeAddress floor, string name, CancellationToken ct) =>
-            inner.AllAsync(floor, name, ct);
-
-        public Task<StoredFact?> FindAsync(Guid id, CancellationToken ct) => inner.FindAsync(id, ct);
-    }
-
-    private sealed class CountingResolver : IFactResolver
-    {
-        internal int Requests { get; private set; }
-
-        public Task ResolveAsync(Scope scope, FactKey key, CancellationToken ct)
-        {
-            Requests++;
-            return Task.CompletedTask;
-        }
     }
 }

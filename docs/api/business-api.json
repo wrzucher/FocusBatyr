@@ -31,15 +31,460 @@
       "recordEvents": []
     },
     {
+      "name": "Card",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.Card",
+        "name": "Card",
+        "summary": "A display produced for one desk, with its original evidence.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/Card.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Card.Name",
+            "name": "Name",
+            "summary": "Gets the display name.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Card.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Card.Projection",
+            "name": "Projection",
+            "summary": "Gets the rule version used to produce this card, or null for a direct display.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Card.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "Fact",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Card.Sources",
+            "name": "Sources",
+            "summary": "Gets the actual source versions, including withdrawals.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Card.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "Fact",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "Card&lt;T&gt;",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.Card`1",
+        "name": "Card&lt;T&gt;",
+        "summary": "A card with a typed display value.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/Card.cs"
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Card`1.Value",
+            "name": "Value",
+            "summary": "Gets the value shown to this specialist.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Card.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "T",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
       "name": "Desk",
       "node": {
         "id": "A:FocusBatyr|T:FocusBatyr.Desk",
         "name": "Desk",
-        "summary": "A specialist's list of available facts and the inputs the specialist took.",
+        "summary": "A specialist's list of available facts and the inputs and outputs of one call.",
         "remarks": "",
-        "sourceFile": "../../src/FocusBatyr/Desk.cs"
+        "sourceFile": "../../src/FocusBatyr/Desk.Cards.cs"
       },
       "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Desk.PeekCardsAsync",
+            "name": "PeekCardsAsync",
+            "summary": "Browses all visible cards from memory in desk order without recording inputs.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Desk.Cards.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "Card",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.A_direct_display_shows_visible_facts_without_taking_them",
+                "name": "A_direct_display_shows_visible_facts_without_taking_them",
+                "summary": "R1. `Desk.PeekCardsAsync` shows visible facts directly in desk order with their typed values, one source each and no rule. Peeking takes nothing.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.Only_opening_a_label_loads_its_requested_stock",
+                "name": "Only_opening_a_label_loads_its_requested_stock",
+                "summary": "R5. `Desk.PeekCardsAsync` hides incomplete cards without loading inputs. Opening a card explicitly loads only the inputs its rule reads.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.Stock_changes_leave_the_journal_display_intact",
+                "name": "Stock_changes_leave_the_journal_display_intact",
+                "summary": "R9. `Desk.PeekCardsAsync` rebuilds only projections whose inputs or rule changed.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.A_pending_local_count_suppresses_the_company_fallback",
+                "name": "A_pending_local_count_suppresses_the_company_fallback",
+                "summary": "R15. `Desk.PeekCardsAsync` hides a pending local source even when an ancestor has a value and the builder catches the interrupted read.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Desk.PeekCardsAsync``1(FocusBatyr.FactKey{``0})",
+            "name": "PeekCardsAsync&lt;T&gt;",
+            "summary": "Browses the rows of one display from memory without recording inputs.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Desk.Cards.cs"
+          },
+          "parameters": [
+            {
+              "name": "key",
+              "type": {
+                "name": "FactKey",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": "?"
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "Card",
+                    "arguments": [
+                      {
+                        "name": "T",
+                        "arguments": [],
+                        "suffix": "?"
+                      }
+                    ],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.A_direct_display_shows_visible_facts_without_taking_them",
+                "name": "A_direct_display_shows_visible_facts_without_taking_them",
+                "summary": "R1. `Desk.PeekCardsAsync` shows visible facts directly in desk order with their typed values, one source each and no rule. Peeking takes nothing.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.Only_opening_a_label_loads_its_requested_stock",
+                "name": "Only_opening_a_label_loads_its_requested_stock",
+                "summary": "R5. `Desk.PeekCardsAsync` hides incomplete cards without loading inputs. Opening a card explicitly loads only the inputs its rule reads.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.Stock_changes_leave_the_journal_display_intact",
+                "name": "Stock_changes_leave_the_journal_display_intact",
+                "summary": "R9. `Desk.PeekCardsAsync` rebuilds only projections whose inputs or rule changed.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.A_pending_local_count_suppresses_the_company_fallback",
+                "name": "A_pending_local_count_suppresses_the_company_fallback",
+                "summary": "R15. `Desk.PeekCardsAsync` hides a pending local source even when an ancestor has a value and the builder catches the interrupted read.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Desk.OpenCardsAsync``1(FocusBatyr.FactKey{``0})",
+            "name": "OpenCardsAsync&lt;T&gt;",
+            "summary": "Loads requested inputs and browses the resulting rows without taking any.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Desk.Cards.cs"
+          },
+          "parameters": [
+            {
+              "name": "key",
+              "type": {
+                "name": "FactKey",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": "?"
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "Card",
+                    "arguments": [
+                      {
+                        "name": "T",
+                        "arguments": [],
+                        "suffix": "?"
+                      }
+                    ],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.Opening_a_journal_shows_each_new_entry_without_taking_it",
+                "name": "Opening_a_journal_shows_each_new_entry_without_taking_it",
+                "summary": "R16. `Desk.OpenCardsAsync` loads the requested display without taking it. `IProjection.ReadAllAsync` includes newly appended entries and each row cites only its own entry.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Desk.Take(FocusBatyr.Card)",
+            "name": "Take",
+            "summary": "Records a card from this desk using the exact versions originally shown.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Desk.Cards.cs"
+          },
+          "parameters": [
+            {
+              "name": "card",
+              "type": {
+                "name": "Card",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.Only_the_original_desk_can_take_a_previous_display",
+                "name": "Only_the_original_desk_can_take_a_previous_display",
+                "summary": "R2. `Desk.Take` records the exact sources and rule shown on this desk even after a new version arrives. It rejects a card from another desk.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Desk.GetCardAsync``1(FocusBatyr.FactKey{``0})",
+            "name": "GetCardAsync&lt;T&gt;",
+            "summary": "Opens and takes a single card, loading requested inputs on demand.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Desk.Cards.cs"
+          },
+          "parameters": [
+            {
+              "name": "key",
+              "type": {
+                "name": "FactKey",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": "?"
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "Card",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": "?"
+                  }
+                ],
+                "suffix": "?"
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "Null for an empty display. A display with multiple rows requires explicit selection.",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.A_single_request_takes_only_an_unambiguous_result",
+                "name": "A_single_request_takes_only_an_unambiguous_result",
+                "summary": "R3. `Desk.GetCardAsync` takes a single card. It records the observations behind an empty result and rejects multiple results without taking any of them.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.A_projection_cannot_read_a_hidden_input_or_another_clients_note",
+                "name": "A_projection_cannot_read_a_hidden_input_or_another_clients_note",
+                "summary": "R10. `Desk.GetCardAsync` rejects inaccessible inputs before loading them and never substitutes a version from another client.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.An_empty_display_records_the_inputs_behind_its_absence",
+                "name": "An_empty_display_records_the_inputs_behind_its_absence",
+                "summary": "R12. `Desk.GetCardAsync` records the rule and all observed single inputs when a projection emits no rows. Peeking at that display records nothing.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.Requesting_a_missing_stock_card_reports_the_empty_slot",
+                "name": "Requesting_a_missing_stock_card_reports_the_empty_slot",
+                "summary": "R18. `Desk.GetCardAsync` reports a missing direct input once. A preview of the same empty display is silent.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
         {
           "node": {
             "id": "A:FocusBatyr|M:FocusBatyr.Desk.Cancel",
@@ -74,7 +519,7 @@
             "name": "GetAsync&lt;T&gt;",
             "summary": "Reads one fact on the desk and records it as an input.",
             "remarks": "",
-            "sourceFile": "../../src/FocusBatyr/Desk.cs"
+            "sourceFile": "../../src/FocusBatyr/Desk.Cards.cs"
           },
           "parameters": [
             {
@@ -90,7 +535,7 @@
                 ],
                 "suffix": "?"
               },
-              "description": "The named fact key, when reading by name."
+              "description": ""
             }
           ],
           "returnType": {
@@ -110,15 +555,42 @@
             ],
             "suffix": ""
           },
-          "returns": "The current fact or null if it is absent.",
+          "returns": "",
           "requirements": [
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Canceling_one_pending_reader_leaves_the_other_reader_active",
-                "name": "Canceling_one_pending_reader_leaves_the_other_reader_active",
-                "summary": "P6. Canceling a desk waiting on a store read through `Desk.GetAsync` leaves another desk able to finish reading the same fact.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Canceling_one_consultant_leaves_the_shared_stock_check_running",
+                "name": "Canceling_one_consultant_leaves_the_shared_stock_check_running",
+                "summary": "P6. Canceling one desk waiting on a deferred import leaves the shared load running for the other desk.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeferredPriceRequirements.A_clients_price_takes_precedence_over_the_showroom_price",
+                "name": "A_clients_price_takes_precedence_over_the_showroom_price",
+                "summary": "M13. A deferred client price hides the company price until an explicit read resolves the nearer source. A preview records neither the company price nor an empty slot.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeferredPriceRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeferredPriceRequirements.No_personal_offer_leaves_the_showroom_quote_in_force",
+                "name": "No_personal_offer_leaves_the_showroom_quote_in_force",
+                "summary": "M14. A missing client price reveals the company price on the same request. The desk takes only the returned version.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeferredPriceRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeferredPriceRequirements.A_second_consultant_can_leave_while_the_stockroom_is_busy",
+                "name": "A_second_consultant_can_leave_while_the_stockroom_is_busy",
+                "summary": "M15. Canceling a second reader stops its wait even while the shared loader is executing synchronous work.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeferredPriceRequirements.cs"
               }
             },
             {
@@ -149,36 +621,36 @@
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.MissingRequirements.The_desk_waits_for_the_resolver_and_takes_the_fact_it_writes",
-                "name": "The_desk_waits_for_the_resolver_and_takes_the_fact_it_writes",
-                "summary": "M1. On an allowed request for an absent fact, `Desk.GetAsync` awaits `IFactResolver.ResolveAsync` with the request's scope and key, then returns the fact if it was written. It does not raise `Scope.Missing` in that case.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.MissingRequirements.The_consultant_waits_for_the_original_stock_version",
+                "name": "The_consultant_waits_for_the_original_stock_version",
+                "summary": "M1. `Desk.GetAsync` waits for the requested key's deferred import, takes its original version without saving it, and raises no `Scope.Missing` event.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/MissingRequirements.cs"
               }
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.MissingRequirements.The_desk_reports_a_miss_after_the_resolver_finishes_without_a_fact",
-                "name": "The_desk_reports_a_miss_after_the_resolver_finishes_without_a_fact",
-                "summary": "M2. If the fact remains absent after `IFactResolver.ResolveAsync` completes, `Desk.GetAsync` raises `Scope.Missing` for the requesting desk and key, then returns `null`.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.MissingRequirements.A_confirmed_absence_is_shared_after_one_check",
+                "name": "A_confirmed_absence_is_shared_after_one_check",
+                "summary": "M2. After a deferred import returns `null`, `Desk.GetAsync` reports `Scope.Missing` for the requesting desk and key. Further requests reuse the confirmed absence.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/MissingRequirements.cs"
               }
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.MissingRequirements.An_allowed_absent_fact_raises_missing_without_a_resolver",
-                "name": "An_allowed_absent_fact_raises_missing_without_a_resolver",
-                "summary": "M3. With no resolver registered, an allowed request for an absent fact through `Desk.GetAsync` raises `Scope.Missing` for the requesting desk and key and returns `null`.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.MissingRequirements.An_allowed_absent_fact_raises_missing_without_a_loader",
+                "name": "An_allowed_absent_fact_raises_missing_without_a_loader",
+                "summary": "M3. Without a deferred import, an allowed request for an absent fact through `Desk.GetAsync` raises `Scope.Missing` for the requesting desk and key and returns `null`.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/MissingRequirements.cs"
               }
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.MissingRequirements.A_fact_with_a_null_value_never_calls_the_resolver_or_raises_missing",
-                "name": "A_fact_with_a_null_value_never_calls_the_resolver_or_raises_missing",
-                "summary": "M4. `Desk.GetAsync` returns an existing fact with a `null` value without calling `IFactResolver.ResolveAsync` or raising `Scope.Missing`.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.MissingRequirements.The_withdrawn_answer_prevents_a_deferred_read",
+                "name": "The_withdrawn_answer_prevents_a_deferred_read",
+                "summary": "M4. `Desk.GetAsync` returns an existing withdrawal without calling the loader or raising `Scope.Missing`.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/MissingRequirements.cs"
               }
@@ -194,18 +666,54 @@
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.MissingRequirements.The_stockrooms_exception_reaches_the_requesting_desk_unchanged",
-                "name": "The_stockrooms_exception_reaches_the_requesting_desk_unchanged",
-                "summary": "M8. An exception thrown by `IFactResolver.ResolveAsync` propagates out of `Desk.GetAsync` unchanged.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.MissingRequirements.An_explicit_request_can_retry_after_a_stockroom_failure",
+                "name": "An_explicit_request_can_retry_after_a_stockroom_failure",
+                "summary": "M8. `Desk.GetAsync` propagates a loader failure unchanged without reporting absence or retrying automatically. A later explicit request can retry.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/MissingRequirements.cs"
               }
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_single_answer_read_does_not_query_the_thirty_messages",
-                "name": "A_single_answer_read_does_not_query_the_thirty_messages",
-                "summary": "S12. `Desk.GetAsync` issues name queries only for the requested fact, even if the floor holds many messages.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.MissingRequirements.Access_and_version_name_are_checked_before_publication",
+                "name": "Access_and_version_name_are_checked_before_publication",
+                "summary": "M9. `Desk.GetAsync` checks access before loading and rejects a returned version with a different name.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/MissingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.MissingRequirements.A_late_catalog_response_cannot_overwrite_a_correction_or_withdrawal",
+                "name": "A_late_catalog_response_cannot_overwrite_a_correction_or_withdrawal",
+                "summary": "M10. A version written during a deferred import takes precedence over the late result, including when the write is a withdrawal.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/MissingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.MissingRequirements.Each_buyer_and_run_loads_its_own_stock_code_once",
+                "name": "Each_buyer_and_run_loads_its_own_stock_code_once",
+                "summary": "M11. Deferred imports are shared by desks on the same floor and remain independent across clients and service scopes.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/MissingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.MissingRequirements.Canceling_the_turn_stops_the_pending_stock_check",
+                "name": "Canceling_the_turn_stops_the_pending_stock_check",
+                "summary": "M12. Canceling the floor cancels the deferred import and its waiting `Desk.GetAsync` request.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/MissingRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.Reading_a_large_summary_does_not_expand_its_references",
+                "name": "Reading_a_large_summary_does_not_expand_its_references",
+                "summary": "S12. `Desk.GetAsync` takes a summary with 10,000 references without loading its inputs. A diagnostic lookup of 20 selected references uses one archive request.",
                 "remarks": ""
               }
             }
@@ -216,7 +724,7 @@
           "node": {
             "id": "A:FocusBatyr|M:FocusBatyr.Desk.GetAllAsync",
             "name": "GetAllAsync",
-            "summary": "Reads visible values in desk order and records the facts taken in the same order.",
+            "summary": "Reads visible values in desk order and records all observations, including empty slots.",
             "remarks": "",
             "sourceFile": "../../src/FocusBatyr/Desk.cs"
           },
@@ -238,7 +746,7 @@
             ],
             "suffix": ""
           },
-          "returns": "The taken facts that have non-null values.",
+          "returns": "",
           "requirements": [
             {
               "node": {
@@ -266,18 +774,18 @@
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.MissingRequirements.A_bulk_read_leaves_out_an_absent_fact_without_resolving_it",
-                "name": "A_bulk_read_leaves_out_an_absent_fact_without_resolving_it",
-                "summary": "M5. `Desk.GetAllAsync` leaves absent facts out of its result without calling `IFactResolver.ResolveAsync` or raising `Scope.Missing`.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.MissingRequirements.A_bulk_read_omits_an_unloaded_stock_code",
+                "name": "A_bulk_read_omits_an_unloaded_stock_code",
+                "summary": "M5. `Desk.GetAllAsync` omits absent facts without calling loaders or raising `Scope.Missing`.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/MissingRequirements.cs"
               }
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.The_consultants_bulk_read_queries_only_its_visible_names",
-                "name": "The_consultants_bulk_read_queries_only_its_visible_names",
-                "summary": "S13. `Desk.GetAllAsync` issues name queries only for the names visible on the desk.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.The_consultant_reads_visible_facts_without_querying_the_archive",
+                "name": "The_consultant_reads_visible_facts_without_querying_the_archive",
+                "summary": "S13. `Desk.GetAllAsync` reads only visible facts from memory, without consulting the archive.",
                 "remarks": ""
               }
             }
@@ -288,9 +796,9 @@
           "node": {
             "id": "A:FocusBatyr|M:FocusBatyr.Desk.ChangesAsync(System.Threading.CancellationToken)",
             "name": "ChangesAsync",
-            "summary": "Streams the cards not yet taken and follows their changes within this process.",
+            "summary": "Streams the facts not yet taken and follows their changes within this turn.",
             "remarks": "The watch survives desk cancellation. Canceling its scope ends the stream normally.",
-            "sourceFile": "../../src/FocusBatyr/Desk.cs"
+            "sourceFile": "../../src/FocusBatyr/Desk.Cards.cs"
           },
           "parameters": [
             {
@@ -314,8 +822,16 @@
             ],
             "suffix": ""
           },
-          "returns": "The cards in desk order on each read, including withdrawals of known cards.",
+          "returns": "",
           "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeferredMessageRequirements.Resolving_a_local_message_reveals_the_whole_conversation_once",
+                "name": "Resolving_a_local_message_reveals_the_whole_conversation_once",
+                "summary": "W17. When a deferred local message loads or a local write takes precedence, `Desk.ChangesAsync` reveals the older messages from higher floors and the local message exactly once in floor order.",
+                "remarks": ""
+              }
+            },
             {
               "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.A_fresh_screen_shows_the_desk_in_its_given_order",
@@ -363,9 +879,9 @@
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.Showing_a_change_does_not_allow_the_draft_to_save_a_late_answer",
-                "name": "Showing_a_change_does_not_allow_the_draft_to_save_a_late_answer",
-                "summary": "W6. When `Desk.ChangesAsync` reports a change to a draft's inputs, the draft's late write is still refused. The canceled draft can start another watch.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.Showing_a_change_leaves_the_original_draft_writable",
+                "name": "Showing_a_change_leaves_the_original_draft_writable",
+                "summary": "W6. When `Desk.ChangesAsync` reports a correction, the draft can still save an answer based on the original version and reopen the screen to see the correction.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
               }
@@ -383,7 +899,7 @@
               "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.A_write_during_the_first_read_reaches_the_screen_without_another_write",
                 "name": "A_write_during_the_first_read_reaches_the_screen_without_another_write",
-                "summary": "W8. `Desk.ChangesAsync` delivers the latest value when a write lands during an earlier read of that card.",
+                "summary": "W8. `Desk.ChangesAsync` delivers a correction written while the reader is still processing the first screen.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
               }
@@ -401,7 +917,7 @@
               "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.An_active_screen_keeps_its_desk_alive_and_releases_it_when_closed",
                 "name": "An_active_screen_keeps_its_desk_alive_and_releases_it_when_closed",
-                "summary": "W10. An active `Desk.ChangesAsync` watch keeps its desk and scope alive through garbage collection, and they are collectible after the watch ends.",
+                "summary": "W10. An active `Desk.ChangesAsync` watch keeps its desk alive. Once the watch ends the desk is collectible while the scope remains open.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
               }
@@ -435,9 +951,9 @@
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.A_screen_leaves_an_absent_card_without_asking_the_resolver",
-                "name": "A_screen_leaves_an_absent_card_without_asking_the_resolver",
-                "summary": "W14. `Desk.ChangesAsync` leaves absent cards out without calling the resolver or raising `Missing`.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.A_screen_leaves_an_absent_card_without_calling_the_loader",
+                "name": "A_screen_leaves_an_absent_card_without_calling_the_loader",
+                "summary": "W14. `Desk.ChangesAsync` skips absent facts without calling a deferred loader or raising `Scope.Missing`.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
               }
@@ -447,6 +963,15 @@
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.A_stock_write_leaves_other_screens_idle_and_a_shared_promotion_wakes_them",
                 "name": "A_stock_write_leaves_other_screens_idle_and_a_shared_promotion_wakes_them",
                 "summary": "W15. A stock write for one client causes no store reads by another client's `Desk.ChangesAsync` screen. A promotion written on their shared company floor wakes the screen.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DeskChangeRequirements.The_screen_keeps_every_message_received_between_reads",
+                "name": "The_screen_keeps_every_message_received_between_reads",
+                "summary": "W16. `Desk.ChangesAsync` delivers every accumulated message in append order even when several arrive between screen reads.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/DeskChangeRequirements.cs"
               }
@@ -470,7 +995,7 @@
                 "arguments": [],
                 "suffix": "?"
               },
-              "description": "The decision value, including null to record an empty decision."
+              "description": ""
             }
           ],
           "returnType": {
@@ -490,7 +1015,7 @@
             ],
             "suffix": ""
           },
-          "returns": "The new fact.",
+          "returns": "",
           "requirements": [
             {
               "node": {
@@ -544,9 +1069,9 @@
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Writing_through_a_reopened_address_cancels_its_live_observer",
-                "name": "Writing_through_a_reopened_address_cancels_its_live_observer",
-                "summary": "P8. `Desk.PutAsync` cancels a live desk that observed the replaced input, even when the writer opened a scope at the same address in a separate `Scope.Open` call.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Writing_through_a_reopened_address_preserves_the_original_observation",
+                "name": "Writing_through_a_reopened_address_preserves_the_original_observation",
+                "summary": "P8. A write through a reopened `Scope` updates the shared input without canceling an existing desk or changing its earlier observations.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
               }
@@ -561,8 +1086,8 @@
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.A_named_remark_records_the_code_book_supplied_by_the_resolver",
-                "name": "A_named_remark_records_the_code_book_supplied_by_the_resolver",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.A_named_remark_records_the_code_book_loaded_on_demand",
+                "name": "A_named_remark_records_the_code_book_loaded_on_demand",
                 "summary": "L2. When a supervisor writes a named remark through `Desk.PutAsync`, the desk can resolve its code list on demand. The decision records the exact list version in `Fact.BasedOn` even when the supervisor did not ask for it.",
                 "remarks": ""
               }
@@ -704,6 +1229,15 @@
             },
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FactRequirements.The_dealership_rejects_untyped_values_before_saving",
+                "name": "The_dealership_rejects_untyped_values_before_saving",
+                "summary": "K16. `FactKey<T>`, `Fact<T>.Restore` and `Desk.PutAsync` require typed values. Untyped values, JSON elements, dictionaries and tuples are rejected, including inside arrays, lists and nullable wrappers.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/FactRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FloorRequirements.Floor_values_are_absent_and_cannot_be_saved_as_facts",
                 "name": "Floor_values_are_absent_and_cannot_be_saved_as_facts",
                 "summary": "F8. `Scope.GetAsync` returns null for an absent floor type. `Desk.PutAsync` rejects an `IFloor` value with `FocusException` and saves nothing.",
@@ -729,18 +1263,20 @@
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_new_client_note_cancels_the_waiting_consultants_desk",
-                "name": "A_new_client_note_cancels_the_waiting_consultants_desk",
-                "summary": "O11. `Desk.PutAsync` on a still-open desk is rejected after an unseen item is added to an observed accumulating input on a farther floor.",
-                "remarks": ""
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_new_client_note_preserves_the_waiting_consultants_observations",
+                "name": "A_new_client_note_preserves_the_waiting_consultants_observations",
+                "summary": "O11. `Desk.PutAsync` accepts an answer based on the notes already taken when another author appends a note on a farther floor.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/UnseenRequirements.cs"
               }
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.The_latest_note_can_cancel_a_desk_without_loading_history",
-                "name": "The_latest_note_can_cancel_a_desk_without_loading_history",
-                "summary": "O16. A write through `Desk.PutAsync` cancels a desk with an unseen accumulating input without reading the input's full history when the latest record proves the change.",
-                "remarks": ""
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.Appending_a_note_preserves_the_reader_without_querying_history",
+                "name": "Appending_a_note_preserves_the_reader_without_querying_history",
+                "summary": "O16. `Desk.PutAsync` leaves an observer of an accumulating input active without reading the archive.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/UnseenRequirements.cs"
               }
             }
           ],
@@ -752,7 +1288,7 @@
             "name": "PutAsync&lt;T&gt;",
             "summary": "Records a decision under an explicit fact key.",
             "remarks": "",
-            "sourceFile": "../../src/FocusBatyr/Desk.cs"
+            "sourceFile": "../../src/FocusBatyr/Desk.Cards.cs"
           },
           "parameters": [
             {
@@ -768,7 +1304,7 @@
                 ],
                 "suffix": ""
               },
-              "description": "The fact key."
+              "description": ""
             },
             {
               "name": "value",
@@ -777,7 +1313,7 @@
                 "arguments": [],
                 "suffix": "?"
               },
-              "description": "The decision value, including null to record an empty decision."
+              "description": ""
             }
           ],
           "returnType": {
@@ -797,7 +1333,7 @@
             ],
             "suffix": ""
           },
-          "returns": "The new fact.",
+          "returns": "",
           "requirements": [
             {
               "node": {
@@ -851,9 +1387,9 @@
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Writing_through_a_reopened_address_cancels_its_live_observer",
-                "name": "Writing_through_a_reopened_address_cancels_its_live_observer",
-                "summary": "P8. `Desk.PutAsync` cancels a live desk that observed the replaced input, even when the writer opened a scope at the same address in a separate `Scope.Open` call.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Writing_through_a_reopened_address_preserves_the_original_observation",
+                "name": "Writing_through_a_reopened_address_preserves_the_original_observation",
+                "summary": "P8. A write through a reopened `Scope` updates the shared input without canceling an existing desk or changing its earlier observations.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
               }
@@ -868,8 +1404,8 @@
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.A_named_remark_records_the_code_book_supplied_by_the_resolver",
-                "name": "A_named_remark_records_the_code_book_supplied_by_the_resolver",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.DecisionLimitRequirements.A_named_remark_records_the_code_book_loaded_on_demand",
+                "name": "A_named_remark_records_the_code_book_loaded_on_demand",
                 "summary": "L2. When a supervisor writes a named remark through `Desk.PutAsync`, the desk can resolve its code list on demand. The decision records the exact list version in `Fact.BasedOn` even when the supervisor did not ask for it.",
                 "remarks": ""
               }
@@ -1011,6 +1547,15 @@
             },
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FactRequirements.The_dealership_rejects_untyped_values_before_saving",
+                "name": "The_dealership_rejects_untyped_values_before_saving",
+                "summary": "K16. `FactKey<T>`, `Fact<T>.Restore` and `Desk.PutAsync` require typed values. Untyped values, JSON elements, dictionaries and tuples are rejected, including inside arrays, lists and nullable wrappers.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/FactRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FloorRequirements.Floor_values_are_absent_and_cannot_be_saved_as_facts",
                 "name": "Floor_values_are_absent_and_cannot_be_saved_as_facts",
                 "summary": "F8. `Scope.GetAsync` returns null for an absent floor type. `Desk.PutAsync` rejects an `IFloor` value with `FocusException` and saves nothing.",
@@ -1036,18 +1581,20 @@
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_new_client_note_cancels_the_waiting_consultants_desk",
-                "name": "A_new_client_note_cancels_the_waiting_consultants_desk",
-                "summary": "O11. `Desk.PutAsync` on a still-open desk is rejected after an unseen item is added to an observed accumulating input on a farther floor.",
-                "remarks": ""
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_new_client_note_preserves_the_waiting_consultants_observations",
+                "name": "A_new_client_note_preserves_the_waiting_consultants_observations",
+                "summary": "O11. `Desk.PutAsync` accepts an answer based on the notes already taken when another author appends a note on a farther floor.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/UnseenRequirements.cs"
               }
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.The_latest_note_can_cancel_a_desk_without_loading_history",
-                "name": "The_latest_note_can_cancel_a_desk_without_loading_history",
-                "summary": "O16. A write through `Desk.PutAsync` cancels a desk with an unseen accumulating input without reading the input's full history when the latest record proves the change.",
-                "remarks": ""
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.Appending_a_note_preserves_the_reader_without_querying_history",
+                "name": "Appending_a_note_preserves_the_reader_without_querying_history",
+                "summary": "O16. `Desk.PutAsync` leaves an observer of an accumulating input active without reading the archive.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/UnseenRequirements.cs"
               }
             }
           ],
@@ -1059,7 +1606,7 @@
             "name": "Id",
             "summary": "Identifies this desk for its lifetime. Each new desk gets a new ID.",
             "remarks": "",
-            "sourceFile": "../../src/FocusBatyr/Desk.cs"
+            "sourceFile": "../../src/FocusBatyr/Desk.Cards.cs"
           },
           "parameters": [],
           "returnType": {
@@ -1096,7 +1643,7 @@
             "name": "Who",
             "summary": "Gets the specialist's name.",
             "remarks": "",
-            "sourceFile": "../../src/FocusBatyr/Desk.cs"
+            "sourceFile": "../../src/FocusBatyr/Desk.Cards.cs"
           },
           "parameters": [],
           "returnType": {
@@ -1112,9 +1659,9 @@
           "node": {
             "id": "A:FocusBatyr|P:FocusBatyr.Desk.Token",
             "name": "Token",
-            "summary": "Gets the token canceled when this desk or its scope is canceled, or another specialist changes a taken input.",
+            "summary": "Gets the token canceled when this desk or its scope is canceled.",
             "remarks": "",
-            "sourceFile": "../../src/FocusBatyr/Desk.cs"
+            "sourceFile": "../../src/FocusBatyr/Desk.Cards.cs"
           },
           "parameters": [],
           "returnType": {
@@ -1126,18 +1673,18 @@
           "requirements": [
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CancellationRequirements.Replacing_a_promotion_cancels_the_desk_that_took_it",
-                "name": "Replacing_a_promotion_cancels_the_desk_that_took_it",
-                "summary": "C1. `Desk.Token` is canceled when another author replaces a direct input already taken at that desk.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CancellationRequirements.Replacing_a_promotion_leaves_the_draft_active",
+                "name": "Replacing_a_promotion_leaves_the_draft_active",
+                "summary": "C1. `Desk.Token` stays active when another author replaces a direct input. The desk can write using the version it took.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/CancellationRequirements.cs"
               }
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CancellationRequirements.Filling_an_empty_slot_cancels_the_desk_that_took_it",
-                "name": "Filling_an_empty_slot_cancels_the_desk_that_took_it",
-                "summary": "C2. `Desk.Token` is canceled when another author writes a fact for an empty slot already recorded at that desk.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CancellationRequirements.Filling_an_empty_slot_leaves_the_draft_active",
+                "name": "Filling_an_empty_slot_leaves_the_draft_active",
+                "summary": "C2. `Desk.Token` stays active when another author fills a recorded empty slot. The desk can still write using that empty slot.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/CancellationRequirements.cs"
               }
@@ -1153,11 +1700,78 @@
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.A_write_cancels_its_own_clients_observer_and_leaves_the_sibling_active",
-                "name": "A_write_cancels_its_own_clients_observer_and_leaves_the_sibling_active",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.A_write_leaves_both_clients_active",
+                "name": "A_write_leaves_both_clients_active",
                 "summary": "P5. A write through `Desk.PutAsync` on one client leaves `Desk.Token` active on a desk that took an input with the same name on a sibling client.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Desk.Taken",
+            "name": "Taken",
+            "summary": "Gets the distinct versions and empty slots taken so far, in order of first use.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Desk.Cards.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "FactRef",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.FactRef",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.BasedOnRequirements.Later_reads_do_not_change_an_earlier_answer",
+                "name": "Later_reads_do_not_change_an_earlier_answer",
+                "summary": "B6. `Desk.Taken` lists the versions taken by this desk in order. Repeated reads of one version do not duplicate it, and later reads leave earlier decisions unchanged.",
+                "remarks": ""
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.Desk.Written",
+            "name": "Written",
+            "summary": "Gets the decisions successfully written by this desk so far.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Desk.Cards.cs"
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "IReadOnlyList",
+            "arguments": [
+              {
+                "name": "Fact",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.BasedOnRequirements.A_failed_specialist_leaves_its_saved_decisions_in_order",
+                "name": "A_failed_specialist_leaves_its_saved_decisions_in_order",
+                "summary": "B7. `Desk.Written` retains each successful decision in order even if the specialist subsequently throws. Another desk for the same specialist starts empty.",
+                "remarks": ""
               }
             }
           ],
@@ -1172,7 +1786,7 @@
       "node": {
         "id": "A:FocusBatyr|T:FocusBatyr.Fact",
         "name": "Fact",
-        "summary": "A recorded fact and its original inputs.",
+        "summary": "Describes a recorded version without exposing an untyped value.",
         "remarks": "",
         "sourceFile": "../../src/FocusBatyr/Fact.cs"
       },
@@ -1181,7 +1795,7 @@
           "node": {
             "id": "A:FocusBatyr|P:FocusBatyr.Fact.Id",
             "name": "Id",
-            "summary": "Gets the identity of this version, or System.Guid.Empty for an empty input slot.",
+            "summary": "Gets the identity of this version.",
             "remarks": "",
             "sourceFile": "../../src/FocusBatyr/Fact.cs"
           },
@@ -1215,20 +1829,31 @@
         },
         {
           "node": {
-            "id": "A:FocusBatyr|P:FocusBatyr.Fact.Value",
-            "name": "Value",
-            "summary": "Gets the value, which can be null for a recorded decision.",
+            "id": "A:FocusBatyr|P:FocusBatyr.Fact.Ref",
+            "name": "Ref",
+            "summary": "Gets a reference to the exact version.",
             "remarks": "",
             "sourceFile": "../../src/FocusBatyr/Fact.cs"
           },
           "parameters": [],
           "returnType": {
-            "name": "object",
+            "name": "FactRef",
+            "modelId": "A:FocusBatyr|T:FocusBatyr.FactRef",
             "arguments": [],
-            "suffix": "?"
+            "suffix": ""
           },
           "returns": "",
-          "requirements": [],
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FactRequirements.Only_the_typed_answer_exposes_its_value",
+                "name": "Only_the_typed_answer_exposes_its_value",
+                "summary": "K18. Only `Fact<T>` exposes the typed value. `Fact` exposes metadata and direct references without a public constructor.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/FactRequirements.cs"
+              }
+            }
+          ],
           "raises": []
         },
         {
@@ -1253,7 +1878,7 @@
           "node": {
             "id": "A:FocusBatyr|P:FocusBatyr.Fact.CreatedAt",
             "name": "CreatedAt",
-            "summary": "Gets the time the fact was created.",
+            "summary": "Gets the creation time of this version.",
             "remarks": "",
             "sourceFile": "../../src/FocusBatyr/Fact.cs"
           },
@@ -1271,7 +1896,7 @@
           "node": {
             "id": "A:FocusBatyr|P:FocusBatyr.Fact.BasedOn",
             "name": "BasedOn",
-            "summary": "Gets the inputs recorded when the fact was written, including named empty slots.",
+            "summary": "Gets direct inputs, including named empty slots. Reading them never loads their values.",
             "remarks": "",
             "sourceFile": "../../src/FocusBatyr/Fact.cs"
           },
@@ -1280,7 +1905,8 @@
             "name": "IReadOnlyList",
             "arguments": [
               {
-                "name": "Fact",
+                "name": "FactRef",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.FactRef",
                 "arguments": [],
                 "suffix": ""
               }
@@ -1293,7 +1919,7 @@
               "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.BasedOnRequirements.History_keeps_the_original_answer_one_step_deep_after_replacement",
                 "name": "History_keeps_the_original_answer_one_step_deep_after_replacement",
-                "summary": "B5. `Fact.BasedOn` retains each original input's ID, name, value, and author after replacement. Each input's own `BasedOn` is empty.",
+                "summary": "B5. `Fact.BasedOn` retains only the original ID and name of each direct input after replacement. Earlier inputs remain on the original fact.",
                 "remarks": ""
               }
             }
@@ -1446,9 +2072,97 @@
       "operations": [
         {
           "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Fact`1.Restore(FocusBatyr.FactRef,`0,System.String,System.DateTimeOffset,System.Collections.Generic.IReadOnlyList{FocusBatyr.FactRef})",
+            "name": "Restore",
+            "summary": "Restores an existing version and its direct inputs without creating a new decision.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Fact.cs"
+          },
+          "parameters": [
+            {
+              "name": "version",
+              "type": {
+                "name": "FactRef",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.FactRef",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "value",
+              "type": {
+                "name": "T",
+                "arguments": [],
+                "suffix": "?"
+              },
+              "description": ""
+            },
+            {
+              "name": "author",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": "?"
+              },
+              "description": ""
+            },
+            {
+              "name": "createdAt",
+              "type": {
+                "name": "DateTimeOffset",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "basedOn",
+              "type": {
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "FactRef",
+                    "modelId": "A:FocusBatyr|T:FocusBatyr.FactRef",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Fact",
+            "arguments": [
+              {
+                "name": "T",
+                "arguments": [],
+                "suffix": "?"
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FactRequirements.Invalid_version_ids_and_blank_names_cannot_identify_stock",
+                "name": "Invalid_version_ids_and_blank_names_cannot_identify_stock",
+                "summary": "K19. `Fact<T>.Restore` rejects an empty version ID, blank names, unnamed references and self-references. A named empty input is valid. `FactKey<T>` rejects blank names.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/FactRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
             "id": "A:FocusBatyr|P:FocusBatyr.Fact`1.Value",
             "name": "Value",
-            "summary": "Gets the typed value.",
+            "summary": "Gets the typed value, which can be null for a recorded decision.",
             "remarks": "",
             "sourceFile": "../../src/FocusBatyr/Fact.cs"
           },
@@ -1480,7 +2194,7 @@
           "node": {
             "id": "A:FocusBatyr|M:FocusBatyr.FocusBatyrServiceCollectionExtensions.AddFocusBatyr(Microsoft.Extensions.DependencyInjection.IServiceCollection,System.Reflection.Assembly[])",
             "name": "AddFocusBatyr",
-            "summary": "Registers the root scope and discovers fact descriptions when it is resolved.",
+            "summary": "Registers one root per service scope and discovers fact descriptions when it is resolved.",
             "remarks": "",
             "sourceFile": "../../src/FocusBatyr/FocusBatyrServiceCollectionExtensions.cs"
           },
@@ -1566,77 +2280,19 @@
       "recordEvents": []
     },
     {
-      "name": "IFactResolver",
-      "node": {
-        "id": "A:FocusBatyr|T:FocusBatyr.IFactResolver",
-        "name": "IFactResolver",
-        "summary": "Lets the application supply a fact requested by a desk.",
-        "remarks": ""
-      },
-      "operations": [
-        {
-          "node": {
-            "id": "A:FocusBatyr|M:FocusBatyr.IFactResolver.ResolveAsync(FocusBatyr.Scope,FocusBatyr.FactKey,System.Threading.CancellationToken)",
-            "name": "ResolveAsync",
-            "summary": "Attempts to supply a missing fact by writing through an application desk.",
-            "remarks": ""
-          },
-          "parameters": [
-            {
-              "name": "scope",
-              "type": {
-                "name": "Scope",
-                "arguments": [],
-                "suffix": ""
-              },
-              "description": "The scope of the requesting desk."
-            },
-            {
-              "name": "key",
-              "type": {
-                "name": "FactKey",
-                "arguments": [],
-                "suffix": ""
-              },
-              "description": "The requested fact's name and value type."
-            },
-            {
-              "name": "ct",
-              "type": {
-                "name": "CancellationToken",
-                "arguments": [],
-                "suffix": ""
-              },
-              "description": "The requesting desk's cancellation token."
-            }
-          ],
-          "returnType": {
-            "name": "Task",
-            "arguments": [],
-            "suffix": ""
-          },
-          "returns": "A task that completes when the attempt finishes.",
-          "requirements": [],
-          "raises": []
-        }
-      ],
-      "publishers": [],
-      "recordEvents": []
-    },
-    {
       "name": "IFactStore",
       "node": {
         "id": "A:FocusBatyr|T:FocusBatyr.IFactStore",
         "name": "IFactStore",
-        "summary": "Appends and reads fact versions for an application.",
+        "summary": "An optional diagnostic archive. Working reads use the current turn's memory.",
         "remarks": ""
       },
       "operations": [
         {
           "node": {
-            "id": "A:FocusBatyr|M:FocusBatyr.IFactStore.SaveAsync(FocusBatyr.ScopeAddress,FocusBatyr.StoredFact,System.Threading.CancellationToken)",
-            "name": "SaveAsync",
-            "summary": "Appends a fact version on its home floor.",
+            "id": "A:FocusBatyr|M:FocusBatyr.IFactStore.SaveAsync``1(FocusBatyr.ScopeAddress,FocusBatyr.Fact{``0},System.Threading.CancellationToken)",
+            "name": "SaveAsync&lt;T&gt;",
+            "summary": "Persists a new version and its direct references before publishing it in the turn.",
             "remarks": ""
           },
           "parameters": [
@@ -1647,17 +2303,22 @@
                 "arguments": [],
                 "suffix": ""
               },
-              "description": "The address of the home floor."
+              "description": ""
             },
             {
               "name": "fact",
               "type": {
-                "name": "StoredFact",
-                "modelId": "A:FocusBatyr|T:FocusBatyr.StoredFact",
-                "arguments": [],
+                "name": "Fact",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": "?"
+                  }
+                ],
                 "suffix": ""
               },
-              "description": "The version to save."
+              "description": ""
             },
             {
               "name": "ct",
@@ -1666,7 +2327,7 @@
                 "arguments": [],
                 "suffix": ""
               },
-              "description": "The cancellation token for the save."
+              "description": ""
             }
           ],
           "returnType": {
@@ -1674,87 +2335,42 @@
             "arguments": [],
             "suffix": ""
           },
-          "returns": "A task that completes when the version is saved.",
-          "requirements": [],
-          "raises": []
-        },
-        {
-          "node": {
-            "id": "A:FocusBatyr|M:FocusBatyr.IFactStore.LatestAsync(FocusBatyr.ScopeAddress,System.String,System.Threading.CancellationToken)",
-            "name": "LatestAsync",
-            "summary": "Reads the latest saved version of a named fact on a floor.",
-            "remarks": ""
-          },
-          "parameters": [
+          "returns": "",
+          "requirements": [
             {
-              "name": "floor",
-              "type": {
-                "name": "ScopeAddress",
-                "arguments": [],
-                "suffix": ""
-              },
-              "description": "The floor address."
-            },
-            {
-              "name": "name",
-              "type": {
-                "name": "string",
-                "arguments": [],
-                "suffix": ""
-              },
-              "description": "The fact name."
-            },
-            {
-              "name": "ct",
-              "type": {
-                "name": "CancellationToken",
-                "arguments": [],
-                "suffix": ""
-              },
-              "description": "The cancellation token for the read."
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_saved_empty_slot_stays_in_the_archive_after_a_promotion_arrives",
+                "name": "A_saved_empty_slot_stays_in_the_archive_after_a_promotion_arrives",
+                "summary": "S7. `IFactStore.SaveAsync` preserves named empty slots alongside real version references after those slots are filled.",
+                "remarks": ""
+              }
             }
           ],
-          "returnType": {
-            "name": "Task",
-            "arguments": [
-              {
-                "name": "StoredFact",
-                "modelId": "A:FocusBatyr|T:FocusBatyr.StoredFact",
-                "arguments": [],
-                "suffix": "?"
-              }
-            ],
-            "suffix": ""
-          },
-          "returns": "The latest version or null if it is absent.",
-          "requirements": [],
           "raises": []
         },
         {
           "node": {
-            "id": "A:FocusBatyr|M:FocusBatyr.IFactStore.AllAsync(FocusBatyr.ScopeAddress,System.String,System.Threading.CancellationToken)",
-            "name": "AllAsync",
-            "summary": "Reads all saved versions of a named fact on a floor in write order.",
+            "id": "A:FocusBatyr|M:FocusBatyr.IFactStore.FindManyAsync(System.Collections.Generic.IReadOnlyList{FocusBatyr.FactRef},System.Threading.CancellationToken)",
+            "name": "FindManyAsync",
+            "summary": "Looks up exact versions in request order, retaining duplicates and reporting empty or missing slots as null. A recorded null value still has a fact. Incompatible schemas and storage failures must surface as errors.",
             "remarks": ""
           },
           "parameters": [
             {
-              "name": "floor",
+              "name": "requested",
               "type": {
-                "name": "ScopeAddress",
-                "arguments": [],
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "FactRef",
+                    "modelId": "A:FocusBatyr|T:FocusBatyr.FactRef",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
                 "suffix": ""
               },
-              "description": "The floor address."
-            },
-            {
-              "name": "name",
-              "type": {
-                "name": "string",
-                "arguments": [],
-                "suffix": ""
-              },
-              "description": "The fact name."
+              "description": ""
             },
             {
               "name": "ct",
@@ -1763,7 +2379,7 @@
                 "arguments": [],
                 "suffix": ""
               },
-              "description": "The cancellation token for the read."
+              "description": ""
             }
           ],
           "returnType": {
@@ -1773,8 +2389,8 @@
                 "name": "IReadOnlyList",
                 "arguments": [
                   {
-                    "name": "StoredFact",
-                    "modelId": "A:FocusBatyr|T:FocusBatyr.StoredFact",
+                    "name": "FactLookup",
+                    "modelId": "A:FocusBatyr|T:FocusBatyr.FactLookup",
                     "arguments": [],
                     "suffix": ""
                   }
@@ -1784,51 +2400,17 @@
             ],
             "suffix": ""
           },
-          "returns": "The saved versions for that name and address.",
-          "requirements": [],
-          "raises": []
-        },
-        {
-          "node": {
-            "id": "A:FocusBatyr|M:FocusBatyr.IFactStore.FindAsync(System.Guid,System.Threading.CancellationToken)",
-            "name": "FindAsync",
-            "summary": "Finds a saved fact version independently of its floor.",
-            "remarks": ""
-          },
-          "parameters": [
+          "returns": "",
+          "requirements": [
             {
-              "name": "id",
-              "type": {
-                "name": "Guid",
-                "arguments": [],
-                "suffix": ""
-              },
-              "description": "The version ID."
-            },
-            {
-              "name": "ct",
-              "type": {
-                "name": "CancellationToken",
-                "arguments": [],
-                "suffix": ""
-              },
-              "description": "The cancellation token for the lookup."
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_single_archive_request_preserves_duplicates_misses_and_withdrawals",
+                "name": "A_single_archive_request_preserves_duplicates_misses_and_withdrawals",
+                "summary": "S6. `IFactStore.FindManyAsync` returns one result per requested reference in order, including duplicates, unavailable versions and different value types. The lookup does not import facts.",
+                "remarks": ""
+              }
             }
           ],
-          "returnType": {
-            "name": "Task",
-            "arguments": [
-              {
-                "name": "StoredFact",
-                "modelId": "A:FocusBatyr|T:FocusBatyr.StoredFact",
-                "arguments": [],
-                "suffix": "?"
-              }
-            ],
-            "suffix": ""
-          },
-          "returns": "The saved version or null if it is absent.",
-          "requirements": [],
           "raises": []
         }
       ],
@@ -1874,6 +2456,291 @@
         "remarks": ""
       },
       "operations": [],
+      "publishers": [],
+      "recordEvents": []
+    },
+    {
+      "name": "IProjection&lt;T&gt;",
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.IProjection`1",
+        "name": "IProjection&lt;T&gt;",
+        "summary": "Reads visible facts and produces rows for one display.",
+        "remarks": ""
+      },
+      "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IProjection`1.ReadAsync``1(FocusBatyr.FactKey{``0})",
+            "name": "ReadAsync&lt;TSource&gt;",
+            "summary": "Observes a source for subsequent rows, including an absent slot.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "key",
+              "type": {
+                "name": "FactKey",
+                "arguments": [
+                  {
+                    "name": "TSource",
+                    "arguments": [],
+                    "suffix": "?"
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "Fact",
+                "arguments": [
+                  {
+                    "name": "TSource",
+                    "arguments": [],
+                    "suffix": "?"
+                  }
+                ],
+                "suffix": "?"
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.An_empty_slot_and_a_withdrawal_remain_distinct",
+                "name": "An_empty_slot_and_a_withdrawal_remain_distinct",
+                "summary": "R4. `IProjection.ReadAsync` tracks both an absent slot and a withdrawal. Only real versions appear in sources, and taking the card records both observations.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IProjection`1.ReadAllAsync``1(FocusBatyr.FactKey{``0})",
+            "name": "ReadAllAsync&lt;TSource&gt;",
+            "summary": "Reads the current series in order. Cite individual versions when showing rows.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "key",
+              "type": {
+                "name": "FactKey",
+                "arguments": [
+                  {
+                    "name": "TSource",
+                    "arguments": [],
+                    "suffix": "?"
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "Fact",
+                    "arguments": [
+                      {
+                        "name": "TSource",
+                        "arguments": [],
+                        "suffix": "?"
+                      }
+                    ],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.An_empty_journal_is_evidence_for_a_placeholder_or_a_missing_card",
+                "name": "An_empty_journal_is_evidence_for_a_placeholder_or_a_missing_card",
+                "summary": "R17. `IProjection.ReadAllAsync` on an empty journal records its named empty slot when the desk takes a placeholder or explicitly requests a missing card.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IProjection`1.ReadManyAsync``1(FocusBatyr.FactKey{``0},System.Collections.Generic.IReadOnlyList{FocusBatyr.FactRef})",
+            "name": "ReadManyAsync&lt;TSource&gt;",
+            "summary": "Reads the selected versions in order. Each row must cite the versions it uses.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "key",
+              "type": {
+                "name": "FactKey",
+                "arguments": [
+                  {
+                    "name": "TSource",
+                    "arguments": [],
+                    "suffix": "?"
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "selected",
+              "type": {
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "FactRef",
+                    "modelId": "A:FocusBatyr|T:FocusBatyr.FactRef",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "Fact",
+                    "arguments": [
+                      {
+                        "name": "TSource",
+                        "arguments": [],
+                        "suffix": "?"
+                      }
+                    ],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.Only_selected_journal_entries_become_inputs",
+                "name": "Only_selected_journal_entries_become_inputs",
+                "summary": "R6. `IProjection.ReadManyAsync` preserves selection order. Taking three rows from twenty records only those versions and their shared rule.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.IProjection`1.Show(`0,FocusBatyr.FactRef[])",
+            "name": "Show",
+            "summary": "Displays a row with all single reads so far and the cited series entries.",
+            "remarks": ""
+          },
+          "parameters": [
+            {
+              "name": "value",
+              "type": {
+                "name": "T",
+                "arguments": [],
+                "suffix": "?"
+              },
+              "description": ""
+            },
+            {
+              "name": "sources",
+              "type": {
+                "name": "",
+                "arguments": [
+                  {
+                    "name": "FactRef",
+                    "modelId": "A:FocusBatyr|T:FocusBatyr.FactRef",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": "[]"
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.Series_rows_require_references_read_for_this_display",
+                "name": "Series_rows_require_references_read_for_this_display",
+                "summary": "R7. `IProjection.Show` requires explicit references from the current selection for series rows and rejects an unobserved reference.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.Parallel_reads_and_an_empty_selection_leave_a_stable_display",
+                "name": "Parallel_reads_and_an_empty_selection_leave_a_stable_display",
+                "summary": "R14. `IProjection.Show` accepts a single source read alongside another in parallel and an empty selection. A later call cannot alter a completed display.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.IProjection`1.Token",
+            "name": "Token",
+            "summary": "Gets the cancellation token of the viewing desk.",
+            "remarks": ""
+          },
+          "parameters": [],
+          "returnType": {
+            "name": "CancellationToken",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [],
+          "raises": []
+        }
+      ],
       "publishers": [],
       "recordEvents": []
     },
@@ -2053,9 +2920,126 @@
         "name": "Scope",
         "summary": "An opened floor with access to its ancestors' facts and descriptions.",
         "remarks": "",
-        "sourceFile": "../../src/FocusBatyr/Scope.cs"
+        "sourceFile": "../../src/FocusBatyr/Scope.Cards.cs"
       },
       "operations": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.Project``2(System.String,FocusBatyr.FactKey{``1},FocusBatyr.FactKey{``0},System.Func{``0,FocusBatyr.IProjection{``1},System.Threading.Tasks.Task})",
+            "name": "Project&lt;TRule, T&gt;",
+            "summary": "Registers a named display for a specialist on this floor and its descendants during preparation.",
+            "remarks": "The rule and every source must be visible to the receiving desk.",
+            "sourceFile": "../../src/FocusBatyr/Scope.Cards.cs"
+          },
+          "parameters": [
+            {
+              "name": "who",
+              "type": {
+                "name": "string",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "card",
+              "type": {
+                "name": "FactKey",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": "?"
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "rule",
+              "type": {
+                "name": "FactKey",
+                "arguments": [
+                  {
+                    "name": "TRule",
+                    "arguments": [],
+                    "suffix": "?"
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "build",
+              "type": {
+                "name": "Func",
+                "arguments": [
+                  {
+                    "name": "TRule",
+                    "arguments": [],
+                    "suffix": "?"
+                  },
+                  {
+                    "name": "IProjection",
+                    "arguments": [
+                      {
+                        "name": "T",
+                        "arguments": [],
+                        "suffix": "?"
+                      }
+                    ],
+                    "suffix": ""
+                  },
+                  {
+                    "name": "Task",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.A_missing_rule_cannot_reveal_the_underlying_display",
+                "name": "A_missing_rule_cannot_reveal_the_underlying_display",
+                "summary": "R8. `Scope.Project` replaces the direct display for the named specialist even when the rule has no value. Other specialists keep their own display.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.A_card_name_has_one_type_and_separate_names_can_share_a_type",
+                "name": "A_card_name_has_one_type_and_separate_names_can_share_a_type",
+                "summary": "R11. `Scope.Project` distinguishes names with the same value type and rejects a conflicting type for an existing card name.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.CardRequirements.The_nearest_display_wins_for_each_specialist",
+                "name": "The_nearest_display_wins_for_each_specialist",
+                "summary": "R13. `Scope.Project` lets a nearer floor replace an inherited display of the same type. A duplicate on one floor fails, and different specialists can use different display types.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/CardRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
         {
           "node": {
             "id": "A:FocusBatyr|M:FocusBatyr.Scope.Cancel",
@@ -2100,7 +3084,7 @@
                 "arguments": [],
                 "suffix": ""
               },
-              "description": "The floor to open."
+              "description": ""
             }
           ],
           "returnType": {
@@ -2108,7 +3092,7 @@
             "arguments": [],
             "suffix": ""
           },
-          "returns": "The opened scope.",
+          "returns": "",
           "requirements": [
             {
               "node": {
@@ -2121,9 +3105,9 @@
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Ten_thousand_finished_clients_leave_no_live_scopes_or_desks",
-                "name": "Ten_thousand_finished_clients_leave_no_live_scopes_or_desks",
-                "summary": "P9. After 10,000 clients each open a turn with `Scope.Open`, write, and are dropped, the client scopes, turn scopes, and desks are collectible while the company remains reachable.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ConcurrencyRequirements.Finished_clients_are_released_with_the_service_scope",
+                "name": "Finished_clients_are_released_with_the_service_scope",
+                "summary": "P9. `Scope.Open` retains child scopes and their facts for the run. After the service scope ends, 10,000 clients, their turns and their desks are collectible.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/ConcurrencyRequirements.cs"
               }
@@ -2166,9 +3150,9 @@
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.Opening_a_floor_performs_no_io_and_a_read_asks_for_one_name",
-                "name": "Opening_a_floor_performs_no_io_and_a_read_asks_for_one_name",
-                "summary": "S4. `Scope.Open` performs no store I/O. `Scope.GetAsync` asks `IFactStore.LatestAsync` for the requested name at the opened `ScopeAddress`.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.Opening_and_reading_the_same_address_never_consults_the_archive",
+                "name": "Opening_and_reading_the_same_address_never_consults_the_archive",
+                "summary": "S4. `Scope.Open`, `Scope.GetAsync`, `Scope.GetAllAsync` and `Scope.FindAsync` perform no archive I/O, even for facts saved at the same address in a previous run.",
                 "remarks": ""
               }
             }
@@ -2191,7 +3175,7 @@
                 "arguments": [],
                 "suffix": ""
               },
-              "description": "The specialist's name."
+              "description": ""
             }
           ],
           "returnType": {
@@ -2199,7 +3183,7 @@
             "arguments": [],
             "suffix": ""
           },
-          "returns": "The specialist's desk.",
+          "returns": "",
           "requirements": [
             {
               "node": {
@@ -2269,7 +3253,7 @@
                 "arguments": [],
                 "suffix": ""
               },
-              "description": "The specialist's name."
+              "description": ""
             },
             {
               "name": "facts",
@@ -2284,7 +3268,7 @@
                 ],
                 "suffix": "[]"
               },
-              "description": "The facts on the desk."
+              "description": ""
             }
           ],
           "returnType": {
@@ -2292,7 +3276,7 @@
             "arguments": [],
             "suffix": ""
           },
-          "returns": "The specialist's desk.",
+          "returns": "",
           "requirements": [
             {
               "node": {
@@ -2348,9 +3332,181 @@
         },
         {
           "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.Import``1(FocusBatyr.Fact{``0})",
+            "name": "Import&lt;T&gt;",
+            "summary": "Imports an existing version on this floor before the first desk opens.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "fact",
+              "type": {
+                "name": "Fact",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": "?"
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ImportRequirements.The_message_history_keeps_import_order_and_rejects_conflicts",
+                "name": "The_message_history_keeps_import_order_and_rejects_conflicts",
+                "summary": "I1. `Scope.Import` preserves append order for accumulating facts, ignores identical versions and rejects conflicting data for the same ID.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ImportRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ImportRequirements.The_client_message_must_be_supplied_on_its_home_floor",
+                "name": "The_client_message_must_be_supplied_on_its_home_floor",
+                "summary": "I2. `Scope.Import` checks the declared home floor for both supplied versions and deferred imports.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ImportRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ImportRequirements.The_first_desk_closes_registration_across_the_whole_run",
+                "name": "The_first_desk_closes_registration_across_the_whole_run",
+                "summary": "I3. Opening the first `Desk` closes both forms of `Scope.Import` across the run, including on newly opened floors. Registered loaders remain available.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ImportRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_fresh_scope_restores_metadata_and_original_input_references",
+                "name": "A_fresh_scope_restores_metadata_and_original_input_references",
+                "summary": "S5. `Fact<T>.Restore` and `Scope.Import` preserve the ID, name, value, author, timestamp and ordered direct references without reading or writing the archive.",
+                "remarks": ""
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.Import``1(FocusBatyr.FactKey{``0},System.Func{System.Threading.CancellationToken,System.Threading.Tasks.Task{FocusBatyr.Fact{``0}}})",
+            "name": "Import&lt;T&gt;",
+            "summary": "Binds an existing version to load on the first explicit request on this floor or below.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "key",
+              "type": {
+                "name": "FactKey",
+                "arguments": [
+                  {
+                    "name": "T",
+                    "arguments": [],
+                    "suffix": "?"
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            },
+            {
+              "name": "load",
+              "type": {
+                "name": "Func",
+                "arguments": [
+                  {
+                    "name": "CancellationToken",
+                    "arguments": [],
+                    "suffix": ""
+                  },
+                  {
+                    "name": "Task",
+                    "arguments": [
+                      {
+                        "name": "Fact",
+                        "arguments": [
+                          {
+                            "name": "T",
+                            "arguments": [],
+                            "suffix": "?"
+                          }
+                        ],
+                        "suffix": "?"
+                      }
+                    ],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "void",
+            "arguments": [],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ImportRequirements.The_message_history_keeps_import_order_and_rejects_conflicts",
+                "name": "The_message_history_keeps_import_order_and_rejects_conflicts",
+                "summary": "I1. `Scope.Import` preserves append order for accumulating facts, ignores identical versions and rejects conflicting data for the same ID.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ImportRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ImportRequirements.The_client_message_must_be_supplied_on_its_home_floor",
+                "name": "The_client_message_must_be_supplied_on_its_home_floor",
+                "summary": "I2. `Scope.Import` checks the declared home floor for both supplied versions and deferred imports.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ImportRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.ImportRequirements.The_first_desk_closes_registration_across_the_whole_run",
+                "name": "The_first_desk_closes_registration_across_the_whole_run",
+                "summary": "I3. Opening the first `Desk` closes both forms of `Scope.Import` across the run, including on newly opened floors. Registered loaders remain available.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/ImportRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_fresh_scope_restores_metadata_and_original_input_references",
+                "name": "A_fresh_scope_restores_metadata_and_original_input_references",
+                "summary": "S5. `Fact<T>.Restore` and `Scope.Import` preserve the ID, name, value, author, timestamp and ordered direct references without reading or writing the archive.",
+                "remarks": ""
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
             "id": "A:FocusBatyr|M:FocusBatyr.Scope.GetAsync``1(FocusBatyr.FactKey{``0})",
             "name": "GetAsync&lt;T&gt;",
-            "summary": "Reads the latest fact on the nearest floor that has it.",
+            "summary": "Reads the latest fact in memory on the nearest floor that has it.",
             "remarks": "",
             "sourceFile": "../../src/FocusBatyr/Scope.cs"
           },
@@ -2368,7 +3524,7 @@
                 ],
                 "suffix": "?"
               },
-              "description": "The named fact key, when reading by name."
+              "description": ""
             }
           ],
           "returnType": {
@@ -2388,7 +3544,7 @@
             ],
             "suffix": ""
           },
-          "returns": "The current fact or null if it is absent.",
+          "returns": "",
           "requirements": [
             {
               "node": {
@@ -2410,6 +3566,15 @@
             },
             {
               "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FactRequirements.A_named_stock_code_cannot_be_reinterpreted_as_a_number",
+                "name": "A_named_stock_code_cannot_be_reinterpreted_as_a_number",
+                "summary": "K17. A name already used for a string fact cannot be read or written with an incompatible type in the same scope.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/FactRequirements.cs"
+              }
+            },
+            {
+              "node": {
                 "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.FloorRequirements.Facts_are_visible_on_their_floor_and_below",
                 "name": "Facts_are_visible_on_their_floor_and_below",
                 "summary": "F4. `Scope.GetAsync` reads a fact on the current floor or an ancestor floor. An ancestor or a sibling cannot read a fact written only on the current floor.",
@@ -2419,34 +3584,26 @@
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.MissingRequirements.A_scope_read_of_an_absent_fact_does_not_request_a_resolver",
-                "name": "A_scope_read_of_an_absent_fact_does_not_request_a_resolver",
-                "summary": "M6. An absent fact read through `Scope.GetAsync` returns `null` without calling `IFactResolver.ResolveAsync` or raising `Scope.Missing`.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.MissingRequirements.Scope_reads_leave_the_stockroom_undisturbed",
+                "name": "Scope_reads_leave_the_stockroom_undisturbed",
+                "summary": "M6. `Scope.GetAsync` and `Scope.GetAllAsync` use memory alone and raise no `Scope.Missing` event.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/MissingRequirements.cs"
               }
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.The_default_in_memory_store_serves_a_saved_answer",
-                "name": "The_default_in_memory_store_serves_a_saved_answer",
-                "summary": "S1. With no registered `IFactStore`, a scope resolved after `AddFocusBatyr` serves facts written in the running process through `Scope.GetAsync`.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.The_current_run_serves_a_saved_answer",
+                "name": "The_current_run_serves_a_saved_answer",
+                "summary": "S1. Without an `IFactStore`, `Scope.GetAsync` serves facts written in the same run.",
                 "remarks": ""
               }
             },
             {
               "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_fresh_scope_restores_metadata_and_original_input_references",
-                "name": "A_fresh_scope_restores_metadata_and_original_input_references",
-                "summary": "S5. After a fresh root scope opens the same `ScopeAddress` in the same store, `Scope.GetAsync` restores the stored fact's ID, name, value, author, creation time, and references to its original inputs by ID and name.",
-                "remarks": ""
-              }
-            },
-            {
-              "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.Already_open_scopes_read_new_writes_from_another_root",
-                "name": "Already_open_scopes_read_new_writes_from_another_root",
-                "summary": "S11. Two roots sharing one store read each other's completed writes through `Scope.GetAsync` on the same `ScopeAddress`, even when both scopes are already open.",
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_service_scope_owns_its_root_and_all_working_memory",
+                "name": "A_service_scope_owns_its_root_and_all_working_memory",
+                "summary": "S11. `AddFocusBatyr` shares one root within a service scope. Two service scopes using the same archive and address have independent working memory.",
                 "remarks": ""
               }
             }
@@ -2457,7 +3614,7 @@
           "node": {
             "id": "A:FocusBatyr|M:FocusBatyr.Scope.GetAllAsync``1(FocusBatyr.FactKey{``0})",
             "name": "GetAllAsync&lt;T&gt;",
-            "summary": "Reads the current facts in write order on each floor, starting with the farthest floor.",
+            "summary": "Reads current facts in write order on each floor, starting with the farthest floor.",
             "remarks": "",
             "sourceFile": "../../src/FocusBatyr/Scope.cs"
           },
@@ -2475,7 +3632,7 @@
                 ],
                 "suffix": "?"
               },
-              "description": "The named fact key, when reading by name."
+              "description": ""
             }
           ],
           "returnType": {
@@ -2501,7 +3658,7 @@
             ],
             "suffix": ""
           },
-          "returns": "The facts in the floor chain.",
+          "returns": "",
           "requirements": [
             {
               "node": {
@@ -2537,7 +3694,7 @@
           "node": {
             "id": "A:FocusBatyr|M:FocusBatyr.Scope.FindAsync(System.Guid)",
             "name": "FindAsync",
-            "summary": "Finds a fact by version ID, including a decision that has been superseded.",
+            "summary": "Finds a version in memory on this floor or an ancestor, including superseded decisions.",
             "remarks": "",
             "sourceFile": "../../src/FocusBatyr/Scope.cs"
           },
@@ -2549,7 +3706,7 @@
                 "arguments": [],
                 "suffix": ""
               },
-              "description": "The version ID."
+              "description": ""
             }
           ],
           "returnType": {
@@ -2563,7 +3720,7 @@
             ],
             "suffix": ""
           },
-          "returns": "The fact if found.",
+          "returns": "",
           "requirements": [
             {
               "node": {
@@ -2572,210 +3729,6 @@
                 "summary": "K6. `Scope.FindAsync` returns a superseded fact by its original `Fact.Id` after `Desk.PutAsync` replaces the current fact.",
                 "remarks": "",
                 "sourceFile": "../../tests/FocusBatyr.Tests/FactRequirements.cs"
-              }
-            },
-            {
-              "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_fresh_root_finds_an_old_answer_without_opening_its_floor",
-                "name": "A_fresh_root_finds_an_old_answer_without_opening_its_floor",
-                "summary": "S6. `Scope.FindAsync` uses `IFactStore.FindAsync` to recover a historical fact by ID without opening its original floor.",
-                "remarks": ""
-              }
-            }
-          ],
-          "raises": []
-        },
-        {
-          "node": {
-            "id": "A:FocusBatyr|M:FocusBatyr.Scope.IsOutdatedAsync(FocusBatyr.Fact)",
-            "name": "IsOutdatedAsync",
-            "summary": "Checks whether another author changed an input the decision directly relied on.",
-            "remarks": "",
-            "sourceFile": "../../src/FocusBatyr/Scope.cs"
-          },
-          "parameters": [
-            {
-              "name": "fact",
-              "type": {
-                "name": "Fact",
-                "arguments": [],
-                "suffix": ""
-              },
-              "description": "The decision to check against this scope."
-            }
-          ],
-          "returnType": {
-            "name": "Task",
-            "arguments": [
-              {
-                "name": "bool",
-                "arguments": [],
-                "suffix": ""
-              }
-            ],
-            "suffix": ""
-          },
-          "returns": "Whether a direct input has changed.",
-          "requirements": [
-            {
-              "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.OutdatedRequirements.Filling_an_empty_input_slot_makes_the_answer_outdated",
-                "name": "Filling_an_empty_input_slot_makes_the_answer_outdated",
-                "summary": "O1. `Scope.IsOutdatedAsync` reports a decision as outdated when another author supplies a fact for a direct input recorded as an empty slot.",
-                "remarks": ""
-              }
-            },
-            {
-              "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.OutdatedRequirements.A_new_input_decision_makes_the_review_outdated_even_if_the_value_is_equal",
-                "name": "A_new_input_decision_makes_the_review_outdated_even_if_the_value_is_equal",
-                "summary": "O2. `Scope.IsOutdatedAsync` reports a decision as outdated when another author replaces a direct input with a new decision, even if its value is equal.",
-                "remarks": ""
-              }
-            },
-            {
-              "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.OutdatedRequirements.Only_a_change_to_the_direct_input_makes_the_answer_outdated",
-                "name": "Only_a_change_to_the_direct_input_makes_the_answer_outdated",
-                "summary": "O3. `Scope.IsOutdatedAsync` keeps a decision current when only an input of one of its direct inputs has changed. It reports the decision as outdated once that direct input is replaced.",
-                "remarks": ""
-              }
-            },
-            {
-              "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.OutdatedRequirements.An_author_does_not_make_its_own_answer_outdated",
-                "name": "An_author_does_not_make_its_own_answer_outdated",
-                "summary": "O4. `Scope.IsOutdatedAsync` ignores a replacement of a direct input when the replacing fact's author is the decision's own author.",
-                "remarks": ""
-              }
-            },
-            {
-              "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.StorageRequirements.A_saved_empty_slot_still_makes_the_answer_outdated_after_restart",
-                "name": "A_saved_empty_slot_still_makes_the_answer_outdated_after_restart",
-                "summary": "S7. After reopening the same `ScopeAddress` from persistent storage, `Scope.IsOutdatedAsync` still reports a decision as outdated when a previously empty input now has a fact. The saved `StoredFact.BasedOn` preserves that empty slot alongside references to actual facts.",
-                "remarks": ""
-              }
-            },
-            {
-              "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.An_unseen_buyer_message_counts_even_after_the_consultants_message",
-                "name": "An_unseen_buyer_message_counts_even_after_the_consultants_message",
-                "summary": "O9. `Scope.IsOutdatedAsync` reports an answer as outdated when an unseen buyer message precedes a newer message written by the answer's own author.",
-                "remarks": ""
-              }
-            },
-            {
-              "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_new_client_note_makes_the_turn_answer_outdated",
-                "name": "A_new_client_note_makes_the_turn_answer_outdated",
-                "summary": "O10. `Scope.IsOutdatedAsync` reports an answer as outdated when an accumulating input gains an unseen item on a farther floor while the nearer floor's latest item stays the same.",
-                "remarks": ""
-              }
-            }
-          ],
-          "raises": []
-        },
-        {
-          "node": {
-            "id": "A:FocusBatyr|M:FocusBatyr.Scope.UnseenAsync(FocusBatyr.Fact)",
-            "name": "UnseenAsync",
-            "summary": "Returns the current replacements and accumulating items the decision's author did not take.",
-            "remarks": "",
-            "sourceFile": "../../src/FocusBatyr/Scope.cs"
-          },
-          "parameters": [
-            {
-              "name": "fact",
-              "type": {
-                "name": "Fact",
-                "arguments": [],
-                "suffix": ""
-              },
-              "description": "The decision to check against this scope."
-            }
-          ],
-          "returnType": {
-            "name": "Task",
-            "arguments": [
-              {
-                "name": "IReadOnlyList",
-                "arguments": [
-                  {
-                    "name": "Fact",
-                    "arguments": [],
-                    "suffix": ""
-                  }
-                ],
-                "suffix": ""
-              }
-            ],
-            "suffix": ""
-          },
-          "returns": "The unseen facts in direct input order, with their own direct inputs restored.",
-          "requirements": [
-            {
-              "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_replacement_keeps_its_direct_inputs_in_the_unseen_list",
-                "name": "A_replacement_keeps_its_direct_inputs_in_the_unseen_list",
-                "summary": "O5. `Scope.UnseenAsync` returns the replacement of a single current input with its own direct inputs restored.",
-                "remarks": ""
-              }
-            },
-            {
-              "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.The_unseen_list_includes_the_promotion_that_filled_an_empty_slot",
-                "name": "The_unseen_list_includes_the_promotion_that_filled_an_empty_slot",
-                "summary": "O6. `Scope.UnseenAsync` returns a fact from another author that fills a recorded empty slot.",
-                "remarks": ""
-              }
-            },
-            {
-              "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_withdrawn_promotion_is_reported_as_a_null_valued_fact",
-                "name": "A_withdrawn_promotion_is_reported_as_a_null_valued_fact",
-                "summary": "O7. `Scope.UnseenAsync` returns the current null-valued fact when another author withdraws a direct input.",
-                "remarks": ""
-              }
-            },
-            {
-              "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_current_answer_has_no_unseen_inputs",
-                "name": "A_current_answer_has_no_unseen_inputs",
-                "summary": "O8. `Scope.UnseenAsync` returns an empty list for a current decision, and `Scope.IsOutdatedAsync` returns false for it.",
-                "remarks": ""
-              }
-            },
-            {
-              "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_single_message_read_does_not_count_preceding_messages_as_unseen",
-                "name": "A_single_message_read_does_not_count_preceding_messages_as_unseen",
-                "summary": "O12. After `Desk.GetAsync` takes only the latest item of an accumulating input, `Scope.UnseenAsync` excludes the earlier items on its floor and returns new items from other authors.",
-                "remarks": ""
-              }
-            },
-            {
-              "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.Restoring_a_decision_preserves_slot_and_floor_order_of_unseen_facts",
-                "name": "Restoring_a_decision_preserves_slot_and_floor_order_of_unseen_facts",
-                "summary": "O13. `Scope.UnseenAsync` returns the same ordered facts for a decision restored from a shared store through a fresh root.",
-                "remarks": ""
-              }
-            },
-            {
-              "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.Untaken_floors_use_the_taken_floor_and_its_earliest_item",
-                "name": "Untaken_floors_use_the_taken_floor_and_its_earliest_item",
-                "summary": "O14. For an accumulating input on a floor the author did not take from, `Scope.UnseenAsync` includes all otherwise unseen items nearer than the nearest taken floor and only items created after the earliest taken item on farther floors.",
-                "remarks": ""
-              }
-            },
-            {
-              "node": {
-                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_backdated_note_saved_after_the_taken_note_is_unseen",
-                "name": "A_backdated_note_saved_after_the_taken_note_is_unseen",
-                "summary": "O15. On a floor with a taken item, `Scope.UnseenAsync` uses append order even when an unseen item was created before the taken item.",
-                "remarks": ""
               }
             }
           ],
@@ -2797,7 +3750,7 @@
                 "arguments": [],
                 "suffix": ""
               },
-              "description": "The fact's name."
+              "description": ""
             },
             {
               "name": "livesOn",
@@ -2806,7 +3759,7 @@
                 "arguments": [],
                 "suffix": "?"
               },
-              "description": "The home floor type."
+              "description": ""
             },
             {
               "name": "many",
@@ -2821,7 +3774,7 @@
                 ],
                 "suffix": "?"
               },
-              "description": "Whether decisions accumulate."
+              "description": ""
             },
             {
               "name": "seenBy",
@@ -2836,7 +3789,7 @@
                 ],
                 "suffix": "?"
               },
-              "description": "The specialists who see the fact on their automatic desks."
+              "description": ""
             }
           ],
           "returnType": {
@@ -2919,7 +3872,7 @@
                 "arguments": [],
                 "suffix": ""
               },
-              "description": "The fact key or value type."
+              "description": ""
             }
           ],
           "returnType": {
@@ -2927,7 +3880,7 @@
             "arguments": [],
             "suffix": ""
           },
-          "returns": "The nearest declared accumulation setting, or false if none is specified.",
+          "returns": "",
           "requirements": [
             {
               "node": {
@@ -2988,11 +3941,218 @@
         },
         {
           "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.IsOutdatedAsync(FocusBatyr.Fact)",
+            "name": "IsOutdatedAsync",
+            "summary": "Checks for changes to direct inputs among the versions available in this turn.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "fact",
+              "type": {
+                "name": "Fact",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "bool",
+                "arguments": [],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.OutdatedRequirements.Filling_an_empty_input_slot_makes_the_answer_outdated",
+                "name": "Filling_an_empty_input_slot_makes_the_answer_outdated",
+                "summary": "O1. `Scope.IsOutdatedAsync` reports a decision as outdated when another author supplies a fact for a direct input recorded as an empty slot.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.OutdatedRequirements.A_new_input_decision_makes_the_review_outdated_even_if_the_value_is_equal",
+                "name": "A_new_input_decision_makes_the_review_outdated_even_if_the_value_is_equal",
+                "summary": "O2. `Scope.IsOutdatedAsync` reports a decision as outdated when another author replaces a direct input with a new decision, even if its value is equal.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.OutdatedRequirements.Only_a_change_to_the_direct_input_makes_the_answer_outdated",
+                "name": "Only_a_change_to_the_direct_input_makes_the_answer_outdated",
+                "summary": "O3. `Scope.IsOutdatedAsync` keeps a decision current when only an input of one of its direct inputs has changed. It reports the decision as outdated once that direct input is replaced.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.OutdatedRequirements.An_author_does_not_make_its_own_answer_outdated",
+                "name": "An_author_does_not_make_its_own_answer_outdated",
+                "summary": "O4. `Scope.IsOutdatedAsync` ignores a replacement of a direct input when the replacing fact's author is the decision's own author.",
+                "remarks": ""
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.An_unseen_buyer_message_counts_even_after_the_consultants_message",
+                "name": "An_unseen_buyer_message_counts_even_after_the_consultants_message",
+                "summary": "O9. `Scope.IsOutdatedAsync` reports an answer as outdated when an unseen buyer message precedes a newer message written by the answer's own author.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/UnseenRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_new_client_note_makes_the_turn_answer_outdated",
+                "name": "A_new_client_note_makes_the_turn_answer_outdated",
+                "summary": "O10. `Scope.IsOutdatedAsync` reports an answer as outdated when an accumulating input gains an unseen item on a farther floor while the nearer floor's latest item stays the same.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/UnseenRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|M:FocusBatyr.Scope.UnseenAsync(FocusBatyr.Fact)",
+            "name": "UnseenAsync",
+            "summary": "Reports replacements and later items from other authors using only this turn's memory.",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+          },
+          "parameters": [
+            {
+              "name": "fact",
+              "type": {
+                "name": "Fact",
+                "arguments": [],
+                "suffix": ""
+              },
+              "description": ""
+            }
+          ],
+          "returnType": {
+            "name": "Task",
+            "arguments": [
+              {
+                "name": "IReadOnlyList",
+                "arguments": [
+                  {
+                    "name": "Fact",
+                    "arguments": [],
+                    "suffix": ""
+                  }
+                ],
+                "suffix": ""
+              }
+            ],
+            "suffix": ""
+          },
+          "returns": "",
+          "requirements": [
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_replacement_keeps_its_direct_inputs_in_the_unseen_list",
+                "name": "A_replacement_keeps_its_direct_inputs_in_the_unseen_list",
+                "summary": "O5. `Scope.UnseenAsync` returns the replacement of a single current input with its own direct inputs restored.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/UnseenRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.The_unseen_list_includes_the_promotion_that_filled_an_empty_slot",
+                "name": "The_unseen_list_includes_the_promotion_that_filled_an_empty_slot",
+                "summary": "O6. `Scope.UnseenAsync` returns a fact from another author that fills a recorded empty slot.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/UnseenRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_withdrawn_promotion_is_reported_as_a_null_valued_fact",
+                "name": "A_withdrawn_promotion_is_reported_as_a_null_valued_fact",
+                "summary": "O7. `Scope.UnseenAsync` returns the current null-valued fact when another author withdraws a direct input.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/UnseenRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_current_answer_has_no_unseen_inputs",
+                "name": "A_current_answer_has_no_unseen_inputs",
+                "summary": "O8. `Scope.UnseenAsync` returns an empty list for a current decision, and `Scope.IsOutdatedAsync` returns false for it.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/UnseenRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_single_message_read_does_not_count_preceding_messages_as_unseen",
+                "name": "A_single_message_read_does_not_count_preceding_messages_as_unseen",
+                "summary": "O12. After `Desk.GetAsync` takes only the latest item of an accumulating input, `Scope.UnseenAsync` excludes the earlier items on its floor and returns new items from other authors.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/UnseenRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.Restoring_a_decision_preserves_slot_and_floor_order_of_unseen_facts",
+                "name": "Restoring_a_decision_preserves_slot_and_floor_order_of_unseen_facts",
+                "summary": "O13. `Scope.UnseenAsync` returns the same ordered changes after explicit import of the decision and its input history in a fresh run.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/UnseenRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.Untaken_floors_use_the_taken_floor_and_its_earliest_item",
+                "name": "Untaken_floors_use_the_taken_floor_and_its_earliest_item",
+                "summary": "O14. For an accumulating input on a floor the author did not take from, `Scope.UnseenAsync` includes all otherwise unseen items nearer than the nearest taken floor and only items created after the earliest taken item on farther floors.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/UnseenRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_backdated_note_saved_after_the_taken_note_is_unseen",
+                "name": "A_backdated_note_saved_after_the_taken_note_is_unseen",
+                "summary": "O15. On a floor with a taken item, `Scope.UnseenAsync` uses append order even when an unseen item was created before the taken item.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/UnseenRequirements.cs"
+              }
+            },
+            {
+              "node": {
+                "id": "A:FocusBatyr.Tests|M:FocusBatyr.Tests.UnseenRequirements.A_missing_original_is_not_evidence_of_a_change",
+                "name": "A_missing_original_is_not_evidence_of_a_change",
+                "summary": "O17. `Scope.UnseenAsync` and `Scope.IsOutdatedAsync` do not infer a change from an unavailable input or read the archive to reconstruct it.",
+                "remarks": "",
+                "sourceFile": "../../tests/FocusBatyr.Tests/UnseenRequirements.cs"
+              }
+            }
+          ],
+          "raises": []
+        },
+        {
+          "node": {
             "id": "A:FocusBatyr|P:FocusBatyr.Scope.Token",
             "name": "Token",
             "summary": "Gets the token canceled when this scope or one of its ancestors is canceled.",
             "remarks": "",
-            "sourceFile": "../../src/FocusBatyr/Scope.cs"
+            "sourceFile": "../../src/FocusBatyr/Scope.Cards.cs"
           },
           "parameters": [],
           "returnType": {
@@ -3132,31 +4292,9 @@
             "name": "IReadOnlyList",
             "arguments": [
               {
-                "name": "(",
-                "arguments": [
-                  {
-                    "name": "",
-                    "arguments": [
-                      {
-                        "name": "string",
-                        "arguments": [],
-                        "suffix": ""
-                      }
-                    ],
-                    "suffix": " Name"
-                  },
-                  {
-                    "name": "",
-                    "arguments": [
-                      {
-                        "name": "string",
-                        "arguments": [],
-                        "suffix": ""
-                      }
-                    ],
-                    "suffix": " Key"
-                  }
-                ],
+                "name": "FloorAddress",
+                "modelId": "A:FocusBatyr|T:FocusBatyr.FloorAddress",
+                "arguments": [],
                 "suffix": ""
               }
             ],
@@ -3232,21 +4370,67 @@
   "models": [
     {
       "node": {
-        "id": "A:FocusBatyr|T:FocusBatyr.StoredFact",
-        "name": "StoredFact",
-        "summary": "A saved fact version and the IDs and names of the inputs it took.",
+        "id": "A:FocusBatyr|T:FocusBatyr.FactLookup",
+        "name": "FactLookup",
+        "summary": "Pairs a requested version with its archived fact, or null for an unavailable version.",
         "remarks": "",
-        "sourceFile": "../../src/FocusBatyr/StoredFact.cs"
+        "sourceFile": "../../src/FocusBatyr/IFactStore.cs"
       },
       "isEnum": false,
       "properties": [
         {
           "node": {
-            "id": "A:FocusBatyr|P:FocusBatyr.StoredFact.Id",
-            "name": "Id",
-            "summary": "The version ID.",
+            "id": "A:FocusBatyr|P:FocusBatyr.FactLookup.Requested",
+            "name": "Requested",
+            "summary": "",
             "remarks": "",
-            "sourceFile": "../../src/FocusBatyr/StoredFact.cs"
+            "sourceFile": "../../src/FocusBatyr/IFactStore.cs"
+          },
+          "type": {
+            "name": "FactRef",
+            "modelId": "A:FocusBatyr|T:FocusBatyr.FactRef",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        },
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.FactLookup.Found",
+            "name": "Found",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/IFactStore.cs"
+          },
+          "type": {
+            "name": "Fact",
+            "arguments": [],
+            "suffix": "?"
+          },
+          "computed": false
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": true
+    },
+    {
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.FactRef",
+        "name": "FactRef",
+        "summary": "Identifies one version, or a named empty slot when the ID is empty.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/Fact.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.FactRef.Id",
+            "name": "Id",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/Fact.cs"
           },
           "type": {
             "name": "Guid",
@@ -3257,11 +4441,41 @@
         },
         {
           "node": {
-            "id": "A:FocusBatyr|P:FocusBatyr.StoredFact.Name",
+            "id": "A:FocusBatyr|P:FocusBatyr.FactRef.Name",
             "name": "Name",
-            "summary": "The fact's name.",
+            "summary": "",
             "remarks": "",
-            "sourceFile": "../../src/FocusBatyr/StoredFact.cs"
+            "sourceFile": "../../src/FocusBatyr/Fact.cs"
+          },
+          "type": {
+            "name": "string",
+            "arguments": [],
+            "suffix": ""
+          },
+          "computed": false
+        }
+      ],
+      "methods": [],
+      "values": [],
+      "isRecord": true
+    },
+    {
+      "node": {
+        "id": "A:FocusBatyr|T:FocusBatyr.FloorAddress",
+        "name": "FloorAddress",
+        "summary": "Identifies one floor within its parent.",
+        "remarks": "",
+        "sourceFile": "../../src/FocusBatyr/ScopeAddress.cs"
+      },
+      "isEnum": false,
+      "properties": [
+        {
+          "node": {
+            "id": "A:FocusBatyr|P:FocusBatyr.FloorAddress.Name",
+            "name": "Name",
+            "summary": "",
+            "remarks": "",
+            "sourceFile": "../../src/FocusBatyr/ScopeAddress.cs"
           },
           "type": {
             "name": "string",
@@ -3272,89 +4486,15 @@
         },
         {
           "node": {
-            "id": "A:FocusBatyr|P:FocusBatyr.StoredFact.Value",
-            "name": "Value",
-            "summary": "The fact's value in the form supplied by the store.",
+            "id": "A:FocusBatyr|P:FocusBatyr.FloorAddress.Key",
+            "name": "Key",
+            "summary": "",
             "remarks": "",
-            "sourceFile": "../../src/FocusBatyr/StoredFact.cs"
-          },
-          "type": {
-            "name": "object",
-            "arguments": [],
-            "suffix": "?"
-          },
-          "computed": false
-        },
-        {
-          "node": {
-            "id": "A:FocusBatyr|P:FocusBatyr.StoredFact.Author",
-            "name": "Author",
-            "summary": "The specialist who wrote the fact, if it was written at a desk.",
-            "remarks": "",
-            "sourceFile": "../../src/FocusBatyr/StoredFact.cs"
+            "sourceFile": "../../src/FocusBatyr/ScopeAddress.cs"
           },
           "type": {
             "name": "string",
             "arguments": [],
-            "suffix": "?"
-          },
-          "computed": false
-        },
-        {
-          "node": {
-            "id": "A:FocusBatyr|P:FocusBatyr.StoredFact.CreatedAt",
-            "name": "CreatedAt",
-            "summary": "The time the version was created.",
-            "remarks": "",
-            "sourceFile": "../../src/FocusBatyr/StoredFact.cs"
-          },
-          "type": {
-            "name": "DateTimeOffset",
-            "arguments": [],
-            "suffix": ""
-          },
-          "computed": false
-        },
-        {
-          "node": {
-            "id": "A:FocusBatyr|P:FocusBatyr.StoredFact.BasedOn",
-            "name": "BasedOn",
-            "summary": "The inputs, with System.Guid.Empty identifying a named empty slot.",
-            "remarks": "",
-            "sourceFile": "../../src/FocusBatyr/StoredFact.cs"
-          },
-          "type": {
-            "name": "IReadOnlyList",
-            "arguments": [
-              {
-                "name": "(",
-                "arguments": [
-                  {
-                    "name": "",
-                    "arguments": [
-                      {
-                        "name": "Guid",
-                        "arguments": [],
-                        "suffix": ""
-                      }
-                    ],
-                    "suffix": " Id"
-                  },
-                  {
-                    "name": "",
-                    "arguments": [
-                      {
-                        "name": "string",
-                        "arguments": [],
-                        "suffix": ""
-                      }
-                    ],
-                    "suffix": " Name"
-                  }
-                ],
-                "suffix": ""
-              }
-            ],
             "suffix": ""
           },
           "computed": false

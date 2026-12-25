@@ -1,38 +1,34 @@
 using System.Collections.Immutable;
+using System.Threading.Channels;
 
 namespace FocusBatyr;
 
 /// <summary>An opened floor with access to its ancestors' facts and descriptions.</summary>
-public sealed class Scope
+public sealed partial class Scope
 {
-    private readonly IFactStore store;
+    private readonly Turn turn;
     private readonly Scope? parent;
     private readonly Type? floorType;
     private readonly ScopeAddress address;
-    private readonly CancellationTokenSource cancellation = new();
-    private ChildCache children = new(ImmutableDictionary<(string Name, string Key), WeakReference<Scope>>.Empty, 0);
-    private DeskCache desks = new([], 0);
-    private ImmutableDictionary<string, Description> descriptions =
-        ImmutableDictionary.Create<string, Description>(StringComparer.Ordinal);
-    private int canceling;
-    private long changes;
-    private TaskCompletionSource? watchSignal;
-    private ImmutableDictionary<WatchRegistration, Desk> activeWatches = ImmutableDictionary<WatchRegistration, Desk>.Empty;
+    private readonly CancellationTokenSource cancellation;
+    private readonly Dictionary<FloorAddress, Scope> children = [];
+    private readonly Dictionary<string, Description> descriptions = [];
+    private readonly Dictionary<string, Slot> slots = [];
 
-    internal Scope(IFactStore store, IFactResolver? resolver)
+    internal Scope(IFactStore? store)
     {
-        this.store = store;
-        Resolver = resolver;
+        turn = new Turn(store);
         address = ScopeAddress.Root;
+        cancellation = new();
     }
 
     private Scope(Scope parent, Type type, string key)
     {
         this.parent = parent;
-        store = parent.store;
-        Resolver = parent.Resolver;
+        turn = parent.turn;
         floorType = type;
         address = parent.address.Child(type.Name, key);
+        cancellation = CancellationTokenSource.CreateLinkedTokenSource(parent.Token);
     }
 
     /// <summary>Occurs when a desk requests an allowed fact and the fact remains absent.</summary>
@@ -42,19 +38,9 @@ public sealed class Scope
     public CancellationToken Token => cancellation.Token;
 
     /// <summary>Cancels this scope and the scopes and desks below it.</summary>
-    public void Cancel()
-    {
-        List<Exception>? errors = null;
-        CancelTree(ref errors);
-        if (errors is not null)
-        {
-            throw new AggregateException(errors);
-        }
-    }
+    public void Cancel() => cancellation.Cancel();
 
     /// <summary>Opens the floor identified by its type and key under this scope.</summary>
-    /// <param name="floor">The floor to open.</param>
-    /// <returns>The opened scope.</returns>
     public Scope Open(IFloor floor)
     {
         var type = floor.GetType();
@@ -66,173 +52,195 @@ public sealed class Scope
             throw new FocusException($"Floor '{type.Name}' cannot be opened under '{floorType?.Name ?? "root"}'.");
         }
 
-        var key = (type.Name, floor.Key);
-        Scope? candidate = null;
-        while (true)
+        var key = new FloorAddress(type.Name, floor.Key);
+        lock (turn.Gate)
         {
-            var current = Volatile.Read(ref children);
-            var generation = GC.CollectionCount(0);
-            // Address entries can be pruned on the next open after a collection.
-            var live = current.Generation == generation
-                ? current.Items
-                : current.Items.RemoveRange(current.Items.Where(entry => !entry.Value.TryGetTarget(out _)).Select(entry => entry.Key));
-            if (live.TryGetValue(key, out var entry) && entry.TryGetTarget(out var scope))
+            if (!children.TryGetValue(key, out var scope))
             {
-                if (scope.floorType != type)
-                {
-                    throw new FocusException($"Floor name '{type.Name}' is already used by another type.");
-                }
-
-                if (current.Generation == generation || PublishChildren(current, live, generation))
-                {
-                    return WithParentCancellation(scope);
-                }
-
-                continue;
+                scope = new Scope(this, type, key.Key);
+                children.Add(key, scope);
+            }
+            else if (scope.floorType != type)
+            {
+                throw new FocusException($"Floor name '{type.Name}' is already used by another type.");
             }
 
-            candidate ??= new Scope(this, type, key.Key);
-            if (PublishChildren(current, live.SetItem(key, new WeakReference<Scope>(candidate)), generation))
-            {
-                return WithParentCancellation(candidate);
-            }
+            return scope;
         }
     }
 
     /// <summary>Opens a desk with the facts visible to the specialist in ordinal name order.</summary>
-    /// <param name="who">The specialist's name.</param>
-    /// <returns>The specialist's desk.</returns>
     public Desk Desk(string who)
     {
-        var names = AncestorsAndSelf()
-            .SelectMany(scope => Volatile.Read(ref scope.descriptions).Keys)
-            .Distinct(StringComparer.Ordinal)
-            .Where(name =>
-            {
-                var seenBy = Describe(name).SeenBy;
-                return seenBy is not null && (seenBy.Contains(who) || seenBy.Contains(SeenByAttribute.Everyone));
-            })
-            .Order(StringComparer.Ordinal);
-
-        return OpenDesk(who, names);
+        lock (turn.Gate)
+        {
+            turn.Started = true;
+            var names = AncestorsAndSelf()
+                .SelectMany(scope => scope.descriptions.Keys)
+                .Distinct(StringComparer.Ordinal)
+                .Where(name => Describe(name).SeenBy is { } seenBy &&
+                    (seenBy.Contains(who) || seenBy.Contains(SeenByAttribute.Everyone)))
+                .Order(StringComparer.Ordinal);
+            return new Desk(this, who, names, auto: true);
+        }
     }
 
     /// <summary>Opens a desk with facts in the supplied order.</summary>
-    /// <param name="who">The specialist's name.</param>
-    /// <param name="facts">The facts on the desk.</param>
-    /// <returns>The specialist's desk.</returns>
     public Desk Desk(string who, params FactKey[] facts)
     {
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        return OpenDesk(who, facts.Select(fact => fact.Name).Where(seen.Add));
-    }
-
-    /// <summary>Reads the latest fact on the nearest floor that has it.</summary>
-    /// <typeparam name="T">The value type.</typeparam>
-    /// <param name="key">The named fact key, when reading by name.</param>
-    /// <returns>The current fact or null if it is absent.</returns>
-    public async Task<Fact<T>?> GetAsync<T>(FactKey<T>? key = null)
-    {
-        var fact = await ReadLatestAsync(key?.Name ?? typeof(T).Name).ConfigureAwait(false);
-        return fact?.As<T>();
-    }
-
-    /// <summary>Reads the current facts in write order on each floor, starting with the farthest floor.</summary>
-    /// <typeparam name="T">The value type.</typeparam>
-    /// <param name="key">The named fact key, when reading by name.</param>
-    /// <returns>The facts in the floor chain.</returns>
-    public async Task<IReadOnlyList<Fact<T>>> GetAllAsync<T>(FactKey<T>? key = null)
-    {
-        var name = key?.Name ?? typeof(T).Name;
-        var facts = await ReadAllAsync(name, Accumulates(name), default).ConfigureAwait(false);
-        return facts.Select(fact => fact.As<T>()).ToArray();
-    }
-
-    /// <summary>Finds a fact by version ID, including a decision that has been superseded.</summary>
-    /// <param name="id">The version ID.</param>
-    /// <returns>The fact if found.</returns>
-    public async Task<Fact?> FindAsync(Guid id)
-    {
-        var record = await store.FindAsync(id, default).ConfigureAwait(false);
-        return record is null ? null : await RestoreAsync(record, default).ConfigureAwait(false);
-    }
-
-    /// <summary>Checks whether another author changed an input the decision directly relied on.</summary>
-    /// <param name="fact">The decision to check against this scope.</param>
-    /// <returns>Whether a direct input has changed.</returns>
-    public Task<bool> IsOutdatedAsync(Fact fact) => HasUnseenAsync(fact.BasedOn, fact.Author);
-
-    /// <summary>Returns the current replacements and accumulating items the decision's author did not take.</summary>
-    /// <param name="fact">The decision to check against this scope.</param>
-    /// <returns>The unseen facts in direct input order, with their own direct inputs restored.</returns>
-    public async Task<IReadOnlyList<Fact>> UnseenAsync(Fact fact)
-    {
-        var unseen = ImmutableArray.CreateBuilder<Fact>();
-        await foreach (var record in UnseenRecordsAsync(fact.BasedOn, fact.Author, firstOnly: false).ConfigureAwait(false))
+        lock (turn.Gate)
         {
-            unseen.Add(await RestoreAsync(record, default).ConfigureAwait(false));
+            var desk = new Desk(this, who, facts.Select(key => key.Name).Distinct(StringComparer.Ordinal), auto: false);
+            desk.RegisterVisible(facts);
+            turn.Started = true;
+            return desk;
         }
+    }
 
-        return unseen.ToImmutable();
+    /// <summary>Imports an existing version on this floor before the first desk opens.</summary>
+    public void Import<T>(Fact<T> fact)
+    {
+        lock (turn.Gate)
+        {
+            EnsurePreparing();
+            CheckFloor(fact.Name);
+            Validate(fact);
+            Publish(fact);
+        }
+    }
+
+    /// <summary>Binds an existing version to load on the first explicit request on this floor or below.</summary>
+    public void Import<T>(FactKey<T> key, Func<CancellationToken, Task<Fact<T>?>> load)
+    {
+        lock (turn.Gate)
+        {
+            EnsurePreparing();
+            CheckFloor(key.Name);
+            Register(key);
+            var slot = GetSlot(key.Name);
+            if (slot.Load is not null)
+            {
+                throw new FocusException($"Fact '{key.Name}' already has a loader on this floor.");
+            }
+
+            slot.Load = async () =>
+            {
+                var result = await load(Token).ConfigureAwait(false);
+                if (result is not null)
+                {
+                    if (result.Name != key.Name)
+                    {
+                        throw new FocusException($"The loader for '{key.Name}' returned '{result.Name}'.");
+                    }
+
+                    Validate(result);
+                }
+
+                return result;
+            };
+            slot.Version++;
+        }
+    }
+
+    private void EnsurePreparing()
+    {
+        if (turn.Started)
+        {
+            throw new FocusException("Inputs must be registered before the first desk opens.");
+        }
+    }
+
+    private void CheckFloor(string name)
+    {
+        if (Describe(name).LivesOn is { } expected && expected != floorType)
+        {
+            throw new FocusException($"Fact '{name}' must be imported on '{expected.Name}'.");
+        }
+    }
+
+    /// <summary>Reads the latest fact in memory on the nearest floor that has it.</summary>
+    public Task<Fact<T>?> GetAsync<T>(FactKey<T>? key = null)
+    {
+        key ??= new FactKey<T>(typeof(T).Name);
+        lock (turn.Gate)
+        {
+            Register(key);
+            return Task.FromResult(Latest(key.Name)?.As<T>());
+        }
+    }
+
+    /// <summary>Reads current facts in write order on each floor, starting with the farthest floor.</summary>
+    public Task<IReadOnlyList<Fact<T>>> GetAllAsync<T>(FactKey<T>? key = null)
+    {
+        key ??= new FactKey<T>(typeof(T).Name);
+        lock (turn.Gate)
+        {
+            Register(key);
+            var many = Accumulates(key.Name);
+            var facts = new List<Fact<T>>();
+            foreach (var floor in VisibleFloors(key.Name).Reverse())
+            {
+                if (floor.slots.GetValueOrDefault(key.Name)?.Facts is { Count: > 0 } history)
+                {
+                    if (many)
+                    {
+                        facts.AddRange(history.Select(item => item.As<T>()));
+                    }
+                    else
+                    {
+                        facts.Add(history[^1].As<T>());
+                    }
+                }
+            }
+
+            return Task.FromResult<IReadOnlyList<Fact<T>>>(facts);
+        }
+    }
+
+    /// <summary>Finds a version in memory on this floor or an ancestor, including superseded decisions.</summary>
+    public Task<Fact?> FindAsync(Guid id) => Task.FromResult(Find(id));
+
+    internal Fact? Find(Guid id)
+    {
+        lock (turn.Gate)
+        {
+            return turn.Versions.TryGetValue(id, out var entry) && AncestorsAndSelf().Contains(entry.Floor)
+                ? entry.Fact : null;
+        }
     }
 
     /// <summary>Declares a fact on this scope, inheriting settings left unspecified.</summary>
-    /// <param name="name">The fact's name.</param>
-    /// <param name="livesOn">The home floor type.</param>
-    /// <param name="many">Whether decisions accumulate.</param>
-    /// <param name="seenBy">The specialists who see the fact on their automatic desks.</param>
     public void Declare(string name, Type? livesOn = null, bool? many = null, IReadOnlyList<string>? seenBy = null)
     {
-        var description = new Description(livesOn, many, seenBy?.ToImmutableArray());
-        if (!ImmutableInterlocked.TryAdd(ref descriptions, name, description))
+        lock (turn.Gate)
         {
-            throw new FocusException($"Fact '{name}' is already described on this floor.");
+            if (!descriptions.TryAdd(name, new Description(livesOn, many, seenBy?.ToImmutableArray())))
+            {
+                throw new FocusException($"Fact '{name}' is already described on this floor.");
+            }
         }
     }
 
     /// <summary>Reports whether decisions for a fact accumulate in this scope.</summary>
-    /// <param name="fact">The fact key or value type.</param>
-    /// <returns>The nearest declared accumulation setting, or false if none is specified.</returns>
     public bool Accumulates(FactKey fact) => Accumulates(fact.Name);
 
-    internal IFactResolver? Resolver { get; }
-
-    internal bool Accumulates(string name) => Describe(name).Many == true;
-
-    internal long ReadVersion()
+    internal bool Accumulates(string name)
     {
-        long version = 0;
-        foreach (var scope in AncestorsAndSelf())
+        lock (turn.Gate)
         {
-            version += Volatile.Read(ref scope.changes);
+            return Describe(name).Many == true;
         }
-
-        return version;
     }
 
-    internal IDisposable KeepWatchAlive(Desk desk)
+    internal void Register(FactKey key)
     {
-        var root = this;
-        while (root.parent is { } ancestor)
+        lock (turn.Gate)
         {
-            root = ancestor;
+            if (!turn.Types.TryAdd(key.Name, key.Type) && turn.Types[key.Name] != key.Type)
+            {
+                throw new FocusException($"Fact '{key.Name}' already has type '{turn.Types[key.Name].Name}'.");
+            }
         }
-
-        var registration = new WatchRegistration(root);
-        ImmutableInterlocked.TryAdd(ref root.activeWatches, registration, desk);
-        return registration;
-    }
-
-    internal Task NextWatchChange()
-    {
-        var current = Volatile.Read(ref watchSignal);
-        if (current is not null)
-        {
-            return current.Task;
-        }
-
-        var signal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        return (Interlocked.CompareExchange(ref watchSignal, signal, null) ?? signal).Task;
     }
 
     internal void ReportMissing(Desk desk, FactKey key)
@@ -243,301 +251,335 @@ public sealed class Scope
         }
     }
 
-    internal async Task<bool> HasUnseenAsync(IEnumerable<Fact> inputs, string? author)
+    internal long Version(string name)
     {
-        await foreach (var _ in UnseenRecordsAsync(inputs, author, firstOnly: true).ConfigureAwait(false))
+        lock (turn.Gate)
         {
-            return true;
+            return AncestorsAndSelf().Sum(floor => floor.slots.GetValueOrDefault(name)?.Version ?? 0L);
         }
-
-        return false;
     }
 
-    private async IAsyncEnumerable<StoredFact> UnseenRecordsAsync(IEnumerable<Fact> inputs, string? author, bool firstOnly)
+    internal bool IsPending(string name)
     {
-        foreach (var slot in inputs.GroupBy(input => input.Name, StringComparer.Ordinal))
+        lock (turn.Gate)
         {
-            var observations = slot.Where(input => input.Id != Guid.Empty);
-            var taken = observations.Select(input => input.Id).ToHashSet();
-            if (Accumulates(slot.Key))
+            return Nearest(name)?.slots[name].Facts.Count == 0;
+        }
+    }
+
+    private Scope? Nearest(string name) => AncestorsAndSelf().FirstOrDefault(floor =>
+        floor.slots.TryGetValue(name, out var slot) && (slot.Facts.Count > 0 || slot.Load is not null));
+
+    internal async Task<Fact?> ReadAsync(FactKey key, bool load, CancellationToken ct) =>
+        (await ObserveAsync(key, load, ct).ConfigureAwait(false)).Fact;
+
+    internal readonly record struct Observed(Fact? Fact, long Version);
+
+    internal async Task<Observed> ObserveAsync(FactKey key, bool load, CancellationToken ct)
+    {
+        Register(key);
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            Task pending;
+            lock (turn.Gate)
             {
-                var earliestTaken = observations.Select(input => input.CreatedAt).DefaultIfEmpty(DateTimeOffset.MinValue).Min();
-                await foreach (var record in UnseenAccumulatedAsync(slot.Key, taken, earliestTaken, author, firstOnly).ConfigureAwait(false))
+                var source = Nearest(key.Name);
+                var slot = source?.slots[key.Name];
+                if (!load || source is null || slot is null || slot.Facts.Count > 0)
                 {
-                    yield return record;
+                    return new Observed(slot?.Facts.LastOrDefault(), Version(key.Name));
                 }
+
+                // Even a synchronous loader must not block another desk from canceling its wait.
+                pending = slot.Pending ??= Task.Run(() => source.LoadAsync(key.Name, slot));
             }
-            else if (await LatestRecordAsync(slot.Key, default).ConfigureAwait(false) is { } current
-                && IsUnseenVersion(current, taken, author))
-            {
-                yield return current;
-            }
+
+            await pending.WaitAsync(ct).ConfigureAwait(false);
         }
     }
 
-    private async IAsyncEnumerable<StoredFact> UnseenAccumulatedAsync(
-        string name, HashSet<Guid> taken, DateTimeOffset earliestTaken, string? author, bool firstOnly)
+    private async Task LoadAsync(string name, Slot slot)
     {
-        var floors = AncestorsAndSelf().ToArray();
-        var nearestTaken = floors.Length;
-        var candidates = new List<int>();
-        for (var index = 0; index < floors.Length; index++)
+        try
         {
-            var latest = await store.LatestAsync(floors[index].address, name, default).ConfigureAwait(false);
-            if (latest is null)
+            var fact = await slot.Load!().ConfigureAwait(false);
+            Token.ThrowIfCancellationRequested();
+            lock (turn.Gate)
             {
-                continue;
-            }
-
-            if (taken.Contains(latest.Id))
-            {
-                // A single take observes the latest item and a bulk take reads the whole floor.
-                nearestTaken = Math.Min(nearestTaken, index);
-                continue;
-            }
-
-            // A later creation time proves a new latest item even before locating the taken floor.
-            // Older creation times still need append order.
-            if (firstOnly && IsUnseenVersion(latest, taken, author)
-                && (taken.Count == 0 || latest.CreatedAt > earliestTaken))
-            {
-                yield return latest;
-                yield break;
-            }
-
-            candidates.Add(index);
-        }
-
-        var histories = new List<(int Floor, IReadOnlyList<StoredFact> Records, int FirstTaken)>();
-        foreach (var index in candidates)
-        {
-            var records = await store.AllAsync(floors[index].address, name, default).ConfigureAwait(false);
-            var firstTaken = 0;
-            while (firstTaken < records.Count && !taken.Contains(records[firstTaken].Id))
-            {
-                firstTaken++;
-            }
-
-            if (firstTaken < records.Count)
-            {
-                nearestTaken = Math.Min(nearestTaken, index);
-            }
-
-            histories.Add((index, records, firstTaken));
-        }
-
-        for (var index = histories.Count - 1; index >= 0; index--)
-        {
-            var (floor, records, firstTaken) = histories[index];
-            var hasTaken = firstTaken < records.Count;
-            var whollyNew = taken.Count == 0 || (nearestTaken < floors.Length && floor < nearestTaken);
-            for (var position = hasTaken ? firstTaken + 1 : 0; position < records.Count; position++)
-            {
-                var record = records[position];
-                if ((hasTaken || whollyNew || record.CreatedAt > earliestTaken) && IsUnseenVersion(record, taken, author))
+                if (fact is not null && slot.Facts.Count == 0)
                 {
-                    yield return record;
+                    CheckFloor(name);
+                    Publish(fact);
+                }
+
+                slot.Version++;
+                slot.Load = null;
+                if (slot.Facts.Count == 0)
+                {
+                    slot.Notify(name, null);
                 }
             }
         }
-    }
-
-    private static bool IsUnseenVersion(StoredFact record, HashSet<Guid> taken, string? author) =>
-        record.Author != author && !taken.Contains(record.Id);
-
-    internal async Task<Fact?> ReadLatestAsync(string name, CancellationToken ct = default)
-    {
-        var record = await LatestRecordAsync(name, ct).ConfigureAwait(false);
-        return record is null ? null : await RestoreAsync(record, ct).ConfigureAwait(false);
-    }
-
-    internal async Task<IReadOnlyList<Fact>> ReadAllAsync(string name, bool accumulates, CancellationToken ct)
-    {
-        var facts = new List<Fact>();
-        foreach (var scope in AncestorsAndSelf().Reverse())
+        finally
         {
-            if (accumulates)
+            lock (turn.Gate)
             {
-                var records = await store.AllAsync(scope.address, name, ct).ConfigureAwait(false);
-                foreach (var record in records)
-                {
-                    facts.Add(await RestoreAsync(record, ct).ConfigureAwait(false));
-                }
-            }
-            else if (await store.LatestAsync(scope.address, name, ct).ConfigureAwait(false) is { } record)
-            {
-                facts.Add(await RestoreAsync(record, ct).ConfigureAwait(false));
+                slot.Pending = null;
             }
         }
-
-        return facts;
     }
 
-    internal async Task<Fact<T>> WriteAsync<T>(Fact<T> fact, CancellationToken ct)
+    internal async Task WriteAsync<T>(Fact<T> fact, CancellationToken ct)
+    {
+        Scope home;
+        lock (turn.Gate)
+        {
+            home = FindHome(fact.Name, Describe(fact.Name).LivesOn);
+            Validate(fact);
+        }
+
+        ct.ThrowIfCancellationRequested();
+        if (turn.Store is { } store)
+        {
+            await store.SaveAsync(home.address, fact, ct).ConfigureAwait(false);
+        }
+
+        lock (turn.Gate)
+        {
+            home.Publish(fact);
+        }
+    }
+
+    private void Validate<T>(Fact<T> fact)
     {
         if (fact.Value is IFloor || typeof(IFloor).IsAssignableFrom(typeof(T)))
         {
             throw new FocusException("A floor value cannot be written as a fact.");
         }
 
-        var home = FindHome(fact.Name, Describe(fact.Name).LivesOn);
-        ct.ThrowIfCancellationRequested();
-        var inputs = fact.BasedOn.Select(input => (input.Id, input.Name)).ToImmutableArray();
-        var record = new StoredFact(fact.Id, fact.Name, fact.Value, fact.Author, fact.CreatedAt, inputs);
-        await store.SaveAsync(home.address, record, ct).ConfigureAwait(false);
-        // Readers that finish taking an input after notification can detect the overlapping save.
-        Interlocked.Increment(ref home.changes);
-        try
-        {
-            await home.CancelChangedDesksAsync(fact.Name).ConfigureAwait(false);
-        }
-        finally
-        {
-            home.SignalWatches();
-        }
-
-        return fact;
+        Register(new FactKey<T>(fact.Name));
     }
 
-    private async Task<StoredFact?> LatestRecordAsync(string name, CancellationToken ct)
+    private void Publish(Fact fact)
     {
-        foreach (var scope in AncestorsAndSelf())
+        if (turn.Versions.TryGetValue(fact.Id, out var existing))
         {
-            var record = await store.LatestAsync(scope.address, name, ct).ConfigureAwait(false);
-            if (record is not null)
+            var previous = existing.Fact;
+            if (existing.Floor != this || previous.Name != fact.Name || previous.Author != fact.Author
+                || !previous.CreatedAt.EqualsExact(fact.CreatedAt) || !previous.SameValue(fact)
+                || !previous.BasedOn.SequenceEqual(fact.BasedOn))
             {
-                return record;
+                throw new FocusException($"Version '{fact.Id}' conflicts with a previous fact.");
             }
-        }
 
-        return null;
-    }
-
-    private async Task<Fact> RestoreAsync(StoredFact record, CancellationToken ct)
-    {
-        var inputs = ImmutableArray.CreateBuilder<Fact>(record.BasedOn.Count);
-        foreach (var (id, name) in record.BasedOn)
-        {
-            if (id == Guid.Empty)
-            {
-                inputs.Add(Fact.EmptySlot(name));
-            }
-            else
-            {
-                var input = await store.FindAsync(id, ct).ConfigureAwait(false)
-                    ?? throw new FocusException($"Input '{name}' ({id}) for fact '{record.Name}' is missing from the store.");
-                inputs.Add(ToFact(input, []));
-            }
-        }
-
-        return ToFact(record, inputs.MoveToImmutable());
-    }
-
-    private static Fact ToFact(StoredFact record, IReadOnlyList<Fact> inputs) =>
-        new(record.Id, record.Name, record.Value, record.Author, record.CreatedAt, inputs);
-
-    private bool PublishChildren(ChildCache current, ImmutableDictionary<(string Name, string Key), WeakReference<Scope>> items, int generation)
-    {
-        var updated = new ChildCache(items, generation);
-        return ReferenceEquals(Interlocked.CompareExchange(ref children, updated, current), current);
-    }
-
-    private Scope WithParentCancellation(Scope child)
-    {
-        if (Token.IsCancellationRequested)
-        {
-            child.Cancel();
-        }
-
-        return child;
-    }
-
-    private Desk OpenDesk(string who, IEnumerable<string> names)
-    {
-        var desk = new Desk(this, who, names);
-        var reference = new WeakReference<Desk>(desk);
-        ImmutableInterlocked.Update(ref desks, (current, item) =>
-        {
-            var generation = GC.CollectionCount(0);
-            var live = current.Generation == generation
-                ? current.Items
-                : current.Items.RemoveAll(entry => !entry.TryGetTarget(out _));
-            return new DeskCache(live.Add(item), generation);
-        }, reference);
-        if (Token.IsCancellationRequested)
-        {
-            desk.Cancel();
-        }
-
-        return desk;
-    }
-
-    private void CancelTree(ref List<Exception>? errors)
-    {
-        if (Interlocked.Exchange(ref canceling, 1) != 0)
-        {
             return;
         }
 
-        TryCancel(cancellation.Cancel, ref errors);
-        foreach (var reference in Volatile.Read(ref desks).Items)
+        turn.Versions.Add(fact.Id, new Entry(this, fact));
+        var slot = GetSlot(fact.Name);
+        var opensSlot = slot.Facts.Count == 0 && slot.Load is not null;
+        slot.Facts.Add(fact);
+        slot.Version++;
+        slot.Notify(fact.Name, opensSlot ? null : fact);
+    }
+
+    private Slot GetSlot(string name)
+    {
+        if (!slots.TryGetValue(name, out var slot))
         {
-            if (reference.TryGetTarget(out var desk))
+            slot = new Slot();
+            slots.Add(name, slot);
+        }
+
+        return slot;
+    }
+
+    private Fact? Latest(string name) => Nearest(name)?.slots[name].Facts.LastOrDefault();
+
+    private IEnumerable<Scope> VisibleFloors(string name) =>
+        AncestorsAndSelf().TakeWhile(floor =>
+            floor.slots.GetValueOrDefault(name) is not { Facts.Count: 0, Load: not null });
+
+    internal IReadOnlyList<Fact> Current(string name)
+    {
+        lock (turn.Gate)
+        {
+            if (!Accumulates(name))
             {
-                TryCancel(desk.Cancel, ref errors);
+                return Latest(name) is { } fact ? [fact] : [];
+            }
+
+            return VisibleFloors(name).Reverse()
+                .SelectMany(floor => floor.slots.GetValueOrDefault(name)?.Facts ?? [])
+                .ToArray();
+        }
+    }
+
+    internal IReadOnlyList<Fact> Snapshot(string[] names)
+    {
+        lock (turn.Gate)
+        {
+            var facts = new List<Fact>();
+            foreach (var name in names)
+            {
+                var current = Current(name);
+                if (current.Count == 0)
+                {
+                    if (!IsPending(name))
+                    {
+                        facts.Add(Fact.EmptySlot(name));
+                    }
+                }
+                else
+                {
+                    facts.AddRange(current);
+                }
+            }
+
+            return facts;
+        }
+    }
+
+    internal WatchRegistration Watch(string[] names)
+    {
+        lock (turn.Gate)
+        {
+            // Subscribe and seed the queue atomically so even a slow reader cannot miss an append.
+            var watch = new WatchRegistration(this, names);
+            foreach (var name in names)
+            {
+                foreach (var floor in AncestorsAndSelf())
+                {
+                    floor.GetSlot(name).Changed += watch.Receive;
+                }
+
+                watch.Receive(name, null);
+            }
+
+            return watch;
+        }
+    }
+
+    internal sealed class WatchRegistration(Scope scope, string[] names) : IDisposable
+    {
+        private readonly Channel<Fact> queue = Channel.CreateUnbounded<Fact>();
+
+        internal ChannelReader<Fact> Reader => queue.Reader;
+
+        internal void Receive(string name, Fact? fact)
+        {
+            // A resolved loader can expose previously hidden versions from higher floors.
+            if (fact is null)
+            {
+                foreach (var item in scope.Current(name))
+                {
+                    queue.Writer.TryWrite(item);
+                }
+            }
+            else if (scope.Accumulates(name)
+                ? scope.VisibleFloors(name).Contains(scope.turn.Versions[fact.Id].Floor)
+                : scope.Latest(name) == fact)
+            {
+                queue.Writer.TryWrite(fact);
             }
         }
 
-        foreach (var reference in Volatile.Read(ref children).Items.Values)
+        public void Dispose()
         {
-            if (reference.TryGetTarget(out var child))
+            lock (scope.turn.Gate)
             {
-                child.CancelTree(ref errors);
+                foreach (var floor in scope.AncestorsAndSelf())
+                {
+                    foreach (var name in names)
+                    {
+                        floor.slots[name].Changed -= Receive;
+                    }
+                }
             }
         }
     }
 
-    private static void TryCancel(Action cancel, ref List<Exception>? errors)
+    private sealed class Turn(IFactStore? store)
     {
-        try
+        internal readonly Lock Gate = new();
+        internal readonly IFactStore? Store = store;
+        internal readonly Dictionary<Guid, Entry> Versions = [];
+        internal readonly Dictionary<string, Type> Types = [];
+        internal bool Started;
+    }
+
+    private sealed record Entry(Scope Floor, Fact Fact);
+
+    private sealed class Slot
+    {
+        internal readonly List<Fact> Facts = [];
+        internal long Version;
+        internal Func<Task<Fact?>>? Load;
+        internal Task? Pending;
+        internal event Action<string, Fact?>? Changed;
+        internal void Notify(string name, Fact? fact) => Changed?.Invoke(name, fact);
+    }
+
+    /// <summary>Checks for changes to direct inputs among the versions available in this turn.</summary>
+    public Task<bool> IsOutdatedAsync(Fact fact)
+    {
+        lock (turn.Gate)
         {
-            cancel();
-        }
-        catch (AggregateException exception)
-        {
-            errors ??= [];
-            errors.AddRange(exception.InnerExceptions);
+            return Task.FromResult(Unseen(fact).Any());
         }
     }
 
-    private async Task CancelChangedDesksAsync(string name)
+    /// <summary>Reports replacements and later items from other authors using only this turn's memory.</summary>
+    public Task<IReadOnlyList<Fact>> UnseenAsync(Fact fact)
     {
-        foreach (var reference in Volatile.Read(ref desks).Items)
+        lock (turn.Gate)
         {
-            if (reference.TryGetTarget(out var desk))
-            {
-                await desk.CancelIfChangedAsync(name).ConfigureAwait(false);
-            }
-        }
-
-        foreach (var reference in Volatile.Read(ref children).Items.Values)
-        {
-            if (reference.TryGetTarget(out var child))
-            {
-                await child.CancelChangedDesksAsync(name).ConfigureAwait(false);
-            }
+            return Task.FromResult<IReadOnlyList<Fact>>(Unseen(fact).ToArray());
         }
     }
 
-    private void SignalWatches()
+    private IEnumerable<Fact> Unseen(Fact fact)
     {
-        // Fan out the write so a watch never has to wait on an ancestor.
-        Interlocked.Exchange(ref watchSignal, null)?.TrySetResult();
-        foreach (var reference in Volatile.Read(ref children).Items.Values)
+        foreach (var group in fact.BasedOn.GroupBy(input => input.Name))
         {
-            if (reference.TryGetTarget(out var child))
+            var ids = group.Where(input => input.Id != Guid.Empty).Select(input => input.Id).ToHashSet();
+            if (ids.Any(id => Find(id)?.Name != group.Key))
             {
-                child.SignalWatches();
+                // An input missing from this turn is not evidence of a replacement.
+                continue;
+            }
+
+            bool Changed(Fact item) => item.Author != fact.Author && !ids.Contains(item.Id);
+            if (!Accumulates(group.Key))
+            {
+                if (Latest(group.Key) is { } latest && Changed(latest))
+                {
+                    yield return latest;
+                }
+
+                continue;
+            }
+
+            var floors = AncestorsAndSelf().ToArray();
+            var earliest = ids.Select(id => turn.Versions[id].Fact.CreatedAt).DefaultIfEmpty().Min();
+            var nearest = ids.Select(id => Array.IndexOf(floors, turn.Versions[id].Floor)).DefaultIfEmpty(floors.Length).Min();
+            for (var i = floors.Length - 1; i >= 0; i--)
+            {
+                if (!floors[i].slots.TryGetValue(group.Key, out var slot))
+                {
+                    continue;
+                }
+
+                var first = slot.Facts.FindIndex(item => ids.Contains(item.Id));
+                for (var index = first + 1; index < slot.Facts.Count; index++)
+                {
+                    var item = slot.Facts[index];
+                    if ((first >= 0 || i < nearest || item.CreatedAt > earliest) && Changed(item))
+                    {
+                        yield return item;
+                    }
+                }
             }
         }
     }
@@ -568,7 +610,7 @@ public sealed class Scope
         IReadOnlyList<string>? seenBy = null;
         foreach (var scope in AncestorsAndSelf())
         {
-            if (Volatile.Read(ref scope.descriptions).TryGetValue(name, out var description))
+            if (scope.descriptions.TryGetValue(name, out var description))
             {
                 livesOn ??= description.LivesOn;
                 many ??= description.Many;
@@ -586,16 +628,6 @@ public sealed class Scope
             yield return scope;
         }
     }
-
-    private sealed class WatchRegistration(Scope root) : IDisposable
-    {
-        public void Dispose() => ImmutableInterlocked.TryRemove(ref root.activeWatches, this, out _);
-    }
-
-    private sealed record ChildCache(
-        ImmutableDictionary<(string Name, string Key), WeakReference<Scope>> Items, int Generation);
-
-    private sealed record DeskCache(ImmutableList<WeakReference<Desk>> Items, int Generation);
 
     private sealed record Description(Type? LivesOn, bool? Many, IReadOnlyList<string>? SeenBy);
 }

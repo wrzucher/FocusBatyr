@@ -1,6 +1,6 @@
 # FocusBatyr
 
-FocusBatyr 0.3 remembers facts, who wrote them, what each author saw, and whether an input has changed since. Your application chooses and runs the specialists and supplies its own database integration. [Requirements](docs/requirements.md)
+FocusBatyr keeps the facts of one turn in memory. Specialists work at desks and write decisions with references to the versions they took. Your application chooses when to call each specialist and which versions to carry into the next turn. [Requirements](docs/requirements.md)
 
 ## Install
 
@@ -10,7 +10,16 @@ Use .NET 10.
 dotnet add package FocusBatyr --prerelease
 ```
 
-Register Focus with `services.AddFocusBatyr(typeof(Turn).Assembly)` and resolve the root `Scope` from dependency injection. Pass the assemblies that contain your fact descriptions.
+Register the assemblies that contain your fact descriptions. Open a fresh dependency injection scope for each turn, even for the same client.
+
+```csharp
+services.AddFocusBatyr(typeof(Turn).Assembly);
+
+// At the start of a turn
+using var session = provider.CreateScope();
+var root = session.ServiceProvider.GetRequiredService<Scope>();
+var turn = root.Open(new Company("shop")).Open(new Client("buyer")).Open(new Turn("first"));
+```
 
 ## Floors
 
@@ -32,33 +41,49 @@ Use `scope.Accumulates(typeof(Message))` or `scope.Accumulates(key)` to check wh
 
 A list can contain strings or items with one string property marked `[Key]`. Use `[OneOf<TSource>("CollectionName")]` to select a collection by name. Null string values pass the check.
 
+## Prepare a turn
+
+Before opening the first desk, import exact versions with `scope.Import(fact)` on their home floors. Use `Fact<T>.Restore` to rebuild a version from application data. An import preserves identity, time, author and direct references. Use immutable input values and distinct version IDs. Repeated imports of an ID must agree on metadata, direct references and the value under `EqualityComparer<T>.Default`. Use a nullable type such as `FactKey<decimal?>` for a numeric value that can be withdrawn.
+
+For deferred inputs, bind a loader to a single key and floor. An explicit desk read can load it. Concurrent reads share the load. A missing result lasts for the turn. A failed load can be retried by another explicit request. A newer local decision wins over a late load.
+
+```csharp
+company.Import(Inventory, ct => warehouse.FindAsync(model, ct));
+turn.Import(currencyVersion);
+turn.Project("consultant", Offer, Currency, async (currency, view) =>
+{
+    if ((await view.ReadAsync(Inventory))?.Value is { } listing)
+    {
+        view.Show(new OfferText($"{listing.Model} for {currency}{listing.Price}"));
+    }
+});
+```
+
 ## Work at a desk
 
-Open a desk with `turn.Desk("consultant")` to use the visibility settings, or pass an explicit list of fact types and keys. Use `GetAsync<T>()` to take one fact or `GetAllAsync()` to take the desk's visible facts. `PutAsync(value)` records the specialist as the author and keeps the direct inputs in `Fact.BasedOn`, including empty slots for absent inputs. Writing a null value records a decision. `Scope.FindAsync(id)` retrieves earlier versions. Inputs returned in `BasedOn` have an empty input list of their own.
+Open a desk with `turn.Desk("consultant")` to use visibility settings, or pass an explicit list of keys. Each invocation gets its own desk ID and journal. `ISpecialist.DecideAsync(Desk)` may write zero or more facts.
 
-Each `Scope.Desk` call gives the desk a stable `Desk.Id` you can log with model calls. Facts do not store the desk ID.
+```csharp
+var desk = turn.Desk("consultant");
+var offer = await desk.GetCardAsync(Offer);
+if (offer is not null)
+{
+    var answer = await desk.PutAsync(new Answer(offer.Value.Text));
+    // answer.BasedOn identifies the exact currency rule and listing.
+}
+```
 
-Automatic desks order facts by ordinal name, and explicit desks use the supplied order. Accumulating facts keep their write order within each floor. `BasedOn` preserves the order of a bulk read.
+- `PeekCardsAsync` previews available cards without taking inputs or requesting deferred data. `Take(card)` records the exact versions from that preview, even after the display changes. `GetCardAsync(key)` requests and takes one card. Use `OpenCardsAsync(key)` to request deferred inputs and choose individual rows with `Take`.
+- A card carries its source facts and optional projection rule. Pass just its permitted presentation to a screen or model. Keep internal sources inside the trusted application.
+- `GetAsync<T>()` takes one fact. `GetAllAsync()` takes every visible fact. A missing input is recorded by name with an empty ID. A written null has a real version ID. Missing inputs can be observed through `Scope.Missing`.
+- `Taken` lists direct inputs. `Written` contains the desk's successful writes. Each write captures the inputs taken so far. Earlier decisions remain intact when more inputs arrive.
+- `ChangesAsync(ct)` follows visible fact changes. Pass `Desk.Token` to specialist work. Only explicit cancellation stops a desk. Changing a fact never schedules or cancels work.
 
-`Desk.ChangesAsync(ct)` lets a screen display untaken cards in desk order and follow writes within the process. A write wakes screens on its home floor and below. Pass a separate desk to the specialist writing a decision. A null-valued card removes a previously known card. Scope cancellation closes the stream, caller cancellation throws, and desk cancellation leaves the stream running.
+## Migration from 0.3
 
-The application or FlowBatyr runs `ISpecialist.DecideAsync(Desk)`, and the specialist can record any number of decisions using `Desk.Token` for cancellation.
+Use a scoped root and explicit imports instead of a global resolver or implicit store reads. Replace untyped values with `Fact<T>.Value`. Use `FactRef` for direct inputs. Inspect `Scope.FindAsync(id)` within the turn. `UnseenAsync` and `IsOutdatedAsync` are local diagnostics. The host controls retries.
 
-## Staleness and cancellation
-
-`Scope.UnseenAsync(fact)` returns changes by other authors to the decision's direct inputs, including unseen accumulated items. A returned fact with a null value records a withdrawal. `Scope.IsOutdatedAsync(fact)` and desk cancellation use the same check. FlowBatyr refreshes inputs and walks the chain one step at a time.
-
-Pass `Desk.Token` to the specialist's work. A changed input can cancel the desk, and a canceled desk rejects writes. `Desk.Cancel()` cancels that desk. `Scope.Cancel()` cancels the scope and everything below it.
-
-## Missing facts
-
-When `Desk.GetAsync` asks for an allowed fact that is absent, Focus awaits the optional `IFactResolver` registered in DI and reads again. If the fact is still absent, `Scope.Missing` reports the desk and key on the requesting scope and its ancestors. Bulk desk reads and direct scope reads leave resolution to the caller.
-
-## Store
-
-The default store keeps facts in memory. Register an append-only `IFactStore` to save them across runs or share facts across processes. Focus queries the store by address and fact name on each read, and the store handles value serialization. `ScopeAddress` uses short floor type names and keys, such as `Company:showroom/Client:buyer`. Use unique short names for the floor types in the registered assemblies.
-
-Opening a scope is synchronous. Holding a scope or one of its desks keeps its live settings and cancellation state available. Cancellation affects living scopes and desks in the same process.
+Register an optional `IFactStore` to archive new versions before publication. For historical inspection call `FindManyAsync` once with the required references. Results are in request order, including duplicates and missing entries. A missing archive entry has no effect on the turn. Archive reads require application authorization. The application owns the call log, including what was actually displayed and which calls failed.
 
 ## Public API
 
@@ -77,11 +102,14 @@ IFloor
 IFloor<TParent> : IFloor
 
 ScopeAddress
-    Floors
+    IReadOnlyList<FloorAddress> Floors
     ToString()
 
 Scope
     Scope Open(floor)
+    Import<T>(fact)
+    Import<T>(key, load)
+    Project<TRule, T>(who, card, rule, build)
     Desk Desk(who)
     Desk Desk(who, facts)
     Fact<T>? GetAsync<T>(key?)
@@ -98,6 +126,13 @@ Scope
 Desk
     Guid Id
     string Who
+    IReadOnlyList<FactRef> Taken
+    IReadOnlyList<Fact> Written
+    IReadOnlyList<Card> PeekCardsAsync()
+    IReadOnlyList<Card<T>> PeekCardsAsync<T>(key)
+    IReadOnlyList<Card<T>> OpenCardsAsync<T>(key)
+    Take(card)
+    Card<T>? GetCardAsync<T>(key)
     Fact<T>? GetAsync<T>(key?)
     IReadOnlyList<Fact> GetAllAsync()
     IAsyncEnumerable<Fact> ChangesAsync(ct?)
@@ -110,22 +145,26 @@ FactKey, FactKey<T>
     Name, Type
 
 Fact, Fact<T>
-    Id, Name, Value, Author, CreatedAt, BasedOn
+    Id, Name, Ref, Author, CreatedAt, BasedOn
+    Fact<T>.Value, Fact<T>.Restore(version, value, author, createdAt, basedOn)
+
+Card, Card<T>
+    Name, Projection, Sources
+    Card<T>.Value
+
+IProjection<T>
+    Token, ReadAsync(key), ReadAllAsync(key), ReadManyAsync(key, selected), Show(value, sources)
 
 ISpecialist
     DecideAsync(Desk desk)
 
-IFactResolver
-    ResolveAsync(scope, key, ct)
-
 IFactStore
-    SaveAsync(ScopeAddress floor, fact, ct)
-    StoredFact? LatestAsync(ScopeAddress floor, name, ct)
-    IReadOnlyList<StoredFact> AllAsync(ScopeAddress floor, name, ct)
-    StoredFact? FindAsync(id, ct)
+    SaveAsync<T>(floor, fact, ct)
+    IReadOnlyList<FactLookup> FindManyAsync(requested, ct)
 
-StoredFact
-    Id, Name, Value, Author, CreatedAt, BasedOn
+FactLookup(Requested, Found)
+FactRef(Id, Name)
+FloorAddress(Name, Key)
 
 FocusException
 services.AddFocusBatyr(assemblies)
@@ -135,7 +174,7 @@ See the [generated API reference](docs/api/index.md).
 
 ## Dealership sample
 
-Run the console sample from the checkout. It uses local inventory and needs no model key. Watch a supervisor's remark make an answer outdated, then see a later turn request a catalog. [Sample source](samples/Dealership/Program.cs)
+Run the console sample from the checkout. It uses local inventory and needs no model key. Watch a consultant request an offer, then use a supervisor's remark in a second draft. [Sample source](samples/Dealership/Program.cs)
 
 ```sh
 dotnet run --project samples/Dealership

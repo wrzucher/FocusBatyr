@@ -15,3 +15,7 @@ Identifies a floor by the names and keys from the top floor to that floor.
 - [GetHashCode](scopeaddress.reference.md#type-focusbatyr-scopeaddress-gethashcode)
 
 - [Floors](scopeaddress.reference.md#type-focusbatyr-scopeaddress-floors) — Gets the floor names and keys in order from the top floor.
+
+## Models
+
+- [FloorAddress](scopeaddress.reference.md#type-focusbatyr-flooraddress) — Identifies one floor within its parent.

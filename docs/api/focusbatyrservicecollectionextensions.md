@@ -6,4 +6,4 @@ Registers FocusBatyr in a dependency injection container.
 
 ## Operations
 
-- [AddFocusBatyr](focusbatyrservicecollectionextensions.reference.md#type-focusbatyr-focusbatyrservicecollectionextensions-addfocusbatyr) — Registers the root scope and discovers fact descriptions when it is resolved.
+- [AddFocusBatyr](focusbatyrservicecollectionextensions.reference.md#type-focusbatyr-focusbatyrservicecollectionextensions-addfocusbatyr) — Registers one root per service scope and discovers fact descriptions when it is resolved.

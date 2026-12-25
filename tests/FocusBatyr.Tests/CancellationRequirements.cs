@@ -6,17 +6,17 @@ namespace FocusBatyr.Tests;
 
 public sealed class CancellationRequirements
 {
-    /// <summary>C1. `Desk.Token` is canceled when another author replaces a direct input already taken at that desk.</summary>
+    /// <summary>C1. `Desk.Token` stays active when another author replaces a direct input. The desk can write using the version it took.</summary>
     [FactAttribute]
     [Requirement<Desk>(nameof(Desk.Token))]
-    public async Task Replacing_a_promotion_cancels_the_desk_that_took_it()
+    public async Task Replacing_a_promotion_leaves_the_draft_active()
     {
         // A consultant has read the promotion. Another consultant desk has yet to read it.
         using var services = Dealership.BuildServices();
         var company = Dealership.OpenCompany(services);
         var turn = company.Open(new Client("buyer")).Open(new Turn("first"));
         var manager = company.Desk(Roles.Manager);
-        await manager.PutAsync(new CompanyPromotion("Free delivery"));
+        var original = await manager.PutAsync(new CompanyPromotion("Free delivery"));
         var reading = turn.Desk(Roles.Consultant);
         var unread = turn.Desk(Roles.Consultant);
         await reading.GetAsync<CompanyPromotion>();
@@ -25,19 +25,18 @@ public sealed class CancellationRequirements
         // The manager changes the company's promotion.
         await manager.PutAsync(new CompanyPromotion("Free winter tires"));
 
-        // Only the desk that took the earlier promotion is canceled.
-        Assert.True(reading.Token.IsCancellationRequested);
+        // The original promotion remains the basis for this answer.
+        var answer = await reading.PutAsync(new Answer("Delivery is free."));
+        Assert.Equal(original.Ref, Assert.Single(answer.BasedOn));
+        Assert.False(reading.Token.IsCancellationRequested);
         Assert.False(unread.Token.IsCancellationRequested);
         Assert.False(turn.Token.IsCancellationRequested);
     }
 
-    /// <summary>
-    /// C2. `Desk.Token` is canceled when another author writes a fact for an empty slot already recorded at that
-    /// desk.
-    /// </summary>
+    /// <summary>C2. `Desk.Token` stays active when another author fills a recorded empty slot. The desk can still write using that empty slot.</summary>
     [FactAttribute]
     [Requirement<Desk>(nameof(Desk.Token))]
-    public async Task Filling_an_empty_slot_cancels_the_desk_that_took_it()
+    public async Task Filling_an_empty_slot_leaves_the_draft_active()
     {
         // The consultant asks for a stock code that the manager has yet to fill in.
         using var services = Dealership.BuildServices();
@@ -50,7 +49,9 @@ public sealed class CancellationRequirements
         await turn.Desk(Roles.Manager).PutAsync(DealerFacts.StockCode, "HATCH-01");
 
         // The consultant's desk was working without that code.
-        Assert.True(consultant.Token.IsCancellationRequested);
+        var answer = await consultant.PutAsync(new Answer("Awaiting confirmation."));
+        Assert.Equal(new FactRef(Guid.Empty, DealerFacts.StockCode.Name), Assert.Single(answer.BasedOn));
+        Assert.False(consultant.Token.IsCancellationRequested);
     }
 
     /// <summary>

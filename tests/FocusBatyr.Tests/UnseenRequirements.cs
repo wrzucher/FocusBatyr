@@ -27,7 +27,7 @@ public sealed class UnseenRequirements
         // The supervisor sees the new answer and the message it used.
         var change = Assert.Single(await turn.UnseenAsync(review));
         Assert.Equal(replacement.Id, change.Id);
-        Assert.Equal(replacement.Value, change.Value);
+        Assert.Equal(replacement.Value, Assert.IsType<Fact<Answer>>(change).Value);
         Assert.Equal(message.Id, Assert.Single(change.BasedOn).Id);
     }
 
@@ -73,7 +73,7 @@ public sealed class UnseenRequirements
         var change = Assert.Single(await turn.UnseenAsync(answer));
         Assert.Equal(withdrawal.Id, change.Id);
         Assert.Equal(nameof(CompanyPromotion), change.Name);
-        Assert.Null(change.Value);
+        Assert.Null(Assert.IsType<Fact<CompanyPromotion>>(change).Value);
     }
 
     /// <summary>
@@ -155,13 +155,10 @@ public sealed class UnseenRequirements
         Assert.True(await turn.IsOutdatedAsync(answer));
     }
 
-    /// <summary>
-    /// O11. `Desk.PutAsync` on a still-open desk is rejected after an unseen item is added to an observed
-    /// accumulating input on a farther floor.
-    /// </summary>
+    /// <summary>O11. `Desk.PutAsync` accepts an answer based on the notes already taken when another author appends a note on a farther floor.</summary>
     [FactAttribute]
     [Requirement<Desk>(nameof(Desk.PutAsync))]
-    public async Task A_new_client_note_cancels_the_waiting_consultants_desk()
+    public async Task A_new_client_note_preserves_the_waiting_consultants_observations()
     {
         // The consultant is still working after taking client and turn notes.
         using var services = Dealership.BuildServices();
@@ -175,11 +172,12 @@ public sealed class UnseenRequirements
         // The manager adds a client note while the consultant is writing.
         await client.Desk(Roles.Manager).PutAsync(DealerFacts.Journal, "The buyer moved.");
 
-        // The late answer cannot be saved.
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            consultant.PutAsync(new Answer("I will use the quoted address.")));
-        Assert.True(consultant.Token.IsCancellationRequested);
-        Assert.Null(await turn.GetAsync<Answer>());
+        // The consultant can still answer from the original notes.
+        var answer = await consultant.PutAsync(new Answer("I will use the quoted address."));
+        Assert.False(consultant.Token.IsCancellationRequested);
+        Assert.Equal(2, answer.BasedOn.Count);
+        Assert.Equal(consultant.Taken, answer.BasedOn);
+        Assert.True(await turn.IsOutdatedAsync(answer));
     }
 
     /// <summary>
@@ -208,10 +206,7 @@ public sealed class UnseenRequirements
         Assert.Equal(next.Id, Assert.Single(await turn.UnseenAsync(answer)).Id);
     }
 
-    /// <summary>
-    /// O13. `Scope.UnseenAsync` returns the same ordered facts for a decision restored from a shared store through a
-    /// fresh root.
-    /// </summary>
+    /// <summary>O13. `Scope.UnseenAsync` returns the same ordered changes after explicit import of the decision and its input history in a fresh run.</summary>
     [FactAttribute]
     [Requirement<Scope>(nameof(Scope.UnseenAsync))]
     public async Task Restoring_a_decision_preserves_slot_and_floor_order_of_unseen_facts()
@@ -222,9 +217,9 @@ public sealed class UnseenRequirements
         var company = Dealership.OpenCompany(first);
         var client = company.Open(new Client("buyer"));
         var turn = client.Open(new Turn("first"));
-        await company.Desk(Roles.Manager).PutAsync(new CompanyPromotion("Free delivery"));
-        await client.Desk(Roles.Manager).PutAsync(DealerFacts.Journal, "Client note.");
-        await turn.Desk(Roles.Manager).PutAsync(DealerFacts.Journal, "Turn note.");
+        var original = await company.Desk(Roles.Manager).PutAsync(new CompanyPromotion("Free delivery"));
+        var clientNote = await client.Desk(Roles.Manager).PutAsync(DealerFacts.Journal, "Client note.");
+        var turnNote = await turn.Desk(Roles.Manager).PutAsync(DealerFacts.Journal, "Turn note.");
         var consultant = turn.Desk(Roles.Consultant, typeof(CompanyPromotion), DealerFacts.Journal);
         await consultant.GetAllAsync();
         var answer = await consultant.PutAsync(new Answer("Delivery is included."));
@@ -234,9 +229,20 @@ public sealed class UnseenRequirements
         var far = await client.Desk(Roles.Manager).PutAsync(DealerFacts.Journal, "New client note.");
         var promotion = await company.Desk(Roles.Manager).PutAsync(new CompanyPromotion("Free service"));
         using var second = store.BuildServices();
+        var freshCompany = Dealership.OpenCompany(second);
+        var freshClient = Dealership.OpenClient(second);
         var reopened = Dealership.OpenTurn(second);
+        freshCompany.Import(original);
+        freshCompany.Import(promotion);
+        freshClient.Import(clientNote);
+        freshClient.Import(far);
+        reopened.Import(turnNote);
+        reopened.Import(near);
+        reopened.Import(answer);
         var restored = await reopened.GetAsync<Answer>();
         Assert.NotNull(restored);
+
+        Assert.Empty(store.Reads);
 
         // Both decisions report the same facts in input order, then floor order.
         var expected = new[] { promotion.Id, far.Id, near.Id };
@@ -259,23 +265,20 @@ public sealed class UnseenRequirements
         var company = Dealership.OpenCompany(services);
         var client = company.Open(new Client("buyer"));
         var turn = client.Open(new Turn("first"));
-        var far = await AddressOfAsync(company, store);
-        var middle = await AddressOfAsync(client, store);
-        var near = await AddressOfAsync(turn, store);
         var observedAt = DateTimeOffset.UnixEpoch.AddDays(1);
-        await SaveNoteAsync(store, middle, "First client note.", observedAt);
-        await SaveNoteAsync(store, middle, "Second client note.", observedAt.AddMinutes(2));
-        var consultant = turn.Desk(Roles.Consultant, DealerFacts.Journal);
-        await consultant.GetAllAsync();
-        var answer = await consultant.PutAsync(new Answer("I have the client notes."));
+        var first = Note(client, "First client note.", observedAt);
+        var second = Note(client, "Second client note.", observedAt.AddMinutes(2));
+        var answer = Fact<Answer>.Restore(new FactRef(Guid.NewGuid(), nameof(Answer)),
+            new Answer("I have the client notes."), Roles.Consultant, observedAt.AddMinutes(3), [first, second]);
+        turn.Import(answer);
 
         // The company and turn receive new notes with different creation times.
-        await SaveNoteAsync(store, far, "Earlier company note.", observedAt.AddMinutes(-1));
-        var farNew = await SaveNoteAsync(store, far, "Later company note.", observedAt.AddMinutes(1));
-        var nearNew = await SaveNoteAsync(store, near, "Backdated turn note.", observedAt.AddMinutes(-2));
+        Note(company, "Earlier company note.", observedAt.AddMinutes(-1));
+        var farNew = Note(company, "Later company note.", observedAt.AddMinutes(1));
+        var nearNew = Note(turn, "Backdated turn note.", observedAt.AddMinutes(-2));
 
         // The closer note counts despite its creation time.
-        Assert.Equal(new[] { farNew, nearNew }, (await turn.UnseenAsync(answer)).Select(fact => fact.Id));
+        Assert.Equal(new[] { farNew.Id, nearNew.Id }, (await turn.UnseenAsync(answer)).Select(fact => fact.Id));
     }
 
     /// <summary>
@@ -290,59 +293,67 @@ public sealed class UnseenRequirements
         var store = new CountingFactStore();
         using var services = store.BuildServices();
         var turn = Dealership.OpenTurn(services);
-        var address = await AddressOfAsync(turn, store);
         var observedAt = DateTimeOffset.UnixEpoch.AddDays(1);
-        await SaveNoteAsync(store, address, "Previously saved note.", observedAt.AddMinutes(1));
-        await SaveNoteAsync(store, address, "Note taken by the consultant.", observedAt);
-        var consultant = turn.Desk(Roles.Consultant, DealerFacts.Journal);
-        await consultant.GetAsync(DealerFacts.Journal);
-        var answer = await consultant.PutAsync(new Answer("I took the latest saved note."));
+        Note(turn, "Previously saved note.", observedAt.AddMinutes(1));
+        var taken = Note(turn, "Note taken by the consultant.", observedAt);
+        var answer = Fact<Answer>.Restore(new FactRef(Guid.NewGuid(), nameof(Answer)),
+            new Answer("I took the latest saved note."), Roles.Consultant, observedAt.AddMinutes(2), [taken]);
+        turn.Import(answer);
 
         // Another backdated note is appended.
-        var unseen = await SaveNoteAsync(store, address, "Backdated correction.", observedAt.AddMinutes(-1));
+        var unseen = Note(turn, "Backdated correction.", observedAt.AddMinutes(-1));
 
         // Only the note appended after the one taken counts.
-        Assert.Equal(unseen, Assert.Single(await turn.UnseenAsync(answer)).Id);
+        Assert.Equal(unseen.Id, Assert.Single(await turn.UnseenAsync(answer)).Id);
     }
 
-    /// <summary>
-    /// O16. A write through `Desk.PutAsync` cancels a desk with an unseen accumulating input without reading the
-    /// input's full history when the latest record proves the change.
-    /// </summary>
+    /// <summary>O16. `Desk.PutAsync` leaves an observer of an accumulating input active without reading the archive.</summary>
     [FactAttribute]
     [Requirement<Desk>(nameof(Desk.PutAsync))]
-    public async Task The_latest_note_can_cancel_a_desk_without_loading_history()
+    public async Task Appending_a_note_preserves_the_reader_without_querying_history()
     {
         // A consultant works from an old journal note.
         var store = new CountingFactStore();
         using var services = store.BuildServices();
         var turn = Dealership.OpenTurn(services);
-        var address = await AddressOfAsync(turn, store);
-        await SaveNoteAsync(store, address, "Original stock note.", DateTimeOffset.UnixEpoch.AddDays(1));
+        var original = Note(turn, "Original stock note.", DateTimeOffset.UnixEpoch);
         var consultant = turn.Desk(Roles.Consultant, DealerFacts.Journal);
         await consultant.GetAsync(DealerFacts.Journal);
-        store.Reads.Clear();
 
-        // The manager appends a recently created correction.
+        // The manager appends a correction.
         await turn.Desk(Roles.Manager).PutAsync(DealerFacts.Journal, "Stock corrected.");
 
-        // The latest lookup already proves that the consultant must stop.
-        Assert.True(consultant.Token.IsCancellationRequested);
-        var lookup = Assert.Single(store.Reads);
-        Assert.Equal(DealerFacts.Journal.Name, lookup.Name);
-        Assert.False(lookup.All);
+        // The consultant retains the original note.
+        Assert.Equal(original, Assert.Single(consultant.Taken));
+        Assert.False(consultant.Token.IsCancellationRequested);
+        Assert.Empty(store.Reads);
     }
 
-    private static async Task<ScopeAddress> AddressOfAsync(Scope scope, CountingFactStore store)
+    /// <summary>O17. `Scope.UnseenAsync` and `Scope.IsOutdatedAsync` do not infer a change from an unavailable input or read the archive to reconstruct it.</summary>
+    [FactAttribute]
+    [Requirement<Scope>(nameof(Scope.UnseenAsync))]
+    public async Task A_missing_original_is_not_evidence_of_a_change()
     {
-        var marker = await scope.Desk(Roles.Manager).PutAsync(new Preference("Blue"));
-        return Assert.Single(store.Saves, write => write.Fact.Id == marker.Id).Floor;
+        // The previous reply references a message outside this run.
+        var store = new CountingFactStore();
+        using var services = store.BuildServices();
+        var turn = Dealership.OpenTurn(services);
+        var reply = Fact<Answer>.Restore(new FactRef(Guid.NewGuid(), nameof(Answer)),
+            new Answer("Available."), Roles.Consultant, DateTimeOffset.UnixEpoch, [new FactRef(Guid.NewGuid(), nameof(Message))]);
+        turn.Import(reply);
+
+        // The supervisor checks the reply against the available evidence.
+        Assert.Empty(await turn.UnseenAsync(reply));
+        Assert.False(await turn.IsOutdatedAsync(reply));
+
+        // No history was requested.
+        Assert.Empty(store.Reads);
     }
 
-    private static async Task<Guid> SaveNoteAsync(CountingFactStore store, ScopeAddress address, string text, DateTimeOffset at)
+    private static FactRef Note(Scope floor, string text, DateTimeOffset createdAt)
     {
-        var id = Guid.NewGuid();
-        await store.SaveAsync(address, new StoredFact(id, DealerFacts.Journal.Name, text, Roles.Manager, at, []), default);
-        return id;
+        var version = new FactRef(Guid.NewGuid(), DealerFacts.Journal.Name);
+        floor.Import(Fact<string>.Restore(version, text, Roles.Manager, createdAt, []));
+        return version;
     }
 }
